@@ -50,6 +50,10 @@ class UstawieniaActivity : Activity() {
                 "Nie wysyłaj do darmowych dostawców haseł ani danych wrażliwych."
         )
 
+        naglowek(kol, "Aplikacje na telefonie", 18f)
+        kol.addView(nowePole("nazwa_nawigacji", "Nazwa aplikacji nawigacji (domyślnie: Nawigacja)", false, ""))
+        kol.addView(nowePole("pakiet_muzyki", "Pakiet odtwarzacza muzyki (domyślnie: com.sec.android.app.music)", false, ""))
+
         val zapisz = Button(this)
         zapisz.text = "Zapisz"
         zapisz.textSize = 18f

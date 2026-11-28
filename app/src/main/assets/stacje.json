@@ -1,0 +1,102 @@
+[
+ {
+  "nazwa": "RMF FM",
+  "url": "https://rs201-krk.rmfstream.pl/rmf_fm",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "Radio Zet",
+  "url": "http://zet-net-01.cdn.eurozet.pl:8400/",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "Radio 357",
+  "url": "https://n-11-21.dcs.redcdn.pl/sc/o2/radio357/live/radio357_pr.livx?preroll=0",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "Anty Radio",
+  "url": "https://an.cdn.eurozet.pl/ant-web.mp3?t=1713710188361",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "ESKA ROCK",
+  "url": "https://ic2.smcdn.pl/5380-1.mp3",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "Polskie Radio Jedynka",
+  "url": "http://mp3.polskieradio.pl:8900/;.mp3",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "TokFM",
+  "url": "https://radiostream.pl/tuba10-1.mp3",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "VOX Warszawa",
+  "url": "http://ic1.smcdn.pl/3990-1.mp3",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "Eska Lublin",
+  "url": "http://ic1.smcdn.pl/2130-1.mp3",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "RMF Classic",
+  "url": "http://195.150.20.245/rmf_classic",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "Radio Kielce",
+  "url": "http://ic1.smcdn.pl/1050-1.mp3",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "ESKA Kielce",
+  "url": "http://ic1.smcdn.pl/2050-1.mp3",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "Radio Plus Lublin",
+  "url": "http://ic1.smcdn.pl/4130-1.mp3",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "Akademickie Radio Centrum",
+  "url": "http://stream12.hosterion.pl/stream/akademickieradiocentrum",
+  "kraj": "PL"
+ },
+ {
+  "nazwa": "NPO Radio 1",
+  "url": "http://icecast.omroep.nl/radio1-bb-mp3",
+  "kraj": "NL"
+ },
+ {
+  "nazwa": "Radio 538",
+  "url": "http://playerservices.streamtheworld.com/api/livestream-redirect/RADIO538.mp3",
+  "kraj": "NL"
+ },
+ {
+  "nazwa": "NPO Radio 2",
+  "url": "http://icecast.omroep.nl/radio2-bb-mp3",
+  "kraj": "NL"
+ },
+ {
+  "nazwa": "Intense Radio",
+  "url": "https://secure.live-streams.nl/main",
+  "kraj": "NL"
+ },
+ {
+  "nazwa": "Qmusic",
+  "url": "https://icecast-qmusicnl-cdp.triple-it.nl/Qmusic_nl_live_96.mp3",
+  "kraj": "NL"
+ },
+ {
+  "nazwa": "Radio 10",
+  "url": "http://playerservices.streamtheworld.com/api/livestream-redirect/RADIO10.mp3",
+  "kraj": "NL"
+ }
+]

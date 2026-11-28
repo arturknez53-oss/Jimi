@@ -41,6 +41,11 @@ object Akcje {
                 "timer" -> timer(c, a.argument)
                 "budzik" -> budzik(c, a.argument)
                 "szukaj" -> szukaj(c, a.argument)
+                "zapamietaj" -> {
+                    Notatki.dodaj(c, a.argument)
+                    "Zapamiętane."
+                }
+                "przypomnij" -> przypomnij(c, a.argument)
                 else -> "Nieznana akcja: " + a.rodzaj
             }
         } catch (e: Exception) {
@@ -118,6 +123,21 @@ object Akcje {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         c.startActivity(i)
         return "Budzik ustawiony na " + String.format(Locale.US, "%02d:%02d", g, m) + "."
+    }
+
+    private fun przypomnij(c: Context, arg: String): String {
+        val czesci = arg.split("|", limit = 2)
+        var czasOpt: Long? = null
+        try {
+            czasOpt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse(czesci[0].trim())?.time
+        } catch (e: Exception) {
+            czasOpt = null
+        }
+        val czas: Long = czasOpt ?: return "Nie zrozumiałem terminu przypomnienia."
+        if (czas <= System.currentTimeMillis()) return "Ten termin już minął."
+        val tekst = if (czesci.size > 1) czesci[1].trim() else "Przypomnienie"
+        val p = Przypomnienia.dodaj(c, czas, tekst)
+        return "Przypomnę " + Przypomnienia.opis(p.czas) + "."
     }
 
     private fun szukaj(c: Context, fraza: String): String {
