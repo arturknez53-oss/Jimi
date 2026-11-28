@@ -59,6 +59,8 @@ class UstawieniaActivity : Activity() {
         }
         kol.addView(zapisz, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        opis(kol, Wersja.napis(this))
+
         setContentView(przewijanie)
     }
 
