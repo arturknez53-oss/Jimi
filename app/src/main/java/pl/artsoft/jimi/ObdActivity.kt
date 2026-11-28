@@ -221,8 +221,7 @@ class ObdActivity : Activity() {
             }
             "licznik" -> {
                 if (!Obd.polaczony) {
-                    zawartosc.addView(tekstWiersz("Brak połączenia z adapterem. Wybierz adapter u góry."))
-                    return
+                    zawartosc.addView(tekstWiersz("Brak połączenia z adapterem. Zegary pokażą dane po połączeniu."))
                 }
                 val v = LicznikView(this)
                 dystansM = (Ustawienia.pobierz(this, "licznik_m").toDoubleOrNull() ?: 0.0)
@@ -234,7 +233,7 @@ class ObdActivity : Activity() {
                     paliwoL = 0.0
                     Ustawienia.zapisz(this, "licznik_m", "0")
                 })
-                zacznijOdswiezanie()
+                if (Obd.polaczony) zacznijOdswiezanie()
             }
             "wykres" -> {
                 if (!Obd.polaczony) {
