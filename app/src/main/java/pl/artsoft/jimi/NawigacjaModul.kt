@@ -12,16 +12,44 @@ object NawigacjaModul : Modul {
     override val przyklady = listOf(
         "włącz nawigację",
         "nawiguj do Lublina / prowadź do domu",
-        "jedź do Rotterdamu"
+        "jedź do Rotterdamu",
+        "pokaż aplikacje nawig (pokazuje nazwy i pakiety, pomocne w ustawieniach)"
     )
 
     private fun nazwaAplikacji(c: Context): String =
         Ustawienia.pobierz(c, "nazwa_nawigacji", "Nawigacja").ifBlank { "Nawigacja" }
 
-    private fun uruchom(c: Context): String =
-        Akcje.wykonaj(c, Akcje.Akcja("uruchom", nazwaAplikacji(c)))
+    /** Nazwa z ustawień może być też pakietem (np. pl.artsoft.nawigacja): wtedy uruchamiamy dokładnie ten pakiet. */
+    private fun uruchom(c: Context): String {
+        val n = nazwaAplikacji(c)
+        if (n.contains('.') && !n.contains(' ')) {
+            val i = c.packageManager.getLaunchIntentForPackage(n)
+                ?: return "Nie ma aplikacji o pakiecie $n."
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            c.startActivity(i)
+            return "Uruchamiam nawigację."
+        }
+        return Akcje.wykonaj(c, Akcje.Akcja("uruchom", n))
+    }
+
+    /** Pomoc w ustawieniu: lista aplikacji pasujących do frazy, z nazwą pod ikoną i pakietem. */
+    private fun pokazAplikacje(c: Context, fraza: String): String {
+        val pm = c.packageManager
+        val f = Tekst.norm(fraza)
+        val glowny = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val trafione = pm.queryIntentActivities(glowny, 0)
+            .map { it.loadLabel(pm).toString() to it.activityInfo.packageName }
+            .filter { Tekst.norm(it.first).contains(f) || it.second.lowercase().contains(f) }
+            .distinct()
+        if (trafione.isEmpty()) return "Nie widzę aplikacji pasującej do „$fraza”."
+        return trafione.joinToString("\n") { it.first + " → " + it.second }
+    }
 
     override val polecenia: List<Polecenie> = listOf(
+        Polecenie(Regex("^(?:jimi )?(?:pokaz|wymien|znajdz) aplikacje (.+)$")) { c, d ->
+            val f = d.reszta(1)
+            if (f.isEmpty()) null else pokazAplikacje(c, f)
+        },
         Polecenie(Regex("^(?:jimi )?(?:wlacz|uruchom|otworz|odpal|pokaz)\\s+(?:mi\\s+)?(?:moja\\s+|moje\\s+)?(?:nawigacj\\w*|mape|mapy)$")) { c, _ ->
             uruchom(c)
         },
