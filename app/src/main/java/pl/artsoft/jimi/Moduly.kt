@@ -52,6 +52,7 @@ object Moduly {
         TlumaczModul,
         AngielskiModul,
         RozmowkiModul,
+        BiblioteczkaModul,
         DaneModul,
         ObdModul
     )
