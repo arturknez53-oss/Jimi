@@ -52,6 +52,7 @@ Dziennik rozpoznawania mowy w tym wydaniu nie istnieje (był tylko na starej ga�
 - Samsung Music, radio, TV i nasłuch przy grającym radiu: niesprawdzone na telefonie (radio może zagłuszać hasło „Jimi”).
 - Adresy kanałów TV zgadnięte; potrzebna lista z CM5.
 - Przełączenie karty SIM zwykle nie jest dozwolone dla aplikacji, wtedy otwierają się ustawienia.
+- Gdy gra muzyka lub radio, nasłuch na hasło „Jimi” jest wstrzymany (rozpoznawanie mowy zabierałoby fokus audio i ciągle przerywało muzykę); wraca po zatrzymaniu muzyki. Muzykę zatrzymujesz przyciskiem lub w odtwarzaczu.
 - Czuwanie w tle: bateria, Android może blokować uruchamianie aplikacji z tła.
 
 ## 8. Do zrobienia

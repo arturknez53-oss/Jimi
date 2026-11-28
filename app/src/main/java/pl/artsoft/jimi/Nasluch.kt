@@ -186,6 +186,13 @@ class Nasluch(
 
     private fun sluchajZnowu() {
         if (!dziala || pauza) return
+        // Każde uruchomienie rozpoznawania zabiera fokus audio i wstrzymuje muzykę lub radio, co ciągle ją przerywa.
+        // Gdy coś gra, nie słuchamy (muzyka i tak zagłuszyłaby hasło) i sprawdzamy ponownie za chwilę.
+        if (dzwiek.isMusicActive) {
+            ui.removeCallbacks(ponow)
+            ui.postDelayed(ponow, 2500)
+            return
+        }
         val r = rozpoznawacz ?: run { stworz(); rozpoznawacz } ?: return
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
