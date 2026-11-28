@@ -69,6 +69,10 @@ class ObdActivity : Activity() {
     private var pidWykresu: String? = null
     private var wykres: WykresView? = null
     private var statusTekst: TextView? = null
+    private var tabela: Map<String, TextView> = emptyMap()
+    private var licznik: LicznikView? = null
+    private var dystansM = 0.0
+    private var paliwoL = 0.0
     @Volatile private var odswiezaj = false
     private val zadanieBt = 61
 
@@ -117,8 +121,11 @@ class ObdActivity : Activity() {
         }, LinearLayout.LayoutParams(0, dp(56), 1f))
         korzen.addView(rzad1)
 
-        val karty = listOf("czujniki" to "Czujniki", "bledy" to "Błędy", "status" to "Status", "wykres" to "Wykres")
-        for (wiersz in karty.chunked(2)) {
+        val karty = listOf(
+            "status" to "Status", "czujniki" to "Czujniki", "bledy" to "Błędy (DTC)",
+            "licznik" to "Licznik", "wykres" to "Wykres"
+        )
+        for (wiersz in karty.chunked(3)) {
             val r = LinearLayout(this)
             r.orientation = LinearLayout.HORIZONTAL
             for ((id, nazwa) in wiersz) {
@@ -157,6 +164,8 @@ class ObdActivity : Activity() {
         wiersze = emptyMap()
         wykres = null
         statusTekst = null
+        tabela = emptyMap()
+        licznik = null
         zawartosc.removeAllViews()
         when (id) {
             "czujniki" -> {
@@ -172,10 +181,40 @@ class ObdActivity : Activity() {
                 zawartosc.addView(przycisk("Skasuj błędy…") { potwierdzKasowanie() })
             }
             "status" -> {
-                val s = tekstWiersz("")
-                statusTekst = s
-                zawartosc.addView(s)
-                if (Obd.polaczony) zacznijOdswiezanie() else s.text = "Połącz się z adapterem."
+                val m = LinkedHashMap<String, TextView>()
+                for (nazwa in listOf("Stan łącza", "Protokół", "Wersja kabla", "Port", "Numer VIN", "Napięcie ELM", "Check Engine", "Kody usterek")) {
+                    val r = LinearLayout(this)
+                    r.orientation = LinearLayout.HORIZONTAL
+                    r.setPadding(0, dp(6), 0, dp(6))
+                    r.addView(tekstWiersz(nazwa, 18f, "#8A8F98"), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    val w = tekstWiersz("----", 18f)
+                    r.addView(w, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    zawartosc.addView(r)
+                    m[nazwa] = w
+                }
+                tabela = m
+                if (Obd.polaczony) zacznijOdswiezanie()
+                else {
+                    m["Stan łącza"]?.text = "Rozłączono"
+                    m["Stan łącza"]?.setTextColor(Color.parseColor("#FF6E6E"))
+                }
+            }
+            "licznik" -> {
+                if (!Obd.polaczony) {
+                    zawartosc.addView(tekstWiersz("Brak połączenia z adapterem. Wybierz adapter u góry."))
+                    return
+                }
+                val v = LicznikView(this)
+                dystansM = (Ustawienia.pobierz(this, "licznik_m").toDoubleOrNull() ?: 0.0)
+                v.dystansKm = dystansM / 1000.0
+                licznik = v
+                zawartosc.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(480)))
+                zawartosc.addView(przycisk("Zeruj dystans i spalanie") {
+                    dystansM = 0.0
+                    paliwoL = 0.0
+                    Ustawienia.zapisz(this, "licznik_m", "0")
+                })
+                zacznijOdswiezanie()
             }
             "wykres" -> {
                 if (!Obd.polaczony) {
@@ -293,13 +332,64 @@ class ObdActivity : Activity() {
                         }
                     }
                     "status" -> {
-                        val s = Obd.status()
+                        val st = Obd.status()
                         val nap = Obd.napiecie()
-                        val tekst = if (s == null) "Brak odczytu statusu." else
-                            "Kontrolka Check Engine: " + (if (s.first) "ZAPALONA" else "zgaszona") + "\n" +
-                                "Liczba zapisanych kodów: " + s.second + "\nNapięcie: " + (nap ?: "–") + " V"
-                        glowny.post { statusTekst?.text = tekst }
-                        Thread.sleep(1500)
+                        val proto = Obd.protokol()
+                        val ati = Obd.wersjaAdaptera()
+                        val vin = Obd.vin()
+                        val wartosci = mapOf(
+                            "Stan łącza" to "Połączono",
+                            "Protokół" to proto,
+                            "Wersja kabla" to ati,
+                            "Port" to "Bluetooth: " + Obd.nazwa,
+                            "Numer VIN" to (vin ?: "----"),
+                            "Napięcie ELM" to (if (nap != null) "$nap V" else "----"),
+                            "Check Engine" to (if (st == null) "----" else if (st.first) "ZAPALONA" else "zgaszona"),
+                            "Kody usterek" to (st?.second?.toString() ?: "----")
+                        )
+                        glowny.post {
+                            for ((k, v) in wartosci) {
+                                tabela[k]?.text = v
+                                tabela[k]?.setTextColor(Color.parseColor(if (k == "Stan łącza") "#69F0AE" else "#FFFFFF"))
+                            }
+                        }
+                        Thread.sleep(2500)
+                    }
+                    "licznik" -> {
+                        var t0 = System.currentTimeMillis()
+                        var cykl = 0
+                        var paliwoProc: Int? = null
+                        var temp: Int? = null
+                        while (odswiezaj && Obd.polaczony && karta == "licznik") {
+                            val v = licznik
+                            val o = Obd.obroty()
+                            val pr = Obd.predkosc()
+                            val maf = Obd.bajty("10")?.let { if (it.size >= 2) (it[0] * 256 + it[1]) * 0.01 else null }
+                            if (cykl % 5 == 0) {
+                                paliwoProc = Obd.bajty("2F")?.firstOrNull()?.let { it * 100 / 255 }
+                                temp = Obd.temperaturaSilnika()
+                            }
+                            val teraz = System.currentTimeMillis()
+                            val dt = (teraz - t0) / 1000.0
+                            t0 = teraz
+                            if (pr != null) dystansM += pr / 3.6 * dt
+                            // paliwo z MAF (benzyna: AFR 14,7; gęstość 745 g/l)
+                            if (maf != null) paliwoL += maf / 14.7 / 745.0 * dt
+                            val chwilowe = if (maf != null && pr != null && pr > 3) maf / 14.7 / 745.0 * 3600.0 / pr * 100.0 else null
+                            val srednie = if (dystansM > 500 && paliwoL > 0) paliwoL / (dystansM / 1000.0) * 100.0 else null
+                            cykl++
+                            if (cykl % 20 == 0) Ustawienia.zapisz(app, "licznik_m", dystansM.toLong().toString())
+                            glowny.post {
+                                v?.obroty = o
+                                v?.predkosc = pr
+                                v?.paliwoProc = paliwoProc
+                                v?.temperatura = temp
+                                v?.dystansKm = dystansM / 1000.0
+                                v?.srednieSpalanie = srednie
+                                v?.chwiloweSpalanie = chwilowe
+                                v?.invalidate()
+                            }
+                        }
                     }
                     "wykres" -> {
                         val pid = pidWykresu

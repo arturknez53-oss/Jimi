@@ -169,6 +169,39 @@ object Obd {
         return Pair((b[0] and 0x80) != 0, b[0] and 0x7F)
     }
 
+    /** Wersja adaptera (odpowiedź na ATI), np. „ELM327 v1.5”. */
+    fun wersjaAdaptera(): String = cmd("ATI", 2000).lines().firstOrNull { it.isNotBlank() }?.trim() ?: "----"
+
+    /** Numer protokołu z ATDPN i jego nazwa. */
+    fun protokol(): String {
+        val r = cmd("ATDPN", 2000).replace("A", "").trim()
+        val n = r.lines().lastOrNull { it.isNotBlank() }?.trim()?.take(1) ?: return "----"
+        val nazwy = mapOf(
+            "1" to "SAE J1850 PWM", "2" to "SAE J1850 VPW", "3" to "ISO 9141-2", "4" to "ISO 14230-4 (KWP, 5 baud)",
+            "5" to "ISO 14230-4 (KWP, szybki)", "6" to "ISO 15765-4 CAN 11/500", "7" to "ISO 15765-4 CAN 29/500",
+            "8" to "ISO 15765-4 CAN 11/250", "9" to "ISO 15765-4 CAN 29/250", "A" to "SAE J1939"
+        )
+        return nazwy[n]?.let { "$n: $it" } ?: n
+    }
+
+    /** Numer VIN (tryb 09, PID 02) albo null. */
+    fun vin(): String? {
+        val r = cmd("0902", 6000)
+        val z = r.split("\n").joinToString("") { it.replace(" ", "").replace(Regex("^[0-9A-F]:"), "") }
+        val p = z.indexOf("490201")
+        if (p < 0) return null
+        val hex = z.substring(p + 6)
+        val sb = StringBuilder()
+        var k = 0
+        while (k + 1 < hex.length && sb.length < 17) {
+            val v = hex.substring(k, k + 2).toIntOrNull(16) ?: break
+            val ch = v.toChar()
+            if (ch.isLetterOrDigit() && ch.code < 128) sb.append(ch)
+            k += 2
+        }
+        return if (sb.length >= 11) sb.toString() else null
+    }
+
     /** Napięcie instalacji z adaptera, np. „12.4V”. */
     fun napiecie(): String? {
         val r = cmd("ATRV", 2000)
