@@ -17,6 +17,8 @@ class LicznikView(c: Context) : View(c) {
     var dystansKm: Double = 0.0
     var srednieSpalanie: Double? = null
     var chwiloweSpalanie: Double? = null
+    var litry: Double? = null
+    var zasieg: Int? = null
 
     private val tlo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1E232B"); style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val luk = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
@@ -85,5 +87,6 @@ class LicznikView(c: Context) : View(c) {
         pole(c, 8f, 8f, pw, ph, (paliwoProc?.toString() ?: "--") + " %", "paliwo")
         pole(c, w - pw - 8f, 8f, pw, ph, String.format("%.1f km", dystansKm), "dystans")
         pole(c, w - pw - 8f, h - ph * 2.2f, pw, ph, (temperatura?.toString() ?: "--") + " °C", "silnik")
+        pole(c, 8f, h - ph * 2.2f, pw, ph, (zasieg?.let { "~$it km" } ?: "--"), "zasięg" + (litry?.let { String.format(" (%.0f l)", it) } ?: ""))
     }
 }

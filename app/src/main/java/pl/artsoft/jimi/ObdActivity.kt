@@ -74,6 +74,9 @@ class ObdActivity : Activity() {
     @Volatile private var zywo = false
     private var wierszeModulu: List<TextView> = emptyList()
     private var opisModulu: TextView? = null
+    private var odniesienie: List<String>? = null
+    private var ostatnie: List<String> = emptyList()
+    private var serwisOtwarty = false
     private var dystansM = 0.0
     private var paliwoL = 0.0
     @Volatile private var odswiezaj = false
@@ -178,6 +181,21 @@ class ObdActivity : Activity() {
                 3 -> szukajKodu()
             }
         }
+        menuPozycja("Serwis", { m ->
+            m.menu.add(0, 1, 0, "Edycja dopisanych danych (silniki, wyposażenie, tłumaczenia)…")
+            m.menu.add(0, 2, 1, "Dekoder VIN (dopisywanie silnika i wyposażenia)…")
+            m.menu.add(0, 3, 2, "Eksportuj dane dekodera VIN…")
+            m.menu.add(0, 4, 3, "Zmień hasło serwisowe…")
+            m.menu.add(0, 5, 4, "Zablokuj menu serwisowe")
+        }) { id ->
+            when (id) {
+                1 -> zSerwisem { edycjaDanych() }
+                2 -> zSerwisem { dekoderVin() }
+                3 -> zSerwisem { eksportVin() }
+                4 -> zSerwisem { zmienHaslo() }
+                5 -> { serwisOtwarty = false; android.widget.Toast.makeText(this, "Menu serwisowe zablokowane", android.widget.Toast.LENGTH_SHORT).show() }
+            }
+        }
         menuPozycja("Pomoc", { m ->
             m.menu.add(0, 1, 0, "Komendy głosowe")
             m.menu.add(0, 2, 1, "O programie")
@@ -263,6 +281,140 @@ class ObdActivity : Activity() {
         return Pair(r, w)
     }
 
+    private fun zSerwisem(akcja: () -> Unit) {
+        val haslo = Ustawienia.pobierz(this, "serwis_haslo")
+        if (haslo.isEmpty() || serwisOtwarty) { akcja(); return }
+        val pole = android.widget.EditText(this)
+        pole.hint = "Hasło serwisowe"
+        pole.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        AlertDialog.Builder(this).setTitle("Menu serwisowe").setView(pole)
+            .setPositiveButton("OK") { _, _ ->
+                if (pole.text.toString() == haslo) { serwisOtwarty = true; akcja() }
+                else android.widget.Toast.makeText(this, "Złe hasło", android.widget.Toast.LENGTH_SHORT).show()
+            }.setNegativeButton("Anuluj", null).show()
+    }
+
+    private fun zmienHaslo() {
+        val pole = android.widget.EditText(this)
+        pole.hint = "Nowe hasło (puste = bez hasła)"
+        pole.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        AlertDialog.Builder(this).setTitle("Hasło serwisowe").setView(pole)
+            .setPositiveButton("Zapisz") { _, _ ->
+                Ustawienia.zapisz(this, "serwis_haslo", pole.text.toString())
+                android.widget.Toast.makeText(this, if (pole.text.isEmpty()) "Hasło usunięte" else "Hasło zapisane", android.widget.Toast.LENGTH_SHORT).show()
+            }.setNegativeButton("Anuluj", null).show()
+    }
+
+    private fun zapamietanyVin(): String {
+        val z = Ustawienia.pobierz(this, "vin_ostatni")
+        return if (z.isNotEmpty()) z else ""
+    }
+
+    private fun dekoderVin() {
+        val pole = android.widget.EditText(this)
+        pole.hint = "VIN (17 znaków)"
+        pole.textSize = 20f
+        pole.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+        pole.setText(zapamietanyVin())
+        val app = applicationContext
+        val ramka = LinearLayout(this)
+        ramka.orientation = LinearLayout.VERTICAL
+        ramka.setPadding(dp(16), dp(8), dp(16), 0)
+        ramka.addView(pole)
+        val wynik = TextView(this)
+        wynik.textSize = 17f
+        wynik.setPadding(0, dp(10), 0, 0)
+        ramka.addView(wynik)
+        val sk = ScrollView(this)
+        sk.addView(ramka)
+        fun dekoduj() {
+            val w = VinDekoder.dekoduj(pole.text.toString())
+            wynik.text = w.tekst
+            if (w.poprawny) {
+                Ustawienia.zapisz(app, "vin_ostatni", w.vin)
+                Ustawienia.zapisz(app, "vin_dane_" + w.vin, w.tekst)
+            }
+        }
+        val d = AlertDialog.Builder(this).setTitle("Dekoder VIN").setView(sk)
+            .setPositiveButton("Dekoduj", null)
+            .setNeutralButton("Z adaptera", null)
+            .setNegativeButton("Online (NHTSA)", null)
+            .setCancelable(true).create()
+        d.setOnShowListener {
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { dekoduj() }
+            d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                if (!Obd.polaczony) { wynik.text = "Połącz się z adapterem."; return@setOnClickListener }
+                wynik.text = "Czytam VIN z auta…"
+                Thread {
+                    val v = Obd.vin()
+                    glowny.post {
+                        if (v == null) wynik.text = "Auto nie podało VIN (tryb 09)."
+                        else { pole.setText(v); dekoduj() }
+                    }
+                }.start()
+            }
+            d.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                val w = VinDekoder.dekoduj(pole.text.toString())
+                if (!w.poprawny) { wynik.text = w.tekst; return@setOnClickListener }
+                AlertDialog.Builder(this).setTitle("Wysłać VIN do internetu?")
+                    .setMessage("VIN zostanie wysłany do bazy NHTSA (vpic.nhtsa.dot.gov), żeby pobrać markę, model i silnik. To jedyne miejsce, gdzie VIN wychodzi z telefonu.")
+                    .setPositiveButton("Wyślij") { _, _ ->
+                        wynik.text = "Pytam NHTSA…"
+                        Thread {
+                            val o = VinDekoder.online(w.vin)
+                            glowny.post {
+                                wynik.text = w.tekst + "\n\nNHTSA:\n" + o
+                                Ustawienia.zapisz(app, "vin_ostatni", w.vin)
+                                Ustawienia.zapisz(app, "vin_dane_" + w.vin, w.tekst + "\n\nNHTSA:\n" + o)
+                            }
+                        }.start()
+                    }.setNegativeButton("Anuluj", null).show()
+            }
+        }
+        d.show()
+        if (pole.text.isNotEmpty()) dekoduj()
+    }
+
+    private fun eksportVin() {
+        val vin = zapamietanyVin()
+        if (vin.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Eksport").setMessage("Najpierw zdekoduj jakiś VIN.").setPositiveButton("OK", null).show()
+            return
+        }
+        val tekst = Ustawienia.pobierz(this, "vin_dane_$vin") + "\n\nDopisane dane:\n" + Ustawienia.pobierz(this, "vin_notatki_$vin") + "\n\n© Artur Knez"
+        val i = android.content.Intent(android.content.Intent.ACTION_SEND)
+        i.type = "text/plain"
+        i.putExtra(android.content.Intent.EXTRA_SUBJECT, "VIN $vin")
+        i.putExtra(android.content.Intent.EXTRA_TEXT, tekst)
+        startActivity(android.content.Intent.createChooser(i, "Eksportuj dane VIN"))
+    }
+
+    private fun edycjaDanych() {
+        val vin = zapamietanyVin()
+        val vinPole = android.widget.EditText(this)
+        vinPole.hint = "VIN"
+        vinPole.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+        vinPole.setText(vin)
+        val notatki = android.widget.EditText(this)
+        notatki.hint = "Silnik, wyposażenie, tłumaczenia – własne dopiski"
+        notatki.minLines = 5
+        notatki.gravity = android.view.Gravity.TOP
+        notatki.setText(if (vin.isNotEmpty()) Ustawienia.pobierz(this, "vin_notatki_$vin") else "")
+        val l = LinearLayout(this)
+        l.orientation = LinearLayout.VERTICAL
+        l.setPadding(dp(16), dp(8), dp(16), 0)
+        l.addView(vinPole)
+        l.addView(notatki)
+        AlertDialog.Builder(this).setTitle("Dopisane dane").setView(l)
+            .setPositiveButton("Zapisz") { _, _ ->
+                val v = vinPole.text.toString().trim().uppercase()
+                if (v.isNotEmpty()) {
+                    Ustawienia.zapisz(this, "vin_ostatni", v)
+                    Ustawienia.zapisz(this, "vin_notatki_$v", notatki.text.toString())
+                }
+            }.setNegativeButton("Anuluj", null).show()
+    }
+
     private fun szukajKodu() {
         val pole = android.widget.EditText(this)
         pole.hint = "np. P0300"
@@ -344,13 +496,18 @@ class ObdActivity : Activity() {
                 }
                 val v = LicznikView(this)
                 dystansM = (Ustawienia.pobierz(this, "licznik_m").toDoubleOrNull() ?: 0.0)
+                paliwoL = (Ustawienia.pobierz(this, "licznik_ml").toDoubleOrNull() ?: 0.0) / 1000.0
                 v.dystansKm = dystansM / 1000.0
                 licznik = v
                 zawartosc.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(480)))
                 zawartosc.addView(przycisk("Zeruj dystans i spalanie") {
-                    dystansM = 0.0
-                    paliwoL = 0.0
-                    Ustawienia.zapisz(this, "licznik_m", "0")
+                    AlertDialog.Builder(this).setTitle("Wyzerować dystans i średnie spalanie?")
+                        .setPositiveButton("Zeruj") { _, _ ->
+                            dystansM = 0.0
+                            paliwoL = 0.0
+                            Ustawienia.zapisz(this, "licznik_m", "0")
+                            Ustawienia.zapisz(this, "licznik_ml", "0")
+                        }.setNegativeButton("Anuluj", null).show()
                 })
                 if (Obd.polaczony) zacznijOdswiezanie()
             }
@@ -503,25 +660,43 @@ class ObdActivity : Activity() {
                         var cykl = 0
                         var paliwoProc: Int? = null
                         var temp: Int? = null
+                        val proby = ArrayList<Int>()
+                        var tPaliwo = 0L
                         while (odswiezaj && Obd.polaczony && karta == "licznik") {
+                            if (System.currentTimeMillis() - tPaliwo > 30_000) {
+                                val p = ObdKwp.paliwoProc() ?: Obd.bajty("2F")?.firstOrNull()?.let { it * 100 / 255 }
+                                if (p != null) {
+                                    proby.add(p)
+                                    if (proby.size > 5) proby.removeAt(0)
+                                    paliwoProc = proby.average().toInt()
+                                }
+                                tPaliwo = System.currentTimeMillis()
+                                t0 = tPaliwo
+                                if (!odswiezaj || karta != "licznik") break
+                            }
                             val v = licznik
                             val o = Obd.obroty()
                             val pr = Obd.predkosc()
                             val maf = Obd.bajty("10")?.let { if (it.size >= 2) (it[0] * 256 + it[1]) * 0.01 else null }
                             if (cykl % 5 == 0) {
-                                paliwoProc = Obd.bajty("2F")?.firstOrNull()?.let { it * 100 / 255 }
                                 temp = Obd.temperaturaSilnika()
                             }
                             val teraz = System.currentTimeMillis()
-                            val dt = (teraz - t0) / 1000.0
+                            val dt = minOf((teraz - t0) / 1000.0, 5.0)
                             t0 = teraz
                             if (pr != null) dystansM += pr / 3.6 * dt
                             // paliwo z MAF (benzyna: AFR 14,7; gęstość 745 g/l)
                             if (maf != null) paliwoL += maf / 14.7 / 745.0 * dt
                             val chwilowe = if (maf != null && pr != null && pr > 3) maf / 14.7 / 745.0 * 3600.0 / pr * 100.0 else null
                             val srednie = if (dystansM > 500 && paliwoL > 0) paliwoL / (dystansM / 1000.0) * 100.0 else null
+                            val lit = paliwoProc?.let { it / 100.0 * 66.0 }
+                            val doZasiegu = if (dystansM > 20_000 && srednie != null) srednie else 9.0
+                            val zasieg = lit?.let { Math.round(it / maxOf(doZasiegu, 3.0) * 100.0 / 10.0).toInt() * 10 }
                             cykl++
-                            if (cykl % 20 == 0) Ustawienia.zapisz(app, "licznik_m", dystansM.toLong().toString())
+                            if (cykl % 20 == 0) {
+                                Ustawienia.zapisz(app, "licznik_m", dystansM.toLong().toString())
+                                Ustawienia.zapisz(app, "licznik_ml", (paliwoL * 1000).toLong().toString())
+                            }
                             glowny.post {
                                 v?.obroty = o
                                 v?.predkosc = pr
@@ -530,6 +705,8 @@ class ObdActivity : Activity() {
                                 v?.dystansKm = dystansM / 1000.0
                                 v?.srednieSpalanie = srednie
                                 v?.chwiloweSpalanie = chwilowe
+                                v?.litry = lit
+                                v?.zasieg = zasieg
                                 v?.invalidate()
                             }
                         }
@@ -576,6 +753,19 @@ class ObdActivity : Activity() {
         rz.addView(przycisk("Odczytaj (tylko odczyt)") { odczytModulu(m) }, LinearLayout.LayoutParams(0, dp(56), 2f))
         rz.addView(przycisk("Na żywo") { if (zywo) zywo = false else daneNaZywo(m) }, LinearLayout.LayoutParams(0, dp(56), 1f))
         zawartosc.addView(rz)
+        odniesienie = null
+        ostatnie = emptyList()
+        zawartosc.addView(przycisk("Punkt odniesienia") {
+            if (odniesienie != null) {
+                odniesienie = null
+                opisModulu?.text = "Punkt odniesienia usunięty."
+            } else if (ostatnie.isEmpty()) {
+                opisModulu?.text = "Najpierw odczytaj dane, potem zapamiętaj punkt odniesienia."
+            } else {
+                odniesienie = ostatnie
+                opisModulu?.text = "Zapamiętano punkt odniesienia. Następne odczyty pokażą zmiany. Dotknij ponownie, żeby usunąć."
+            }
+        })
         zawartosc.addView(przycisk("Kody usterek modułu") { kodyModulu(m) })
         val o = tekstWiersz(
             if (Obd.polaczony) "Moduł " + m.nazwa + " (adres 0x" + m.adres + "). Włącz zapłon. Tylko odczyt."
@@ -590,6 +780,16 @@ class ObdActivity : Activity() {
             w.add(v)
         }
         wierszeModulu = w
+    }
+
+    private fun ustawWartosci(teksty: List<String>) {
+        ostatnie = teksty
+        val odn = odniesienie
+        for ((i, t) in teksty.withIndex()) {
+            val w = wierszeModulu.getOrNull(i) ?: continue
+            w.text = if (odn != null && odn.getOrNull(i) != null && odn[i] != t) t + " (było: " + odn[i] + ")" else t
+            w.setTextColor(Color.parseColor(if (odn != null && odn.getOrNull(i) != null && odn[i] != t) "#FFB300" else "#FFFFFF"))
+        }
     }
 
     private fun odczytModulu(m: ObdKwp.Modul) {
@@ -615,7 +815,7 @@ class ObdActivity : Activity() {
             }
             glowny.post {
                 opisModulu?.text = komunikat
-                if (teksty != null) for ((i, t) in teksty.withIndex()) wierszeModulu.getOrNull(i)?.text = t
+                if (teksty != null) ustawWartosci(teksty)
             }
         }.start()
     }
@@ -661,7 +861,7 @@ class ObdActivity : Activity() {
                 while (zywo && karta == m.id && Obd.polaczony) {
                     val r = ObdKwp.ramka(m)
                     val teksty = m.parametry.map { p -> if (r == null) "–" else p.tekst(r) }
-                    glowny.post { for ((i, t) in teksty.withIndex()) wierszeModulu.getOrNull(i)?.text = t }
+                    glowny.post { ustawWartosci(teksty) }
                     Thread.sleep(250)
                 }
             } catch (e: Exception) {

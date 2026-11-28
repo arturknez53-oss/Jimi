@@ -201,6 +201,23 @@ object ObdKwp {
     /** Jeden odczyt ramki danych (21xx) w sesji; zwraca całą odpowiedź (r[0] = 0x61) albo null. */
     fun ramka(m: Modul): IntArray? = bajty(wyslij(m.ramka + " 1", 3000), "61")
 
+    /** Poziom paliwa z silnika (2100, bajt 54) w osobnej krótkiej sesji KWP; null, gdy brak odczytu. */
+    fun paliwoProc(): Int? {
+        var wynik: Int? = null
+        try {
+            przygotuj()
+            if (start(silnik)) {
+                val r = ramka(silnik)
+                if (r != null && r.size >= 55 && r[0] == 0x61 && r[54] != 0xFF) wynik = r[54] * 100 / 255
+            }
+        } catch (e: Exception) {
+        } finally {
+            try { koniec() } catch (e: Exception) { }
+            przywroc()
+        }
+        return wynik
+    }
+
     // ---------- „sprawdź samochód” ----------
 
     class Raport(val wyniki: List<Wynik>, val drzwiKierowcy: Boolean?, val drzwiInne: Boolean?, val pasZapiety: Boolean?, val blad: String?)
