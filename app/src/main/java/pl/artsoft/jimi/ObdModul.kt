@@ -15,7 +15,8 @@ object ObdModul : Modul {
         "jaka temperatura silnika",
         "jaka jest prędkość samochodu",
         "jakie napięcie akumulatora",
-        "sprawdź błędy / sprawdź samochód (kody z opisami po polsku)",
+        "sprawdź samochód / sprawdź błędy w aucie (kody ze wszystkich modułów, drzwi, pas)",
+        "jaki mam przebieg (auto nie podaje licznika, Jimi tak odpowie)",
         "w ekranie OBD: czujniki, błędy, status, wykres (jak w OBDscan)",
         "otwórz OBD (ekran z danymi na żywo)",
         "rozłącz OBD",
@@ -60,11 +61,12 @@ object ObdModul : Modul {
             zDanymi(c) { Obd.napiecie()?.let { "Napięcie: $it wolta." } ?: "Brak odczytu napięcia." }
         },
         Polecenie(Regex("^(?:jimi )?(?:sprawdz|odczytaj|pokaz|jakie sa|jakie mam)\\s+(?:mi\\s+)?(?:bledy|kody|usterki|samochod|auto)(?:\\s+(?:bledow|usterek|silnika|auta|w aucie|w samochodzie))?$")) { c, _ ->
-            zDanymi(c) {
-                val k = Obd.bledy()
-                if (k.isEmpty()) "Brak zapisanych błędów."
-                else "Błędy: " + k.joinToString("; ") { kod -> kod + (ObdDane.opisKodu(c, kod)?.let { ", $it" } ?: "") } + "."
-            }
+            val blad = Obd.zapewnij(c)
+            if (blad != null) return@Polecenie blad
+            ObdKwp.zdania(c, ObdKwp.sprawdzSamochod(c))
+        },
+        Polecenie(Regex("^(?:jimi )?(?:jaki mam przebieg|jaki jest przebieg (?:auta|samochodu)|przebieg (?:auta|samochodu))$")) { _, _ ->
+            "Nie mogę odczytać przebiegu. Z auta czytam tylko kody usterek, a to auto nie podaje licznika w standardowym OBD. Kilometry zobaczysz na liczniku w aucie."
         },
         Polecenie(Regex("\\b(?:skasuj|wykasuj|usun|wyczysc|zresetuj)\\b.*\\b(?:bledy|kody|usterki)\\b")) { _, _ ->
             "Błędy kasuję tylko przyciskiem na ekranie OBD (☰ → OBD), z potwierdzeniem, żeby nie skasować ich przez pomyłkę."

@@ -71,6 +71,9 @@ class ObdActivity : Activity() {
     private var statusTekst: TextView? = null
     private var tabela: Map<String, TextView> = emptyMap()
     private var licznik: LicznikView? = null
+    @Volatile private var zywo = false
+    private var wierszeModulu: List<TextView> = emptyList()
+    private var opisModulu: TextView? = null
     private var dystansM = 0.0
     private var paliwoL = 0.0
     @Volatile private var odswiezaj = false
@@ -122,17 +125,20 @@ class ObdActivity : Activity() {
         korzen.addView(rzad1)
 
         val karty = listOf(
-            "status" to "Status", "czujniki" to "Czujniki", "bledy" to "Błędy (DTC)",
-            "licznik" to "Licznik", "wykres" to "Wykres"
+            "status" to "Status", "czujniki" to "Czujniki", "bledy" to "Błędy (DTC)", "licznik" to "Licznik",
+            "testy" to "Testy", "abs" to "ABS/ESP", "4wd" to "4WD", "bcm" to "BCM", "hvac" to "Nawiew", "srs" to "SRS",
+            "wykres" to "Wykres"
         )
-        for (wiersz in karty.chunked(3)) {
-            val r = LinearLayout(this)
-            r.orientation = LinearLayout.HORIZONTAL
-            for ((id, nazwa) in wiersz) {
-                r.addView(przycisk(nazwa) { pokazKarte(id) }, LinearLayout.LayoutParams(0, dp(56), 1f))
-            }
-            korzen.addView(r)
+        val pasekKart = android.widget.HorizontalScrollView(this)
+        val rzadKart = LinearLayout(this)
+        rzadKart.orientation = LinearLayout.HORIZONTAL
+        for ((id, nazwa) in karty) {
+            val b = przycisk(nazwa) { pokazKarte(id) }
+            b.setPadding(dp(14), 0, dp(14), 0)
+            rzadKart.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52)))
         }
+        pasekKart.addView(rzadKart)
+        korzen.addView(pasekKart)
 
         val przewijanie = ScrollView(this)
         zawartosc = LinearLayout(this)
@@ -166,8 +172,22 @@ class ObdActivity : Activity() {
         statusTekst = null
         tabela = emptyMap()
         licznik = null
+        zywo = false
+        wierszeModulu = emptyList()
+        opisModulu = null
         zawartosc.removeAllViews()
+        val modul = ObdKwp.moduly.firstOrNull { it.id == id && it.id != "silnik" }
+        if (modul != null) {
+            odswiezaj = false
+            pokazModul(modul)
+            return
+        }
         when (id) {
+            "testy" -> {
+                val w = tekstWiersz("Czytam monitory gotowości…", 18f)
+                zawartosc.addView(w)
+                if (Obd.polaczony) odczytajTesty(w) else w.text = "Połącz się z adapterem."
+            }
             "czujniki" -> {
                 if (!Obd.polaczony) {
                     zawartosc.addView(tekstWiersz("Połącz się z adapterem, a pokażę wszystkie czujniki, na które odpowiada auto."))
@@ -408,6 +428,92 @@ class ObdActivity : Activity() {
         }.start()
     }
 
+    private fun odczytajTesty(w: TextView) {
+        Thread {
+            val b = Obd.bajty("01")
+            val tekst = if (b == null || b.size < 4) "Brak odpowiedzi auta na status monitorów." else {
+                val sb = StringBuilder()
+                fun wiersz(n: String, dost: Boolean, niegot: Boolean) {
+                    sb.append(n).append(": ").append(if (!dost) "niedostępny" else if (niegot) "Incomplete" else "Complete").append("\n")
+                }
+                wiersz("Zapłon (misfire)", (b[1] and 0x01) != 0, (b[1] and 0x10) != 0)
+                wiersz("Układ paliwowy", (b[1] and 0x02) != 0, (b[1] and 0x20) != 0)
+                wiersz("Komponenty", (b[1] and 0x04) != 0, (b[1] and 0x40) != 0)
+                val nazwy = listOf("Katalizator", "Katalizator grzany", "Układ EVAP", "Powietrze wtórne", "Klimatyzacja (czynnik)", "Sonda lambda", "Podgrzewanie sondy", "EGR / VVT")
+                for (i in 0 until 8) wiersz(nazwy[i], (b[2] and (1 shl i)) != 0, (b[3] and (1 shl i)) != 0)
+                sb.toString().trim()
+            }
+            glowny.post { w.text = tekst }
+        }.start()
+    }
+
+    private fun pokazModul(m: ObdKwp.Modul) {
+        zawartosc.addView(przycisk("Odczytaj kody usterek") { kodyModulu(m) })
+        zawartosc.addView(przycisk("Dane na żywo: start / stop") {
+            if (zywo) zywo = false else daneNaZywo(m)
+        })
+        val o = tekstWiersz("Moduł " + m.nazwa + " (adres 0x" + m.adres + "). Włącz zapłon. Tylko odczyt.", 16f, "#8A8F98")
+        opisModulu = o
+        zawartosc.addView(o)
+    }
+
+    private fun kodyModulu(m: ObdKwp.Modul) {
+        if (!Obd.polaczony) { opisModulu?.text = "Połącz się z adapterem."; return }
+        opisModulu?.text = "Czytam kody…"
+        val app = applicationContext
+        Thread {
+            Thread.sleep(1200)
+            val tekst = try {
+                ObdKwp.przygotuj()
+                if (!ObdKwp.start(m)) "Moduł nie odpowiada (włącz zapłon i spróbuj ponownie)."
+                else {
+                    val (odp, k) = ObdKwp.kody()
+                    if (!odp) "Moduł nie zwrócił kodów."
+                    else if (k.isEmpty()) "Brak kodów usterek."
+                    else k.joinToString("\n\n") { it + "\n" + (ObdDane.opisKodu(app, it) ?: "(bez opisu w bazie; kod producenta)") }
+                }
+            } catch (e: Exception) {
+                "Błąd komunikacji z modułem."
+            } finally {
+                try { ObdKwp.koniec() } catch (e: Exception) { }
+                ObdKwp.przywroc()
+            }
+            glowny.post { opisModulu?.text = tekst }
+        }.start()
+    }
+
+    private fun daneNaZywo(m: ObdKwp.Modul) {
+        if (!Obd.polaczony) { opisModulu?.text = "Połącz się z adapterem."; return }
+        zywo = true
+        opisModulu?.text = "Łączę z modułem…"
+        val wiersze = m.parametry.map { tekstWiersz(it.nazwa + ": …", 18f) }
+        wierszeModulu = wiersze
+        for (w in wiersze) zawartosc.addView(w)
+        Thread {
+            Thread.sleep(1200)
+            try {
+                ObdKwp.przygotuj()
+                if (!ObdKwp.start(m)) {
+                    glowny.post { opisModulu?.text = "Moduł nie odpowiada (włącz zapłon)." }
+                    return@Thread
+                }
+                glowny.post { opisModulu?.text = "Na żywo. Dotknij „start / stop”, żeby zakończyć." }
+                while (zywo && karta == m.id && Obd.polaczony) {
+                    val r = ObdKwp.ramka(m)
+                    val teksty = m.parametry.map { p -> p.nazwa + ": " + (if (r == null) "–" else p.tekst(r)) }
+                    glowny.post { for ((i, t) in teksty.withIndex()) wierszeModulu.getOrNull(i)?.text = t }
+                    Thread.sleep(250)
+                }
+            } catch (e: Exception) {
+                glowny.post { opisModulu?.text = "Błąd komunikacji z modułem." }
+            } finally {
+                try { ObdKwp.koniec() } catch (e: Exception) { }
+                ObdKwp.przywroc()
+                zywo = false
+            }
+        }.start()
+    }
+
     private fun odczytajBledy() {
         odswiezaj = false
         val wyn = tekstWiersz("Czytam…")
@@ -457,6 +563,7 @@ class ObdActivity : Activity() {
 
     override fun onPause() {
         odswiezaj = false
+        zywo = false
         super.onPause()
     }
 }

@@ -28,6 +28,7 @@ Stan: etap 8, po scaleniu (28.11.2026).
 | Nawigacja | `NawigacjaModul` | Uruchamia Twoją aplikację (nazwa w ⚙); cel przekazuje tylko, gdy aplikacja obsługuje `geo:` |
 | Tłumacz | `TlumaczModul`, `Mowa` | „przetłumacz na angielski …”, „jak powiedzieć … po niemiecku”, wynik czytany w języku docelowym (11 języków) |
 | Angielski | `AngielskiModul`, `AngielskiActivity` | Quiz słówek z wymową, 3 poziomy (słówka własne, nie z kursu CM5) |
+| OBD (auto, moduły Suzuki) | `ObdKwp` | Moduły Grand Vitara II przez KWP: ABS/ESP, 4WD, SRS, BCM, Panel nawiewu (kody i dane na żywo), „sprawdź samochód” (kody + drzwi + pas). Biała lista komend jak Jimi na CM5: usługi 18, 1A, 3E, 82 oraz 21 tylko dla par moduł/ramka z OBDscan; kasowania, zapisu i kodowania nie ma |
 | OBD (auto) | `Obd`, `ObdModul`, `ObdActivity` | Adapter ELM327 przez Bluetooth: obroty, prędkość, temperatura, obciążenie, napięcie na żywo; odczyt i kasowanie błędów (kasowanie tylko przyciskiem, z potwierdzeniem) |
 | Dane komórkowe | `LicznikDanych`, `DaneModul` | Licznik per SIM (Lebara/Plus), limit, ostrzeżenie przy 5%, próba przełączenia karty |
 

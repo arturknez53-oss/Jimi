@@ -23,6 +23,9 @@ object Obd {
     @Volatile var nazwa = ""
         private set
 
+    /** True, gdy adapter jest chwilowo w trybie KWP (moduły Suzuki): zwykłe zapytania OBD-II są wtedy wstrzymane. */
+    @Volatile var kwp = false
+
     class Urzadzenie(val nazwa: String, val adres: String)
 
     /** Sparowane urządzenia Bluetooth. Pusta lista także wtedy, gdy brak zgody na Bluetooth. */
@@ -122,6 +125,7 @@ object Obd {
 
     /** Wartości bajtów odpowiedzi na PID trybu 01 (bez nagłówka „41 xx”), albo null. */
     fun bajty(pid: String): IntArray? {
+        if (kwp) return null
         val r = cmd("01$pid")
         for (linia in r.split("\n")) {
             val z = linia.replace(" ", "")
