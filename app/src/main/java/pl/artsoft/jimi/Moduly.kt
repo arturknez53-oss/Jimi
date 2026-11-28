@@ -51,7 +51,8 @@ object Moduly {
         NawigacjaModul,
         TlumaczModul,
         AngielskiModul,
-        DaneModul
+        DaneModul,
+        ObdModul
     )
 
     /** Próbuje wykonać polecenie lokalnie (bez AI). Zwraca odpowiedź albo null, gdy nic nie pasuje. Wątek tła. */

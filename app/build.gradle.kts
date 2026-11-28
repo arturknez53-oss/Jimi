@@ -12,7 +12,7 @@ android {
         minSdk = 26
         targetSdk = 34
         // numer etapu zmieniasz tylko tutaj
-        val etap = 7
+        val etap = 8
         // GitHub Actions podaje numer uruchomienia; lokalnie (bez niego) wychodzi 0
         val kompilacja = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toIntOrNull() ?: 0
         versionCode = kompilacja.coerceAtLeast(1)

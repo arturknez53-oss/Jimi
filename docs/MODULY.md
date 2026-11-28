@@ -1,7 +1,7 @@
 # Jimi (Android): dokumentacja
 
 © 2026 Artur Knez · repo `arturknez53-oss/Jimi` · pakiet `pl.artsoft.jimi` · budowanie: GitHub Actions
-Stan: etap 7, po scaleniu (28.11.2026).
+Stan: etap 8, po scaleniu (28.11.2026).
 
 ## 1. Jak działa polecenie
 1. Tekst (wpisany lub z mikrofonu) trafia najpierw do notatek lokalnych (`Pamiec`, gdy notatki nie idą do AI),
@@ -28,6 +28,7 @@ Stan: etap 7, po scaleniu (28.11.2026).
 | Nawigacja | `NawigacjaModul` | Uruchamia Twoją aplikację (nazwa w ⚙); cel przekazuje tylko, gdy aplikacja obsługuje `geo:` |
 | Tłumacz | `TlumaczModul`, `Mowa` | „przetłumacz na angielski …”, „jak powiedzieć … po niemiecku”, wynik czytany w języku docelowym (11 języków) |
 | Angielski | `AngielskiModul`, `AngielskiActivity` | Quiz słówek z wymową, 3 poziomy (słówka własne, nie z kursu CM5) |
+| OBD (auto) | `Obd`, `ObdModul`, `ObdActivity` | Adapter ELM327 przez Bluetooth: obroty, prędkość, temperatura, obciążenie, napięcie na żywo; odczyt i kasowanie błędów (kasowanie tylko przyciskiem, z potwierdzeniem) |
 | Dane komórkowe | `LicznikDanych`, `DaneModul` | Licznik per SIM (Lebara/Plus), limit, ostrzeżenie przy 5%, próba przełączenia karty |
 
 ## 3. Jak dodać nowy moduł
@@ -56,7 +57,7 @@ Dziennik rozpoznawania mowy w tym wydaniu nie istnieje (był tylko na starej ga�
 - Czuwanie w tle: bateria, Android może blokować uruchamianie aplikacji z tła.
 
 ## 8. Do zrobienia
-- OBDscan (własne Bluetooth do ELM327), potem Garmin, gry planszowe, FlyRadar, miś, Osada.
+- OBD: opisy kodów usterek po polsku (baza z CM5), wykresy, zapis przejazdów. Potem Garmin, gry planszowe, FlyRadar, miś, Osada.
 - Ściszanie radia na czas nasłuchu, dziennik i alternatywy rozpoznawania mowy (z gałęzi `etap-3-6`, jeśli będą potrzebne).
 - Lokalna encyklopedia o S23 Ultra, przekazywanie celu do własnej nawigacji.
 
