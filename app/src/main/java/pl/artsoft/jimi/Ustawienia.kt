@@ -39,7 +39,7 @@ object Ustawienia {
                 pobierz(c, "model_claude", MODEL_CLAUDE).ifBlank { MODEL_CLAUDE })
         )
         if (kGemini.isNotBlank()) lista.add(
-            Dostawca("Gemini", Dostawca.Typ.OPENAI, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", kGemini,
+            Dostawca("Gemini", Dostawca.Typ.GEMINI, "https://generativelanguage.googleapis.com/v1beta/models/", kGemini,
                 pobierz(c, "model_gemini", MODEL_GEMINI).ifBlank { MODEL_GEMINI })
         )
         if (kGroq.isNotBlank()) lista.add(

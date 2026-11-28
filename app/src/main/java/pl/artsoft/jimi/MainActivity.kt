@@ -1,6 +1,7 @@
 package pl.artsoft.jimi
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
@@ -206,14 +207,18 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val o = Ai.zapytaj(dostawcy, kopia)
+                val w = Akcje.wyodrebnij(o.tekst)
+                val pokaz = if (w.tekst.isBlank() && w.akcje.isNotEmpty()) "Dobrze." else w.tekst
                 runOnUiThread {
-                    czekaj.text = o.tekst
-                    historia.add(Wiad("assistant", o.tekst))
+                    czekaj.text = pokaz
+                    historia.add(Wiad("assistant", pokaz))
                     var podpis = "Odpowiedział: " + o.dostawca
+                    if (o.zrodla.isNotEmpty()) podpis += " · źródła: " + o.zrodla.joinToString(", ")
                     if (o.pominieto.isNotEmpty()) podpis += " (pominięto: " + o.pominieto.joinToString("; ") + ")"
                     dodajPodpis(podpis)
-                    mow(o.tekst)
+                    mow(pokaz)
                     zajety = false
+                    for (a in w.akcje) wykonajAkcje(a)
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -223,6 +228,22 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun wykonajAkcje(a: Akcje.Akcja) {
+        if (a.rodzaj == "otworz") {
+            // adres z odpowiedzi AI otwieramy tylko po potwierdzeniu
+            AlertDialog.Builder(this)
+                .setTitle("Otworzyć stronę?")
+                .setMessage(a.argument)
+                .setPositiveButton("Otwórz") { _, _ ->
+                    dodajPodpis("▶ " + Akcje.otworzAdres(this, a.argument))
+                }
+                .setNegativeButton("Nie", null)
+                .show()
+        } else {
+            dodajPodpis("▶ " + Akcje.wykonaj(this, a))
+        }
     }
 
     private fun mow(tekst: String) {
