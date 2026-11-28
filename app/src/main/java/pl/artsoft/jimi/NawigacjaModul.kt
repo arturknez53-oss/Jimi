@@ -12,6 +12,7 @@ object NawigacjaModul : Modul {
     override val przyklady = listOf(
         "włącz nawigację",
         "nawiguj do Lublina / prowadź do domu",
+        "zamknij nawigację",
         "jedź do Rotterdamu",
         "pokaż aplikacje nawig (pokazuje nazwy i pakiety, pomocne w ustawieniach)"
     )
@@ -32,6 +33,50 @@ object NawigacjaModul : Modul {
         return Akcje.wykonaj(c, Akcje.Akcja("uruchom", n))
     }
 
+    private fun pakietNawigacji(c: Context): String? {
+        val n = nazwaAplikacji(c)
+        if (n.contains('.') && !n.contains(' ')) return n
+        val pm = c.packageManager
+        val szukana = Tekst.norm(n)
+        val glowny = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        var najlepszy: String? = null
+        var ocenaMax = 0
+        for (ri in pm.queryIntentActivities(glowny, 0)) {
+            val e = Tekst.norm(ri.loadLabel(pm).toString())
+            val ocena = when {
+                e == szukana -> 3
+                e.startsWith(szukana) || szukana.startsWith(e) -> 2
+                e.contains(szukana) -> 1
+                else -> 0
+            }
+            if (ocena > ocenaMax) {
+                ocenaMax = ocena
+                najlepszy = ri.activityInfo.packageName
+            }
+        }
+        return najlepszy
+    }
+
+    /**
+     * Android nie pozwala zwykłej aplikacji zabić innej. Robimy, co się da: wracamy na ekran główny (nawigacja idzie w tło)
+     * i prosimy system o zakończenie jej procesów w tle. Aplikacja z usługą na pierwszym planie może się nie zamknąć.
+     */
+    private fun zamknij(c: Context): String {
+        val pakiet = pakietNawigacji(c) ?: return "Nie znalazłem aplikacji nawigacji. Sprawdź nazwę w ustawieniach."
+        if (pakiet == c.packageName) return "To jest Jimi, nie nawigacja."
+        val app = c.applicationContext
+        val dom = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        app.startActivity(dom)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            try {
+                (app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).killBackgroundProcesses(pakiet)
+            } catch (e: Exception) {
+                // brak zgody systemu
+            }
+        }, 1200)
+        return "Zamykam nawigację. Jeśli nadal działa w tle (np. prowadzi trasę), zamknij ją w przełączniku aplikacji."
+    }
+
     /** Pomoc w ustawieniu: lista aplikacji pasujących do frazy, z nazwą pod ikoną i pakietem. */
     private fun pokazAplikacje(c: Context, fraza: String): String {
         val pm = c.packageManager
@@ -46,6 +91,9 @@ object NawigacjaModul : Modul {
     }
 
     override val polecenia: List<Polecenie> = listOf(
+        Polecenie(Regex("^(?:jimi )?(?:zamknij|wylacz|zakoncz|zatrzymaj|zabij)\\s+(?:mi\\s+)?(?:moja\\s+|moje\\s+)?(?:nawigacj\\w*|mape|mapy)$")) { c, _ ->
+            zamknij(c)
+        },
         Polecenie(Regex("^(?:jimi )?(?:pokaz|wymien|znajdz) aplikacje (.+)$")) { c, d ->
             val f = d.reszta(1)
             if (f.isEmpty()) null else pokazAplikacje(c, f)
