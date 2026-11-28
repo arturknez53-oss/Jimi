@@ -79,6 +79,9 @@
         <activity
             android:name=".AngielskiActivity"
             android:exported="false" />
+        <activity
+            android:name=".RozmowkiActivity"
+            android:exported="false" />
 
         <service
             android:name=".PlayerService"

@@ -51,6 +51,7 @@ object Moduly {
         NawigacjaModul,
         TlumaczModul,
         AngielskiModul,
+        RozmowkiModul,
         DaneModul,
         ObdModul
     )
