@@ -32,6 +32,37 @@ object MuzykaModul : Modul {
         am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, kod))
     }
 
+    private fun gra(c: Context): Boolean =
+        (c.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive
+
+    /** Klawisz multimedialny wysłany wprost do odtwarzacza (nie do „ostatniej sesji” systemu). */
+    private fun klawiszDoAplikacji(c: Context, pakiet: String, kod: Int) {
+        for (akcja in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val i = Intent(Intent.ACTION_MEDIA_BUTTON)
+            i.setPackage(pakiet)
+            i.putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(akcja, kod))
+            try {
+                c.sendBroadcast(i)
+            } catch (e: Exception) {
+                // aplikacja może nie mieć odbiornika klawiszy
+            }
+        }
+    }
+
+    /** Standardowe „odtwórz cokolwiek” dla odtwarzaczy, które to obsługują. */
+    private fun odtworzZWyszukiwania(c: Context, pakiet: String) {
+        try {
+            val i = Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+            i.setPackage(pakiet)
+            i.putExtra(android.app.SearchManager.QUERY, "")
+            i.putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            c.startActivity(i)
+        } catch (e: Exception) {
+            // odtwarzacz nie obsługuje tej akcji
+        }
+    }
+
     private fun pakiet(c: Context): String =
         Ustawienia.pobierz(c, "pakiet_muzyki", SAMSUNG_MUSIC).ifBlank { SAMSUNG_MUSIC }
 
@@ -43,12 +74,12 @@ object MuzykaModul : Modul {
             ?: return "Nie widzę aplikacji Samsung Music na tym telefonie. Pakiet można zmienić w ustawieniach."
         intencja.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         app.startActivity(intencja)
-        // po chwili wysyłamy „odtwarzaj”; jeśli nic nie gra, próbujemy jeszcze raz
-        glowny.postDelayed({ klawisz(app, KeyEvent.KEYCODE_MEDIA_PLAY) }, 1800)
-        glowny.postDelayed({
-            val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            if (!am.isMusicActive) klawisz(app, KeyEvent.KEYCODE_MEDIA_PLAY)
-        }, 3800)
+        // zimny start aplikacji trwa; próbujemy kolejnych sposobów, aż coś zacznie grać
+        val pkt = pakiet(app)
+        glowny.postDelayed({ klawisz(app, KeyEvent.KEYCODE_MEDIA_PLAY) }, 2500)
+        glowny.postDelayed({ if (!gra(app)) klawiszDoAplikacji(app, pkt, KeyEvent.KEYCODE_MEDIA_PLAY) }, 5000)
+        glowny.postDelayed({ if (!gra(app)) odtworzZWyszukiwania(app, pkt) }, 8000)
+        glowny.postDelayed({ if (!gra(app)) klawisz(app, KeyEvent.KEYCODE_MEDIA_PLAY) }, 11500)
         return "Włączam muzykę w Samsung Music."
     }
 
