@@ -49,7 +49,11 @@ object Moduly {
         TelewizjaModul,
         RadioModul,
         DowcipyModul,
-        NawigacjaModul
+        NawigacjaModul,
+        TlumaczModul,
+        AngielskiModul,
+        DaneModul,
+        NaslychModul
     )
 
     /** Próbuje wykonać polecenie lokalnie (bez AI). Zwraca odpowiedź albo null, gdy nic nie pasuje. Wątek tła. */

@@ -37,3 +37,13 @@ są zawsze tylko po https, więc klucze API nigdy nie idą po http.
 ## Rozpoznawanie mowy (`Rozpoznawanie`)
 Rozpoznawanie w aplikacji (bez okna systemowego), tekst na żywo w polu, procent pewności i alternatywy pod wiadomością,
 dziennik w `files/rozpoznawanie.log` (długie przytrzymanie 🎤 pokazuje ostatnie wpisy).
+
+## Etap 7
+- **Tłumacz**: „przetłumacz na angielski …”, „jak powiedzieć … po niemiecku”; tłumaczy AI i czyta wynik w języku docelowym (`Mowa`).
+- **Angielski**: quiz słówek z wymową (3 poziomy), ekran `AngielskiActivity`.
+- **Dane komórkowe** (`LicznikDanych`): co ok. 15 min (JobScheduler) doliczany przyrost do karty będącej domyślną do internetu;
+  „to jest Lebara / Plus” nazywa kartę, „limit lebary 20 gb”, ostrzeżenie przy 5%. Przełączenie karty: próba przez refleksję,
+  zwykle odmowa, wtedy otwierane są ustawienia.
+- **Nasłuch na hasło** (`NasluchService`, przycisk 👂): usługa z mikrofonem, pętla SpeechRecognizer szuka „Jimi”, po nim „Słucham.”
+  i jedno polecenie. Ograniczenia: bateria, możliwe piknięcia, nie startuje po restarcie telefonu, aplikacje z tła mogą być
+  blokowane przez Androida.

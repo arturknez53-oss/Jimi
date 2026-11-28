@@ -78,6 +78,26 @@ class MainActivity : Activity() {
         }
         pasek.addView(przyciskCzytaj)
 
+        val nasluch = TextView(this)
+        nasluch.text = "👂"
+        nasluch.textSize = 28f
+        nasluch.setPadding(dp(14), dp(8), dp(14), dp(8))
+        nasluch.alpha = if (NasluchService.dziala(this)) 1f else 0.4f
+        nasluch.setOnClickListener {
+            if (NasluchService.dziala(this)) {
+                NasluchService.wylacz(this)
+                nasluch.alpha = 0.4f
+                Toast.makeText(this, "Nasłuch wyłączony", Toast.LENGTH_SHORT).show()
+            } else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), zadanieMikrofonu)
+            } else {
+                NasluchService.wlacz(this)
+                nasluch.alpha = 1f
+                Toast.makeText(this, "Nasłuch włączony: powiedz „Jimi”", Toast.LENGTH_LONG).show()
+            }
+        }
+        pasek.addView(nasluch)
+
         val programy = TextView(this)
         programy.text = "☰"
         programy.textSize = 28f
@@ -151,6 +171,7 @@ class MainActivity : Activity() {
 
         setContentView(korzen)
         odswiezPrzyciskCzytaj()
+        LicznikDanych.planuj(this)
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
