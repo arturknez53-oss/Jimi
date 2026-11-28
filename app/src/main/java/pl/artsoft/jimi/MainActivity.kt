@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var przyciskNasluch: TextView
     private var nasluch: Nasluch? = null
     private val zadanieUprawnien = 43
+    private var reczneMikrofon = false
     private val historia = ArrayList<Wiad>()
     private var tts: TextToSpeech? = null
     private var ttsGotowy = false
@@ -303,22 +304,7 @@ class MainActivity : Activity() {
 
     /** Gdy notatki nie idą do AI: pokazuje je lokalnie na polecenie typu "pokaż notatki". */
     private fun lokalnePolecenie(tekst: String): Boolean {
-        val n = java.text.Normalizer.normalize(tekst.lowercase(Locale("pl", "PL")), java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{M}+"), "").replace("ł", "l")
-        val o = n.contains("notatk") || n.contains("zapamietal") || n.contains("przypomnien")
-        val pyta = n.contains("pokaz") || n.contains("jakie") || n.contains("co ") || n.contains("wymien") ||
-            n.contains("lista") || n.contains("odczytaj")
-        val polecenie = n.contains("zapamietaj") || n.contains("przypomnij") || n.contains("zapomnij") || n.contains("anuluj")
-        if (!(o && pyta) || polecenie) return false
-        val notatki = Pamiec.notatki(this)
-        val przyp = Pamiec.przypomnienia(this)
-        val sb = StringBuilder()
-        sb.append(if (notatki.isEmpty()) "Nie mam żadnych notatek." else "Notatki: " + notatki.joinToString("; ") + ".")
-        if (przyp.isNotEmpty()) {
-            val f = java.text.SimpleDateFormat("d.MM HH:mm", Locale("pl", "PL"))
-            sb.append(" Przypomnienia: " + przyp.joinToString("; ") { f.format(java.util.Date(it.czas)) + " " + it.tekst } + ".")
-        }
-        val odp = sb.toString()
+        val odp = Pamiec.lokalnaOdpowiedz(this, tekst) ?: return false
         dodajBabelek(odp, false)
         dodajPodpis("Odpowiedź lokalna, nic nie poszło do AI.")
         if (!mow(odp)) nasluch?.wznow()
@@ -330,6 +316,7 @@ class MainActivity : Activity() {
             Ustawienia.ustawCzuwanie(this, false)
             nasluch?.stop()
             nasluch?.uspij()
+            NasluchUsluga.stop(this)
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             odswiezNasluch()
             return
@@ -376,6 +363,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        NasluchUsluga.stop(this)
+        reczneMikrofon = false
         if (Ustawienia.czuwanie(this) &&
             checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -388,12 +377,19 @@ class MainActivity : Activity() {
     override fun onPause() {
         nasluch?.stop()
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // po zgaszeniu ekranu lub wyjściu z aplikacji czuwanie przejmuje usługa w tle
+        if (!reczneMikrofon && Ustawienia.czuwanie(this) &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            NasluchUsluga.start(this)
+        }
         super.onPause()
     }
 
     private fun sluchaj() {
         tts?.stop()
         nasluch?.pauzuj()
+        reczneMikrofon = true
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pl-PL")

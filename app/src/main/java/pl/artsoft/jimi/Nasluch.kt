@@ -1,6 +1,5 @@
 package pl.artsoft.jimi
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -19,7 +18,7 @@ import java.util.Locale
  * Działa, gdy aplikacja jest na ekranie (tak wymaga Android dla mikrofonu i uruchamiania aplikacji).
  */
 class Nasluch(
-    private val akt: Activity,
+    private val akt: Context,
     private val naKomende: (String) -> Unit,
     private val naStan: (Boolean) -> Unit,
     private val naObudzenie: () -> Unit

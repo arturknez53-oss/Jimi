@@ -167,6 +167,25 @@ object Pamiec {
         nm.notify(id, b.build())
     }
 
+    /** Odpowiedź lokalna na "pokaż notatki" / "jakie mam przypomnienia", bez udziału AI. Null, gdy to nie to polecenie. */
+    fun lokalnaOdpowiedz(c: Context, tekst: String): String? {
+        val n = norm(tekst)
+        val o = n.contains("notatk") || n.contains("zapamietal") || n.contains("przypomnien")
+        val pyta = n.contains("pokaz") || n.contains("jakie") || n.startsWith("co ") || n.contains(" co ") ||
+            n.contains("wymien") || n.contains("lista") || n.contains("odczytaj")
+        val polecenie = n.contains("zapamietaj") || n.contains("przypomnij") || n.contains("zapomnij") || n.contains("anuluj")
+        if (!(o && pyta) || polecenie) return null
+        val notatki = notatki(c)
+        val przyp = przypomnienia(c)
+        val sb = StringBuilder()
+        sb.append(if (notatki.isEmpty()) "Nie mam żadnych notatek." else "Notatki: " + notatki.joinToString("; ") + ".")
+        if (przyp.isNotEmpty()) {
+            val f = SimpleDateFormat("d.MM HH:mm", Locale("pl", "PL"))
+            sb.append(" Przypomnienia: " + przyp.joinToString("; ") { f.format(Date(it.czas)) + " " + it.tekst } + ".")
+        }
+        return sb.toString()
+    }
+
     // ---------- kontekst dla AI ----------
 
     /** Tekst doklejany do polecenia systemowego: zapamiętane notatki i oczekujące przypomnienia. */

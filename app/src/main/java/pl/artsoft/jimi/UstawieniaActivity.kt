@@ -65,6 +65,40 @@ class UstawieniaActivity : Activity() {
                 "Treść notatki trafia do AI tylko raz, gdy każesz ją zapamiętać."
         )
 
+        naglowek(kol, "Czuwanie przy wyłączonym ekranie", 18f)
+        opis(
+            kol,
+            "Żeby Jimi słyszał hasło „Jimi”, gdy ekran jest wyłączony lub używasz innej aplikacji, " +
+                "włącz czuwanie (👂 na górze ekranu) i nadaj dwa uprawnienia poniżej. " +
+                "Bez nich system Samsunga może wyłączyć nasłuch w tle."
+        )
+        val nakladka = Button(this)
+        nakladka.text = "Zezwól na wyświetlanie nad innymi aplikacjami"
+        nakladka.setOnClickListener {
+            startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:$packageName")
+                )
+            )
+        }
+        kol.addView(nakladka)
+        val bateria = Button(this)
+        bateria.text = "Nie ograniczaj baterii dla Jimiego"
+        bateria.setOnClickListener {
+            try {
+                startActivity(
+                    android.content.Intent(
+                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        android.net.Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (e: Exception) {
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+        }
+        kol.addView(bateria)
+
         val zapisz = Button(this)
         zapisz.text = "Zapisz"
         zapisz.textSize = 18f

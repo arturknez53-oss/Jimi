@@ -1,0 +1,168 @@
+package pl.artsoft.jimi
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
+
+/**
+ * Czuwanie w tle, także przy wyłączonym ekranie: słucha hasła "Jimi", odpowiada na głos
+ * i wykonuje polecenia (minutnik, budzik, notatki, przypomnienia, uruchamianie aplikacji).
+ * Działa, gdy okno Jimiego nie jest na ekranie; po otwarciu aplikacji nasłuch przejmuje MainActivity.
+ */
+class NasluchUsluga : Service() {
+
+    companion object {
+        private const val KANAL = "czuwanie"
+        private const val ID = 77
+
+        fun start(c: Context) {
+            try {
+                val i = Intent(c, NasluchUsluga::class.java)
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+            } catch (e: Exception) {
+                // system nie pozwolił uruchomić usługi (np. aplikacja już nie jest na ekranie)
+            }
+        }
+
+        fun stop(c: Context) {
+            try { c.stopService(Intent(c, NasluchUsluga::class.java)) } catch (e: Exception) { }
+        }
+    }
+
+    private val ui = Handler(Looper.getMainLooper())
+    private var nasluch: Nasluch? = null
+    private var tts: TextToSpeech? = null
+    private var ttsGotowy = false
+    private var zajety = false
+    private val historia = ArrayList<Wiad>()
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(NotificationChannel(KANAL, "Czuwanie Jimiego", NotificationManager.IMPORTANCE_LOW))
+        }
+        val otworz = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val n = Notification.Builder(this, KANAL)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("Jimi czuwa")
+            .setContentText("Powiedz „Jimi”, żeby go obudzić.")
+            .setContentIntent(otworz)
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } else {
+            startForeground(ID, n)
+        }
+
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val r = tts?.setLanguage(Locale("pl", "PL"))
+                ttsGotowy = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) { ui.post { nasluch?.wznow() } }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) { ui.post { nasluch?.wznow() } }
+                })
+            }
+        }
+        nasluch = Nasluch(this, { t -> obsluz(t) }, { }, { powiedz("Słucham.") })
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        nasluch?.start()
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        nasluch?.stop()
+        tts?.stop()
+        tts?.shutdown()
+        super.onDestroy()
+    }
+
+    private fun powiedz(tekst: String) {
+        if (ttsGotowy) {
+            nasluch?.pauzuj()
+            tts?.speak(tekst, TextToSpeech.QUEUE_FLUSH, null, "jimi")
+        } else {
+            nasluch?.wznow()
+        }
+    }
+
+    /** Na chwilę zapala ekran, żeby uruchomiona aplikacja była widoczna. */
+    @Suppress("DEPRECATION")
+    private fun zapalEkran() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            val wl = pm.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "jimi:ekran"
+            )
+            wl.acquire(8000)
+        } catch (e: Exception) { }
+    }
+
+    private fun obsluz(tekst: String) {
+        if (zajety) return
+        nasluch?.aktywnosc()
+        if (!Ustawienia.notatkiDlaAi(this)) {
+            val lokalna = Pamiec.lokalnaOdpowiedz(this, tekst)
+            if (lokalna != null) {
+                powiedz(lokalna)
+                return
+            }
+        }
+        zajety = true
+        nasluch?.pauzuj()
+        historia.add(Wiad("user", tekst))
+        while (historia.size > 12) historia.removeAt(0)
+        while (historia.isNotEmpty() && historia[0].rola != "user") historia.removeAt(0)
+        val dostawcy = Ustawienia.dostawcy(this)
+        val kopia = ArrayList(historia)
+        Ai.dodatek = if (Ustawienia.notatkiDlaAi(this)) Pamiec.kontekst(this) else ""
+        Thread {
+            try {
+                val o = Ai.zapytaj(dostawcy, kopia)
+                val w = Akcje.wyodrebnij(o.tekst)
+                val pokaz = if (w.tekst.isBlank() && w.akcje.isNotEmpty()) "Dobrze." else w.tekst
+                ui.post {
+                    historia.add(Wiad("assistant", pokaz))
+                    zajety = false
+                    val wyniki = ArrayList<String>()
+                    for (a in w.akcje) {
+                        if (a.rodzaj == "otworz") {
+                            wyniki.add("Adresy www otwieram tylko w aplikacji.")
+                        } else {
+                            if (a.rodzaj == "uruchom" || a.rodzaj == "szukaj") zapalEkran()
+                            wyniki.add(Akcje.wykonaj(this, a))
+                        }
+                    }
+                    powiedz(pokaz)
+                }
+            } catch (e: Exception) {
+                ui.post {
+                    if (historia.isNotEmpty() && historia.last().rola == "user") historia.removeAt(historia.size - 1)
+                    zajety = false
+                    powiedz("Nie udało się uzyskać odpowiedzi.")
+                }
+            }
+        }.start()
+    }
+}
