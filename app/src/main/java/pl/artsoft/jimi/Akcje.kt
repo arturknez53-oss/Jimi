@@ -41,6 +41,10 @@ object Akcje {
                 "timer" -> timer(c, a.argument)
                 "budzik" -> budzik(c, a.argument)
                 "szukaj" -> szukaj(c, a.argument)
+                "zapamietaj" -> Pamiec.zapamietaj(c, a.argument)
+                "zapomnij" -> Pamiec.zapomnij(c, a.argument)
+                "przypomnij" -> Pamiec.przypomnij(c, a.argument)
+                "anuluj" -> Pamiec.anulujPrzypomnienie(c, a.argument)
                 else -> "Nieznana akcja: " + a.rodzaj
             }
         } catch (e: Exception) {
