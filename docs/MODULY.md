@@ -67,3 +67,15 @@ Dziennik rozpoznawania mowy w tym wydaniu nie istnieje (był tylko na starej ga�
 - Etapy 4–6 (drugi czat): notatki, przypomnienia, czuwanie na hasło, czuwanie w tle.
 - Etapy 3–7 (ten czat): rejestr modułów, radio, muzyka, TV, dowcipy, nawigacja, tłumacz, angielski, licznik danych.
 - 28.11.2026: scalenie obu linii na `main`; z mojej linii pominięto dublujące notatki, przypomnienia i nasłuch.
+
+
+## Dodane po etapie 8 (nocna sesja)
+| Element | Pliki | Opis |
+|---|---|---|
+| OBD: układ jak OBDscan | ObdActivity | Pasek menu (Plik, Pojazd, OBD-II, Kody błędów, Serwis, Pomoc), zakładki, tabele Opis/Wartość, Szukaj kodu |
+| OBD: moduły Suzuki (KWP) | ObdKwp | ABS/ESP, 4WD, SRS, BCM, Nawiew; kody i dane na żywo; „sprawdź samochód”; biała lista komend, tylko odczyt |
+| OBD: Licznik | LicznikView | Łuk obrotów 0–7 i prędkości 0–200, paliwo z silnika (2100), zasięg (zbiornik 66 l), zapis dystansu i paliwa |
+| OBD: Serwis | ObdActivity, VinDekoder | Dekoder VIN (offline + NHTSA za zgodą), dopisane dane, eksport, hasło, odczyt OBD, nagrywanie silnika i modułów do CSV, logi |
+| Kurs angielskiego | AngielskiActivity, assets/kurs.json | A1–B2, 93 lekcje, Lekcja/Powtórka/Fiszki/Quiz, „Uzupełnij lukę”, serca, XP, seria, blokada lekcji. Treść A1 własna, A2–B2 z rozmówek |
+| Rozmówki EN–LV–PL | RozmowkiActivity, assets/rozmowki | 2700 zdań z repo English-Latvian-polish-Phrasebook, 14 kategorii, słuchanie ciągłe, quiz |
+| Biblioteczka | BiblioteczkaActivity | Książki (12 przygodowych z Wolnych Lektur, dodawanie z pliku i linku, czytnik, czytanie na głos), filmy z telefonu |
