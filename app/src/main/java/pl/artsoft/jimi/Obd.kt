@@ -57,7 +57,15 @@ object Obd {
             for (k in listOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")) {
                 cmd(k, if (k == "ATZ") 3000 else 1500)
             }
-            val test = cmd("0100", 8000)
+            var test = cmd("0100", 8000)
+            if (!test.contains("41")) {
+                // kolejność prób jak w OBDscan na CM5: 6, 8, 1, 7, 9, 2, 3, 4, 5, A
+                for (p in listOf("6", "8", "1", "7", "9", "2", "3", "4", "5", "A")) {
+                    cmd("ATTP$p", 1500)
+                    test = cmd("0100", 6000)
+                    if (test.contains("41") && !test.contains("UNABLE") && !test.contains("ERROR")) break
+                }
+            }
             if (!test.contains("41")) {
                 rozlacz()
                 return "Adapter odpowiada, ale samochód nie (włącz zapłon i spróbuj ponownie)."
@@ -113,7 +121,7 @@ object Obd {
     }
 
     /** Wartości bajtów odpowiedzi na PID trybu 01 (bez nagłówka „41 xx”), albo null. */
-    private fun bajty(pid: String): IntArray? {
+    fun bajty(pid: String): IntArray? {
         val r = cmd("01$pid")
         for (linia in r.split("\n")) {
             val z = linia.replace(" ", "")
@@ -139,6 +147,27 @@ object Obd {
     fun temperaturaPowietrza(): Int? = bajty("0F")?.firstOrNull()?.let { it - 40 }
     fun obciazenie(): Int? = bajty("04")?.firstOrNull()?.let { it * 100 / 255 }
     fun przepustnica(): Int? = bajty("11")?.firstOrNull()?.let { it * 100 / 255 }
+
+    /** Które PID-y trybu 01 obsługuje auto (z map 0100, 0120, 0140), jako 2-znakowe kody hex. */
+    fun obslugiwane(): Set<String> {
+        val w = LinkedHashSet<String>()
+        for (baza in listOf(0x00, 0x20, 0x40)) {
+            val b = bajty(String.format("%02X", baza)) ?: break
+            if (b.size < 4) break
+            for (i in 0 until 32) {
+                val bit = (b[i / 8] shr (7 - i % 8)) and 1
+                if (bit == 1) w.add(String.format("%02X", baza + i + 1))
+            }
+            if (!w.contains(String.format("%02X", baza + 0x20))) break
+        }
+        return w
+    }
+
+    /** Status od skasowania kodów (PID 0101): kontrolka MIL i liczba kodów. */
+    fun status(): Pair<Boolean, Int>? {
+        val b = bajty("01") ?: return null
+        return Pair((b[0] and 0x80) != 0, b[0] and 0x7F)
+    }
 
     /** Napięcie instalacji z adaptera, np. „12.4V”. */
     fun napiecie(): String? {

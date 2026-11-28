@@ -15,7 +15,8 @@ object ObdModul : Modul {
         "jaka temperatura silnika",
         "jaka jest prędkość samochodu",
         "jakie napięcie akumulatora",
-        "sprawdź błędy / odczytaj kody błędów",
+        "sprawdź błędy / sprawdź samochód (kody z opisami po polsku)",
+        "w ekranie OBD: czujniki, błędy, status, wykres (jak w OBDscan)",
         "otwórz OBD (ekran z danymi na żywo)",
         "rozłącz OBD",
         "kasowanie błędów tylko przyciskiem na ekranie OBD, z potwierdzeniem"
@@ -32,7 +33,7 @@ object ObdModul : Modul {
     }
 
     override val polecenia: List<Polecenie> = listOf(
-        Polecenie(Regex("^(?:jimi )?(?:polacz|podlacz)\\s+(?:sie\\s+)?(?:z\\s+)?(?:obd|samochodem|autem|adapterem|elm\\w*)$")) { c, _ ->
+        Polecenie(Regex("^(?:jimi )?(?:polacz|podlacz)\\s+(?:sie\\s+)?(?:z\\s+)?(?:obd|samochodem|autem|adapter\\w*|elm\\w*)$")) { c, _ ->
             Obd.polacz(c, Obd.zapamietanyAdres(c).ifBlank { return@Polecenie "Najpierw wybierz adapter: menu ☰ → OBD." })
                 ?: "Połączono z adapterem " + Obd.nazwa + "."
         },
@@ -58,10 +59,11 @@ object ObdModul : Modul {
         Polecenie(Regex("\\bnapiec\\w*\\s+(?:akumulatora|instalacji|baterii|auta|samochodu)\\b")) { c, _ ->
             zDanymi(c) { Obd.napiecie()?.let { "Napięcie: $it wolta." } ?: "Brak odczytu napięcia." }
         },
-        Polecenie(Regex("^(?:jimi )?(?:sprawdz|odczytaj|pokaz|jakie sa|jakie mam)\\s+(?:mi\\s+)?(?:bledy|kody|usterki)(?:\\s+(?:bledow|usterek|silnika|auta))?$")) { c, _ ->
+        Polecenie(Regex("^(?:jimi )?(?:sprawdz|odczytaj|pokaz|jakie sa|jakie mam)\\s+(?:mi\\s+)?(?:bledy|kody|usterki|samochod|auto)(?:\\s+(?:bledow|usterek|silnika|auta|w aucie|w samochodzie))?$")) { c, _ ->
             zDanymi(c) {
                 val k = Obd.bledy()
-                if (k.isEmpty()) "Brak zapisanych błędów." else "Kody błędów: " + k.joinToString(", ") + "."
+                if (k.isEmpty()) "Brak zapisanych błędów."
+                else "Błędy: " + k.joinToString("; ") { kod -> kod + (ObdDane.opisKodu(c, kod)?.let { ", $it" } ?: "") } + "."
             }
         },
         Polecenie(Regex("\\b(?:skasuj|wykasuj|usun|wyczysc|zresetuj)\\b.*\\b(?:bledy|kody|usterki)\\b")) { _, _ ->

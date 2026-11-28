@@ -1,106 +1,131 @@
 [
  {
   "nazwa": "TVP 1",
-  "adres": "tvp-1-hd",
+  "adres": "https://pilot.wp.pl/program/tvp-1-hd",
   "inne": [
    "tvp jeden",
    "jedynka",
-   "jedynke"
+   "jedynke",
+   "te wu pe 1",
+   "te fal pe 1",
+   "tefalpe 1"
   ]
  },
  {
   "nazwa": "TVP 2",
-  "adres": "tvp-2-hd",
+  "adres": "https://pilot.wp.pl/program/tvp-2-hd",
   "inne": [
    "tvp dwa",
    "dwojka",
-   "dwojke"
+   "dwojke",
+   "te wu pe 2",
+   "te fal pe 2",
+   "tefalpe 2"
   ]
  },
  {
   "nazwa": "TVN",
-  "adres": "tvn",
-  "inne": []
+  "adres": "https://pilot.wp.pl/program/tvn",
+  "inne": [
+   "te fau en",
+   "te fal en",
+   "tefalen",
+   "te wu en",
+   "tewuen"
+  ]
  },
  {
   "nazwa": "TVN 7",
-  "adres": "tvn-7",
+  "adres": "https://pilot.wp.pl/program/tvn7",
   "inne": [
-   "tvn siedem"
+   "tvn siedem",
+   "siodemka",
+   "siodemke",
+   "te fal en 7",
+   "tefalen 7"
   ]
  },
  {
   "nazwa": "TVN Turbo",
-  "adres": "tvn-turbo",
+  "adres": "https://pilot.wp.pl/program/tvn-turbo",
   "inne": [
-   "turbo"
+   "turbo",
+   "te fal en turbo",
+   "tefalen turbo"
   ]
  },
  {
   "nazwa": "Polsat",
-  "adres": "polsat",
+  "adres": "https://pilot.wp.pl/program/polsat-hd",
   "inne": []
  },
  {
   "nazwa": "TV Puls",
-  "adres": "tv-puls",
+  "adres": "https://pilot.wp.pl/program/tv-puls-hd",
   "inne": [
    "puls"
   ]
  },
  {
   "nazwa": "Puls 2",
-  "adres": "puls-2",
+  "adres": "https://pilot.wp.pl/program/puls-2",
   "inne": [
    "puls dwa"
   ]
  },
  {
   "nazwa": "TV 4",
-  "adres": "tv-4",
+  "adres": "https://pilot.wp.pl/program/tv-4-hd",
   "inne": [
-   "tv cztery"
+   "tv cztery",
+   "czworka",
+   "czworke"
   ]
  },
  {
   "nazwa": "Stopklatka",
-  "adres": "stopklatka",
+  "adres": "https://pilot.wp.pl/program/stopklatka",
   "inne": []
  },
  {
   "nazwa": "Tele 5",
-  "adres": "tele-5",
+  "adres": "https://pilot.wp.pl/program/tele-5-hd",
   "inne": [
-   "tele piec"
+   "tele piec",
+   "telepiec"
   ]
  },
  {
   "nazwa": "Discovery Science",
-  "adres": "discovery-science",
-  "inne": []
+  "adres": "https://pilot.wp.pl/program/discovery-science",
+  "inne": [
+   "discovery",
+   "science"
+  ]
  },
  {
   "nazwa": "Eurosport 1",
-  "adres": "eurosport-1",
+  "adres": "https://pilot.wp.pl/program/eurosport-1",
   "inne": [
-   "eurosport jeden",
-   "eurosport"
+   "eurosport",
+   "eurosport jeden"
   ]
  },
  {
   "nazwa": "Eurosport 2",
-  "adres": "eurosport-2",
+  "adres": "https://pilot.wp.pl/program/eurosport-2",
   "inne": [
    "eurosport dwa"
   ]
  },
  {
   "nazwa": "Xtreme TV",
-  "adres": "xtreme-tv",
+  "adres": "https://pilot.wp.pl/program/xtreme-tv",
   "inne": [
    "xtreme",
    "extreme",
-   "ekstrim"
+   "ekstrim",
+   "ekstrem"
   ]
  }
 ]
