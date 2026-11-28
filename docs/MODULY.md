@@ -1,55 +1,66 @@
-# Jimi (Android): moduły i polecenia
+# Jimi (Android): dokumentacja
 
-© 2026 Artur Knez
+© 2026 Artur Knez · repo `arturknez53-oss/Jimi` · pakiet `pl.artsoft.jimi` · budowanie: GitHub Actions
+Stan: etap 7, po scaleniu (28.11.2026).
 
-## Jak działa polecenie
-1. Tekst (wpisany lub z mikrofonu) trafia najpierw do `Moduly.sprobuj()`. Moduły sprawdzają swoje wzorce na tekście
-   znormalizowanym (małe litery, bez ogonków). Pierwsze trafienie wykonuje się lokalnie, bez AI i bez limitów.
-2. Gdy żaden moduł nie pasuje, pytanie idzie do AI (Gemini, Groq, OpenRouter, opcjonalnie Claude).
-3. AI może dodać znaczniki akcji: `[[uruchom: …]]`, `[[timer: …]]`, `[[budzik: …]]`, `[[szukaj: …]]`, `[[otworz: …]]`,
-   `[[zapamietaj: …]]`, `[[przypomnij: RRRR-MM-DD GG:MM | tekst]]`.
+## 1. Jak działa polecenie
+1. Tekst (wpisany lub z mikrofonu) trafia najpierw do notatek lokalnych (`Pamiec`, gdy notatki nie idą do AI),
+   potem do `Moduly.sprobuj()`. Moduły sprawdzają wzorce na tekście znormalizowanym (małe litery, bez ogonków).
+   Pierwsze trafienie wykonuje się w telefonie, bez AI i bez limitów.
+2. Gdy nic nie pasuje, pytanie idzie do AI: Claude (opcjonalnie) → Gemini → Groq → OpenRouter.
+3. AI może dodać znaczniki akcji: `[[uruchom: …]]`, `[[timer: …]]`, `[[budzik: …]]`, `[[szukaj: …]]`, `[[otworz: …]]`
+   (z potwierdzeniem), `[[zapamietaj: …]]`, `[[przypomnij: RRRR-MM-DD GG:MM | tekst]]`.
+4. To samo dzieje się w czuwaniu w tle (`NasluchUsluga`), z wyjątkiem `[[otworz]]`: adresów www nie otwiera bez aplikacji na ekranie.
 
-## Jak dodać nowy moduł
+## 2. Co jest w aplikacji
+
+| Funkcja | Pliki | Co robi |
+|---|---|---|
+| Czat, głos, AI | `MainActivity`, `Ai`, `Akcje`, `Ustawienia*` | Czat, mikrofon, czytanie odpowiedzi, przełączanie dostawców AI, klucze w ⚙ |
+| Wersja i prawa | `Wersja` | Etap, numer kompilacji, „© Artur Knez” |
+| Notatki i przypomnienia | `Pamiec` | „zapamiętaj…”, „zapomnij…”, przypomnienia z powiadomieniem, przywracane po restarcie; notatki mogą trafiać do AI (ustawienie w ⚙) |
+| Czuwanie na hasło „Jimi” | `Nasluch`, `NasluchUsluga` | Dwa stany: czuwa (słucha poleceń) i śpi (tylko hasło „Jimi”, po 3,5 min ciszy). Usługa w tle działa też przy wyłączonym ekranie |
+| Programy (☰) | `Moduly`, `ProgramyActivity` | Rejestr modułów, ekran z listą programów |
+| Muzyka | `MuzykaModul` | „puść muzykę” otwiera Samsung Music (`com.sec.android.app.music`, zmiana w ⚙) i wysyła klawisz „odtwarzaj”; pauza, wznów, następny, poprzedni |
+| Radio | `RadioModul`, `RadioActivity`, `Stacje`, `Odtwarzacz`, `PlayerService` | 20 stacji PL/NL (`assets/stacje.json`), własne stacje z testem adresu, gra w tle (Media3) |
+| Telewizja | `TelewizjaModul` | Otwiera `pilot.wp.pl/program/<kanał>` (`assets/tv_kanaly.json`, adresy zgadnięte) |
+| Dowcipy | `DowcipyModul` | Baza z Hugging Face (MIT), „pobierz dowcipy”, potem offline, filtr rodzinny |
+| Nawigacja | `NawigacjaModul` | Uruchamia Twoją aplikację (nazwa w ⚙); cel przekazuje tylko, gdy aplikacja obsługuje `geo:` |
+| Tłumacz | `TlumaczModul`, `Mowa` | „przetłumacz na angielski …”, „jak powiedzieć … po niemiecku”, wynik czytany w języku docelowym (11 języków) |
+| Angielski | `AngielskiModul`, `AngielskiActivity` | Quiz słówek z wymową, 3 poziomy (słówka własne, nie z kursu CM5) |
+| Dane komórkowe | `LicznikDanych`, `DaneModul` | Licznik per SIM (Lebara/Plus), limit, ostrzeżenie przy 5%, próba przełączenia karty |
+
+## 3. Jak dodać nowy moduł
 1. Utwórz `XxxModul.kt` z `object XxxModul : Modul` (id, nazwa, ikona, przykłady, lista `Polecenie`).
-2. Dopisz go do listy `Moduly.wszystkie` (kolejność ma znaczenie, pierwszy pasujący wygrywa).
-3. Polecenie zwraca tekst odpowiedzi albo `null` („to nie moje, szukaj dalej”).
-4. Moduł pojawia się sam na ekranie ☰ „Programy”. Własny ekran: nadpisz `otworz(activity)`.
+2. Dopisz go do `Moduly.wszystkie` (kolejność ma znaczenie, pierwszy pasujący wygrywa).
+3. Polecenie zwraca tekst odpowiedzi albo `null` („to nie moje, szukaj dalej”). Wołane w wątku tła.
+4. Moduł pojawia się sam w ☰. Własny ekran: nadpisz `otworz(activity)` i dopisz aktywność w manifeście.
 
-## Moduły (stan: etap 6)
-- **Muzyka**: „puść muzykę” otwiera Samsung Music (pakiet `com.sec.android.app.music`, zmiana w ⚙) i wysyła klawisz
-  „odtwarzaj”; „pauza”, „wznów”, „następny/poprzedni utwór” to klawisze multimedialne. Radio internetowe jest wtedy wyłączane.
-- **Radio**: 20 stacji (PL i NL) z `assets/stacje.json`, własne stacje z testem adresu, odtwarzanie w tle (Media3).
-- **Telewizja**: otwiera `https://pilot.wp.pl/program/<kanał>` (aplikacja WP Pilot albo przeglądarka). Lista kanałów:
-  `assets/tv_kanaly.json` (adresy kanałów zgadnięte, do poprawienia wg listy z CM5).
-- **Dowcipy**: baza z Hugging Face (MIT) pobierana poleceniem „pobierz dowcipy”, potem działa offline; filtr rodzinny.
-- **Notatki i przypomnienia**: „zapamiętaj…”, „przypomnij za 20 minut…”, „przypomnij jutro o 8:30…”.
-  Przypomnienia: `AlarmManager.setAlarmClock` + powiadomienie, przeżywają restart telefonu.
-- **Nawigacja**: „włącz nawigację”, „nawiguj do …” (cel przekazywany, jeśli aplikacja obsługuje `geo:`).
-
-## Odtwarzacz (`Odtwarzacz`, `PlayerService`)
+## 4. Odtwarzacz
 Jeden ExoPlayer na proces, sesja multimedialna z powiadomieniem. `Odtwarzacz.graj(c, url, nazwa)` i `stop()` można wołać
 z dowolnego wątku. Z niego skorzystają później miś, TV i muzyka z gier.
 
-## Ruch http
-`res/xml/network_security_config.xml` zezwala na ruch nieszyfrowany (stacje radiowe), ale hosty AI i Hugging Face
-są zawsze tylko po https, więc klucze API nigdy nie idą po http.
+## 5. Ruch http
+`res/xml/network_security_config.xml` zezwala na ruch nieszyfrowany (stacje radiowe), ale hosty AI i Hugging Face są tylko po https,
+więc klucze API nigdy nie idą po http.
 
-## Rozpoznawanie mowy (`Rozpoznawanie`)
-Rozpoznawanie w aplikacji (bez okna systemowego), tekst na żywo w polu, procent pewności i alternatywy pod wiadomością,
-dziennik w `files/rozpoznawanie.log` (długie przytrzymanie 🎤 pokazuje ostatnie wpisy).
+## 6. Dane lokalne
+Klucze API, ustawienia, notatki, przypomnienia, stacje własne, baza dowcipów i licznik danych są tylko w telefonie.
+Dziennik rozpoznawania mowy w tym wydaniu nie istnieje (był tylko na starej gałęzi, nie został scalony).
 
-## Etap 7
-- **Tłumacz**: „przetłumacz na angielski …”, „jak powiedzieć … po niemiecku”; tłumaczy AI i czyta wynik w języku docelowym (`Mowa`).
-- **Angielski**: quiz słówek z wymową (3 poziomy), ekran `AngielskiActivity`.
-- **Dane komórkowe** (`LicznikDanych`): co ok. 15 min (JobScheduler) doliczany przyrost do karty będącej domyślną do internetu;
-  „to jest Lebara / Plus” nazywa kartę, „limit lebary 20 gb”, ostrzeżenie przy 5%. Przełączenie karty: próba przez refleksję,
-  zwykle odmowa, wtedy otwierane są ustawienia.
-- **Nasłuch na hasło** (`NasluchService`, przycisk 👂): usługa z mikrofonem, pętla SpeechRecognizer szuka „Jimi”, po nim „Słucham.”
-  i jedno polecenie. Ograniczenia: bateria, możliwe piknięcia, nie startuje po restarcie telefonu, aplikacje z tła mogą być
-  blokowane przez Androida.
+## 7. Znane ograniczenia i do sprawdzenia na S23
+- Samsung Music, radio, TV i nasłuch przy grającym radiu: niesprawdzone na telefonie (radio może zagłuszać hasło „Jimi”).
+- Adresy kanałów TV zgadnięte; potrzebna lista z CM5.
+- Przełączenie karty SIM zwykle nie jest dozwolone dla aplikacji, wtedy otwierają się ustawienia.
+- Czuwanie w tle: bateria, Android może blokować uruchamianie aplikacji z tła.
 
-## Scalenie (28.11.2026)
-`main` ma własne notatki, przypomnienia i czuwanie na hasło „Jimi” (`Pamiec`, `Nasluch`, `NasluchUsluga`); to zostaje bez zmian.
-Moduły z rejestru (`Moduly`) są dołożone obok: `Moduly.sprobuj` jest wołane w `MainActivity` i `NasluchUsluga` przed AI.
-Pominięte jako dublujące: `PamiecModul`, `Notatki`, `Przypomnienia`, `NasluchService`, `NaslychModul`, `Rozpoznawanie`.
-Znane: gdy gra radio, może zagłuszać nasłuch hasła (do poprawienia: ściszanie radia w `Nasluch`).
+## 8. Do zrobienia
+- OBDscan (własne Bluetooth do ELM327), potem Garmin, gry planszowe, FlyRadar, miś, Osada.
+- Ściszanie radia na czas nasłuchu, dziennik i alternatywy rozpoznawania mowy (z gałęzi `etap-3-6`, jeśli będą potrzebne).
+- Lokalna encyklopedia o S23 Ultra, przekazywanie celu do własnej nawigacji.
+
+## 9. Historia
+- Etapy 1–2: czat, głos, AI z przełączaniem. Wersja i prawa autorskie.
+- Etapy 4–6 (drugi czat): notatki, przypomnienia, czuwanie na hasło, czuwanie w tle.
+- Etapy 3–7 (ten czat): rejestr modułów, radio, muzyka, TV, dowcipy, nawigacja, tłumacz, angielski, licznik danych.
+- 28.11.2026: scalenie obu linii na `main`; z mojej linii pominięto dublujące notatki, przypomnienia i nasłuch.
