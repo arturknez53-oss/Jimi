@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -50,11 +51,26 @@ class UstawieniaActivity : Activity() {
                 "Nie wysyłaj do darmowych dostawców haseł ani danych wrażliwych."
         )
 
+        naglowek(kol, "Prywatność notatek", 18f)
+        val notatkiAi = CheckBox(this)
+        notatkiAi.text = "Wysyłaj notatki i przypomnienia do AI (pozwala pytać: co zapamiętałeś?)"
+        notatkiAi.setTextColor(Color.WHITE)
+        notatkiAi.textSize = 15f
+        notatkiAi.isChecked = Ustawienia.notatkiDlaAi(this)
+        kol.addView(notatkiAi)
+        opis(
+            kol,
+            "Po wyłączeniu notatki zostają tylko w telefonie i nie są dołączane do pytań. " +
+                "Zobaczysz je po poleceniu „pokaż notatki”, które Jimi wykona lokalnie. " +
+                "Treść notatki trafia do AI tylko raz, gdy każesz ją zapamiętać."
+        )
+
         val zapisz = Button(this)
         zapisz.text = "Zapisz"
         zapisz.textSize = 18f
         zapisz.setOnClickListener {
             for (p in pola) Ustawienia.zapisz(this, p.nazwa, p.pole.text.toString())
+            Ustawienia.ustawNotatkiDlaAi(this, notatkiAi.isChecked)
             finish()
         }
         kol.addView(zapisz, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))

@@ -27,6 +27,20 @@ object Ustawienia {
         p(c).edit().putBoolean("czytaj", v).apply()
     }
 
+    /** Czy Jimi ma nasłuchiwać hasła "Jimi" (czuwanie). */
+    fun czuwanie(c: Context): Boolean = p(c).getBoolean("czuwanie", false)
+
+    fun ustawCzuwanie(c: Context, v: Boolean) {
+        p(c).edit().putBoolean("czuwanie", v).apply()
+    }
+
+    /** Czy treść notatek i przypomnień może być wysyłana do dostawcy AI razem z pytaniem. */
+    fun notatkiDlaAi(c: Context): Boolean = p(c).getBoolean("notatki_ai", true)
+
+    fun ustawNotatkiDlaAi(c: Context, v: Boolean) {
+        p(c).edit().putBoolean("notatki_ai", v).apply()
+    }
+
     /** Kolejność: Claude (jeśli jest klucz), Gemini, Groq, OpenRouter. Dostawcy bez klucza są pomijani. */
     fun dostawcy(c: Context): List<Dostawca> {
         val lista = ArrayList<Dostawca>()

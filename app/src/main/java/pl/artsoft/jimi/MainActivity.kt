@@ -26,6 +26,9 @@ class MainActivity : Activity() {
     private lateinit var przewijanie: ScrollView
     private lateinit var pole: EditText
     private lateinit var przyciskCzytaj: TextView
+    private lateinit var przyciskNasluch: TextView
+    private var nasluch: Nasluch? = null
+    private val zadanieUprawnien = 43
     private val historia = ArrayList<Wiad>()
     private var tts: TextToSpeech? = null
     private var ttsGotowy = false
@@ -61,6 +64,12 @@ class MainActivity : Activity() {
         kolTytul.addView(tytul)
         kolTytul.addView(podtytul)
         pasek.addView(kolTytul, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        przyciskNasluch = TextView(this)
+        przyciskNasluch.textSize = 28f
+        przyciskNasluch.setPadding(dp(14), dp(8), dp(14), dp(8))
+        przyciskNasluch.setOnClickListener { przelaczNasluch() }
+        pasek.addView(przyciskNasluch)
 
         przyciskCzytaj = TextView(this)
         przyciskCzytaj.textSize = 28f
@@ -130,6 +139,13 @@ class MainActivity : Activity() {
 
         setContentView(korzen)
         odswiezPrzyciskCzytaj()
+        nasluch = Nasluch(
+            this,
+            { komenda -> wyslij(komenda) },
+            { runOnUiThread { odswiezNasluch() } },
+            { runOnUiThread { dodajPodpis("Słucham."); mowKrotko("Słucham.") } }
+        )
+        odswiezNasluch()
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -140,6 +156,12 @@ class MainActivity : Activity() {
             if (status == TextToSpeech.SUCCESS) {
                 val r = tts?.setLanguage(Locale("pl", "PL"))
                 ttsGotowy = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
+                tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) { runOnUiThread { nasluch?.wznow() } }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) { runOnUiThread { nasluch?.wznow() } }
+                })
             }
         }
 
@@ -207,16 +229,19 @@ class MainActivity : Activity() {
             return
         }
         tts?.stop()
+        nasluch?.aktywnosc()
         dodajBabelek(tekst, true)
+        if (!Ustawienia.notatkiDlaAi(this) && lokalnePolecenie(tekst)) return
         historia.add(Wiad("user", tekst))
         while (historia.size > 12) historia.removeAt(0)
         while (historia.isNotEmpty() && historia[0].rola != "user") historia.removeAt(0)
 
+        nasluch?.pauzuj()
         val czekaj = dodajBabelek("…", false)
         zajety = true
         val dostawcy = Ustawienia.dostawcy(this)
         val kopia = ArrayList(historia)
-        Ai.dodatek = Pamiec.kontekst(this)
+        Ai.dodatek = if (Ustawienia.notatkiDlaAi(this)) Pamiec.kontekst(this) else ""
 
         Thread {
             try {
@@ -230,7 +255,7 @@ class MainActivity : Activity() {
                     if (o.zrodla.isNotEmpty()) podpis += " · źródła: " + o.zrodla.joinToString(", ")
                     if (o.pominieto.isNotEmpty()) podpis += " (pominięto: " + o.pominieto.joinToString("; ") + ")"
                     dodajPodpis(podpis)
-                    mow(pokaz)
+                    if (!mow(pokaz)) nasluch?.wznow()
                     zajety = false
                     for (a in w.akcje) wykonajAkcje(a)
                 }
@@ -239,6 +264,7 @@ class MainActivity : Activity() {
                     czekaj.text = e.message ?: "Nie udało się uzyskać odpowiedzi."
                     if (historia.isNotEmpty() && historia.last().rola == "user") historia.removeAt(historia.size - 1)
                     zajety = false
+                    nasluch?.wznow()
                 }
             }
         }.start()
@@ -260,14 +286,114 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun mow(tekst: String) {
+    /** Zwraca true, gdy zaczął czytać (wtedy nasłuch wznowi się po skończeniu czytania). */
+    private fun mow(tekst: String): Boolean {
         if (ttsGotowy && Ustawienia.czytajNaglos(this)) {
+            nasluch?.pauzuj()
             tts?.speak(tekst, TextToSpeech.QUEUE_FLUSH, null, "jimi")
+            return true
         }
+        return false
+    }
+
+    /** Krótkie potwierdzenie "Słucham." także przy wyciszonym czytaniu odpowiedzi nie jest czytane. */
+    private fun mowKrotko(tekst: String) {
+        if (!mow(tekst)) nasluch?.wznow()
+    }
+
+    /** Gdy notatki nie idą do AI: pokazuje je lokalnie na polecenie typu "pokaż notatki". */
+    private fun lokalnePolecenie(tekst: String): Boolean {
+        val n = java.text.Normalizer.normalize(tekst.lowercase(Locale("pl", "PL")), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").replace("ł", "l")
+        val o = n.contains("notatk") || n.contains("zapamietal") || n.contains("przypomnien")
+        val pyta = n.contains("pokaz") || n.contains("jakie") || n.contains("co ") || n.contains("wymien") ||
+            n.contains("lista") || n.contains("odczytaj")
+        val polecenie = n.contains("zapamietaj") || n.contains("przypomnij") || n.contains("zapomnij") || n.contains("anuluj")
+        if (!(o && pyta) || polecenie) return false
+        val notatki = Pamiec.notatki(this)
+        val przyp = Pamiec.przypomnienia(this)
+        val sb = StringBuilder()
+        sb.append(if (notatki.isEmpty()) "Nie mam żadnych notatek." else "Notatki: " + notatki.joinToString("; ") + ".")
+        if (przyp.isNotEmpty()) {
+            val f = java.text.SimpleDateFormat("d.MM HH:mm", Locale("pl", "PL"))
+            sb.append(" Przypomnienia: " + przyp.joinToString("; ") { f.format(java.util.Date(it.czas)) + " " + it.tekst } + ".")
+        }
+        val odp = sb.toString()
+        dodajBabelek(odp, false)
+        dodajPodpis("Odpowiedź lokalna, nic nie poszło do AI.")
+        if (!mow(odp)) nasluch?.wznow()
+        return true
+    }
+
+    private fun przelaczNasluch() {
+        if (Ustawienia.czuwanie(this)) {
+            Ustawienia.ustawCzuwanie(this, false)
+            nasluch?.stop()
+            nasluch?.uspij()
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            odswiezNasluch()
+            return
+        }
+        if (!Nasluch.dostepne(this)) {
+            Toast.makeText(this, "Ten telefon nie ma rozpoznawania mowy.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), zadanieUprawnien)
+            return
+        }
+        Ustawienia.ustawCzuwanie(this, true)
+        wlaczNasluch()
+        dodajBabelek("Czuwam. Powiedz „Jimi”, a odpowiem. Po 3,5 minuty ciszy zasypiam.", false)
+    }
+
+    private fun wlaczNasluch() {
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        nasluch?.start()
+        odswiezNasluch()
+    }
+
+    private fun odswiezNasluch() {
+        przyciskNasluch.text = when {
+            !Ustawienia.czuwanie(this) -> "🔕"
+            nasluch?.czuwa == true -> "👂"
+            else -> "💤"
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == zadanieUprawnien) {
+            if (grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                Ustawienia.ustawCzuwanie(this, true)
+                wlaczNasluch()
+                dodajBabelek("Czuwam. Powiedz „Jimi”, a odpowiem. Po 3,5 minuty ciszy zasypiam.", false)
+            } else {
+                Toast.makeText(this, "Bez zgody na mikrofon nie usłyszę hasła.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (Ustawienia.czuwanie(this) &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            wlaczNasluch()
+        } else {
+            odswiezNasluch()
+        }
+    }
+
+    override fun onPause() {
+        nasluch?.stop()
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        super.onPause()
     }
 
     private fun sluchaj() {
         tts?.stop()
+        nasluch?.pauzuj()
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pl-PL")
@@ -290,6 +416,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        nasluch?.stop()
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()

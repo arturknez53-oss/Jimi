@@ -1,0 +1,198 @@
+package pl.artsoft.jimi
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import java.text.Normalizer
+import java.util.Locale
+
+/**
+ * Ciągłe nasłuchiwanie po hasłach. Dwa stany:
+ *  - czuwa: Jimi słucha poleceń bez hasła; po 3,5 min bez mówienia zasypia,
+ *  - śpi: słucha tylko hasła "Jimi" (reszta jest odrzucana, nic nie jest wysyłane do AI).
+ * Działa, gdy aplikacja jest na ekranie (tak wymaga Android dla mikrofonu i uruchamiania aplikacji).
+ */
+class Nasluch(
+    private val akt: Activity,
+    private val naKomende: (String) -> Unit,
+    private val naStan: (Boolean) -> Unit,
+    private val naObudzenie: () -> Unit
+) {
+    companion object {
+        const val CZAS_BEZCZYNNOSCI_MS = 210_000L // 3,5 minuty
+        private val HASLA = setOf("jimi", "jimmy", "jimmi", "jimy", "dzimi", "dzimmi", "gimi", "gimmy", "jimie", "jimiego")
+        fun dostepne(c: Context): Boolean = SpeechRecognizer.isRecognitionAvailable(c)
+    }
+
+    private val ui = Handler(Looper.getMainLooper())
+    private var rozpoznawacz: SpeechRecognizer? = null
+    private var dziala = false
+    private var pauza = false
+    var czuwa = false
+        private set
+
+    private val zasnij = Runnable { uspij() }
+    private val ponow = Runnable { sluchajZnowu() }
+
+    private fun norm(s: String): String {
+        val d = Normalizer.normalize(s.lowercase(Locale("pl", "PL")), Normalizer.Form.NFD)
+        return d.replace(Regex("\\p{M}+"), "").replace("ł", "l").replace(Regex("[^a-z0-9 ]"), " ")
+            .replace(Regex("\\s+"), " ").trim()
+    }
+
+    fun start() {
+        if (dziala) return
+        if (!dostepne(akt)) return
+        dziala = true
+        pauza = false
+        stworz()
+        sluchajZnowu()
+        naStan(czuwa)
+    }
+
+    fun stop() {
+        dziala = false
+        ui.removeCallbacks(ponow)
+        ui.removeCallbacks(zasnij)
+        zniszcz()
+    }
+
+    fun pauzuj() {
+        pauza = true
+        ui.removeCallbacks(ponow)
+        try { rozpoznawacz?.cancel() } catch (e: Exception) { }
+    }
+
+    fun wznow() {
+        if (!dziala) return
+        pauza = false
+        ui.removeCallbacks(ponow)
+        ui.postDelayed(ponow, 400)
+    }
+
+    /** Wywołuj, gdy użytkownik coś robi ręcznie (pisze, dotyka), żeby nie zasnął w trakcie pracy. */
+    fun aktywnosc() {
+        if (czuwa) odnowZegar()
+    }
+
+    fun obudz() {
+        if (!czuwa) {
+            czuwa = true
+            naStan(true)
+        }
+        odnowZegar()
+    }
+
+    fun uspij() {
+        ui.removeCallbacks(zasnij)
+        if (czuwa) {
+            czuwa = false
+            naStan(false)
+        }
+    }
+
+    private fun odnowZegar() {
+        ui.removeCallbacks(zasnij)
+        ui.postDelayed(zasnij, CZAS_BEZCZYNNOSCI_MS)
+    }
+
+    private fun stworz() {
+        zniszcz()
+        val r = SpeechRecognizer.createSpeechRecognizer(akt)
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+
+            override fun onResults(wyniki: Bundle?) {
+                val tekst = wyniki?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (!tekst.isNullOrBlank()) przetworz(tekst)
+                if (dziala && !pauza) {
+                    ui.removeCallbacks(ponow)
+                    ui.postDelayed(ponow, 250)
+                }
+            }
+
+            override fun onError(blad: Int) {
+                if (!dziala || pauza) return
+                ui.removeCallbacks(ponow)
+                when (blad) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                        ui.postDelayed(ponow, 250)
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                        dziala = false
+                        naStan(false)
+                    }
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT -> {
+                        stworz()
+                        ui.postDelayed(ponow, 1000)
+                    }
+                    else -> ui.postDelayed(ponow, 1500)
+                }
+            }
+        })
+        rozpoznawacz = r
+    }
+
+    private fun zniszcz() {
+        try { rozpoznawacz?.cancel() } catch (e: Exception) { }
+        try { rozpoznawacz?.destroy() } catch (e: Exception) { }
+        rozpoznawacz = null
+    }
+
+    private fun sluchajZnowu() {
+        if (!dziala || pauza) return
+        val r = rozpoznawacz ?: run { stworz(); rozpoznawacz } ?: return
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pl-PL")
+        i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, akt.packageName)
+        try {
+            r.startListening(i)
+        } catch (e: Exception) {
+            stworz()
+            ui.postDelayed(ponow, 1500)
+        }
+    }
+
+    private fun przetworz(tekst: String) {
+        val slowa = norm(tekst).split(" ").filter { it.isNotEmpty() }
+        if (slowa.isEmpty()) return
+        val poz = slowa.indexOfFirst { it in HASLA }
+        if (!czuwa) {
+            // śpi: reaguje tylko na hasło
+            if (poz < 0) return
+            obudz()
+            naObudzenie()
+            // polecenie wypowiedziane od razu po haśle, np. "Jimi, ustaw minutnik na 5 minut"
+            val reszta = slowa.drop(poz + 1).joinToString(" ")
+            if (reszta.length > 2) naKomende(reszta)
+            return
+        }
+        // czuwa: hasło na początku jest zbędne
+        val polecenie = if (poz == 0) slowa.drop(1).joinToString(" ") else slowa.joinToString(" ")
+        if (polecenie.isBlank()) {
+            odnowZegar()
+            naObudzenie()
+            return
+        }
+        if (polecenie == "spij" || polecenie.startsWith("idz spac") || polecenie == "do widzenia" || polecenie == "dobranoc") {
+            uspij()
+            return
+        }
+        odnowZegar()
+        naKomende(polecenie)
+    }
+}
