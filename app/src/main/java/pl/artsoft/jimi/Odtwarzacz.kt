@@ -28,6 +28,9 @@ object Odtwarzacz {
     @Volatile var stacja: String = ""
     @Volatile var teraz: String = ""
     @Volatile var stan: String = "stop" // stop, laduje, gra, blad
+
+    /** Radio gra albo się ładuje (także gdy system chwilowo je wstrzymał). */
+    fun graRadio(): Boolean = stan == "gra" || stan == "laduje"
     @Volatile var blad: String = ""
 
     /** Tylko z wątku głównego. */
@@ -59,6 +62,14 @@ object Odtwarzacz {
                     Player.STATE_ENDED -> stan = "stop"
                     else -> {}
                 }
+                powiadom()
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                // pauza z powiadomienia lub przyciskiem to koniec grania; chwilowa utrata fokusu nim nie jest
+                if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS &&
+                    reason != Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
+                ) stan = "stop"
                 powiadom()
             }
 

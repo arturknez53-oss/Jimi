@@ -188,7 +188,7 @@ class Nasluch(
         if (!dziala || pauza) return
         // Każde uruchomienie rozpoznawania zabiera fokus audio i wstrzymuje muzykę lub radio, co ciągle ją przerywa.
         // Gdy coś gra, nie słuchamy (muzyka i tak zagłuszyłaby hasło) i sprawdzamy ponownie za chwilę.
-        if (dzwiek.isMusicActive) {
+        if (dzwiek.isMusicActive || Odtwarzacz.graRadio()) {
             ui.removeCallbacks(ponow)
             ui.postDelayed(ponow, 2500)
             return
