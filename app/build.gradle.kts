@@ -12,7 +12,7 @@ android {
         minSdk = 26
         targetSdk = 34
         // numer etapu zmieniasz tylko tutaj
-        val etap = 6
+        val etap = 7
         // GitHub Actions podaje numer uruchomienia; lokalnie (bez niego) wychodzi 0
         val kompilacja = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toIntOrNull() ?: 0
         versionCode = kompilacja.coerceAtLeast(1)
@@ -40,4 +40,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-session:1.4.1")
 }

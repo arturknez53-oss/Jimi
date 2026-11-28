@@ -137,8 +137,18 @@ class NasluchUsluga : Service() {
         val dostawcy = Ustawienia.dostawcy(this)
         val kopia = ArrayList(historia)
         Ai.dodatek = if (Ustawienia.notatkiDlaAi(this)) Pamiec.kontekst(this) else ""
+        val app = applicationContext
         Thread {
             try {
+                val lokalna = Moduly.sprobuj(app, tekst)
+                if (lokalna != null) {
+                    ui.post {
+                        historia.add(Wiad("assistant", lokalna))
+                        zajety = false
+                        powiedz(lokalna)
+                    }
+                    return@Thread
+                }
                 val o = Ai.zapytaj(dostawcy, kopia)
                 val w = Akcje.wyodrebnij(o.tekst)
                 val pokaz = if (w.tekst.isBlank() && w.akcje.isNotEmpty()) "Dobrze." else w.tekst

@@ -83,6 +83,14 @@ class MainActivity : Activity() {
         }
         pasek.addView(przyciskCzytaj)
 
+        val programy = TextView(this)
+        programy.text = "☰"
+        programy.textSize = 28f
+        programy.setTextColor(Color.WHITE)
+        programy.setPadding(dp(14), dp(8), dp(14), dp(8))
+        programy.setOnClickListener { startActivity(Intent(this, ProgramyActivity::class.java)) }
+        pasek.addView(programy)
+
         val ustaw = TextView(this)
         ustaw.text = "⚙"
         ustaw.textSize = 28f
@@ -140,6 +148,7 @@ class MainActivity : Activity() {
 
         setContentView(korzen)
         odswiezPrzyciskCzytaj()
+        LicznikDanych.planuj(this)
         nasluch = Nasluch(
             this,
             { komenda -> wyslij(komenda) },
@@ -244,8 +253,21 @@ class MainActivity : Activity() {
         val kopia = ArrayList(historia)
         Ai.dodatek = if (Ustawienia.notatkiDlaAi(this)) Pamiec.kontekst(this) else ""
 
+        val app = applicationContext
         Thread {
             try {
+                // najpierw programy lokalne (radio, muzyka, TV, dowcipy, tłumacz, dane…), bez AI i bez limitów
+                val lokalna = Moduly.sprobuj(app, tekst)
+                if (lokalna != null) {
+                    runOnUiThread {
+                        czekaj.text = lokalna
+                        historia.add(Wiad("assistant", lokalna))
+                        dodajPodpis("Wykonano w telefonie (bez AI)")
+                        if (!mow(lokalna)) nasluch?.wznow()
+                        zajety = false
+                    }
+                    return@Thread
+                }
                 val o = Ai.zapytaj(dostawcy, kopia)
                 val w = Akcje.wyodrebnij(o.tekst)
                 val pokaz = if (w.tekst.isBlank() && w.akcje.isNotEmpty()) "Dobrze." else w.tekst

@@ -1,0 +1,106 @@
+[
+ {
+  "nazwa": "TVP 1",
+  "adres": "tvp-1-hd",
+  "inne": [
+   "tvp jeden",
+   "jedynka",
+   "jedynke"
+  ]
+ },
+ {
+  "nazwa": "TVP 2",
+  "adres": "tvp-2-hd",
+  "inne": [
+   "tvp dwa",
+   "dwojka",
+   "dwojke"
+  ]
+ },
+ {
+  "nazwa": "TVN",
+  "adres": "tvn",
+  "inne": []
+ },
+ {
+  "nazwa": "TVN 7",
+  "adres": "tvn-7",
+  "inne": [
+   "tvn siedem"
+  ]
+ },
+ {
+  "nazwa": "TVN Turbo",
+  "adres": "tvn-turbo",
+  "inne": [
+   "turbo"
+  ]
+ },
+ {
+  "nazwa": "Polsat",
+  "adres": "polsat",
+  "inne": []
+ },
+ {
+  "nazwa": "TV Puls",
+  "adres": "tv-puls",
+  "inne": [
+   "puls"
+  ]
+ },
+ {
+  "nazwa": "Puls 2",
+  "adres": "puls-2",
+  "inne": [
+   "puls dwa"
+  ]
+ },
+ {
+  "nazwa": "TV 4",
+  "adres": "tv-4",
+  "inne": [
+   "tv cztery"
+  ]
+ },
+ {
+  "nazwa": "Stopklatka",
+  "adres": "stopklatka",
+  "inne": []
+ },
+ {
+  "nazwa": "Tele 5",
+  "adres": "tele-5",
+  "inne": [
+   "tele piec"
+  ]
+ },
+ {
+  "nazwa": "Discovery Science",
+  "adres": "discovery-science",
+  "inne": []
+ },
+ {
+  "nazwa": "Eurosport 1",
+  "adres": "eurosport-1",
+  "inne": [
+   "eurosport jeden",
+   "eurosport"
+  ]
+ },
+ {
+  "nazwa": "Eurosport 2",
+  "adres": "eurosport-2",
+  "inne": [
+   "eurosport dwa"
+  ]
+ },
+ {
+  "nazwa": "Xtreme TV",
+  "adres": "xtreme-tv",
+  "inne": [
+   "xtreme",
+   "extreme",
+   "ekstrim"
+  ]
+ }
+]

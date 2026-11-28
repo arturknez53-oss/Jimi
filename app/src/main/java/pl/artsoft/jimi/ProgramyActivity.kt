@@ -1,0 +1,56 @@
+package pl.artsoft.jimi
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/** Lista modułów z rejestru: dotknięcie otwiera ekran modułu albo pokazuje jego polecenia głosowe. */
+class ProgramyActivity : Activity() {
+
+    private fun dp(x: Int): Int = (x * resources.displayMetrics.density).toInt()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val przewijanie = ScrollView(this)
+        przewijanie.setBackgroundColor(Color.parseColor("#121418"))
+        przewijanie.fitsSystemWindows = true
+        val kol = LinearLayout(this)
+        kol.orientation = LinearLayout.VERTICAL
+        kol.setPadding(dp(16), dp(12), dp(16), dp(24))
+        przewijanie.addView(kol)
+
+        val t = TextView(this)
+        t.text = "Programy"
+        t.textSize = 26f
+        t.setTypeface(null, Typeface.BOLD)
+        t.setTextColor(Color.WHITE)
+        t.setPadding(0, dp(8), 0, dp(12))
+        kol.addView(t)
+
+        for (m in Moduly.wszystkie) {
+            val b = Button(this)
+            b.text = m.ikona + "  " + m.nazwa
+            b.textSize = 22f
+            b.isAllCaps = false
+            b.setOnClickListener { m.otworz(this) }
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72))
+            lp.topMargin = dp(8)
+            kol.addView(b, lp)
+        }
+
+        val stopka = TextView(this)
+        stopka.text = Wersja.napis(this)
+        stopka.textSize = 12f
+        stopka.setTextColor(Color.parseColor("#8A8F98"))
+        stopka.setPadding(0, dp(16), 0, 0)
+        kol.addView(stopka)
+
+        setContentView(przewijanie)
+    }
+}
