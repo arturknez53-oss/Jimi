@@ -77,8 +77,12 @@ class ObdActivity : Activity() {
     private fun przycisk(tekst: String, wys: Int = 60, akcja: () -> Unit): Button {
         val b = Button(this)
         b.text = tekst
-        b.textSize = 18f
+        b.textSize = 17f
         b.isAllCaps = false
+        b.maxLines = 1
+        b.setPadding(dp(4), 0, dp(4), 0)
+        b.minHeight = 0
+        b.minimumHeight = 0
         b.setOnClickListener { akcja() }
         return b
     }
@@ -113,12 +117,15 @@ class ObdActivity : Activity() {
         }, LinearLayout.LayoutParams(0, dp(56), 1f))
         korzen.addView(rzad1)
 
-        val rzad2 = LinearLayout(this)
-        rzad2.orientation = LinearLayout.HORIZONTAL
-        for ((id, nazwa) in listOf("czujniki" to "Czujniki", "bledy" to "Błędy", "status" to "Status", "wykres" to "Wykres")) {
-            rzad2.addView(przycisk(nazwa) { pokazKarte(id) }, LinearLayout.LayoutParams(0, dp(56), 1f))
+        val karty = listOf("czujniki" to "Czujniki", "bledy" to "Błędy", "status" to "Status", "wykres" to "Wykres")
+        for (wiersz in karty.chunked(2)) {
+            val r = LinearLayout(this)
+            r.orientation = LinearLayout.HORIZONTAL
+            for ((id, nazwa) in wiersz) {
+                r.addView(przycisk(nazwa) { pokazKarte(id) }, LinearLayout.LayoutParams(0, dp(56), 1f))
+            }
+            korzen.addView(r)
         }
-        korzen.addView(rzad2)
 
         val przewijanie = ScrollView(this)
         zawartosc = LinearLayout(this)
