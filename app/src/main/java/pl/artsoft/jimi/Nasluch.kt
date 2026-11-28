@@ -2,6 +2,7 @@ package pl.artsoft.jimi
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -36,6 +37,37 @@ class Nasluch(
     var czuwa = false
         private set
 
+    private val dzwiek = akt.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val wyciszone = ArrayList<Int>()
+
+    /**
+     * Rozpoznawanie mowy piszczy przy każdym starcie nasłuchu (co kilkanaście sekund).
+     * Na czas nasłuchu wyciszamy strumienie systemowe; dźwięki, które sami wyciszył użytkownik, zostają bez zmian.
+     * Gdy w tle gra muzyka lub radio, nie wyciszamy muzyki (wolimy pisk niż cisza w odtwarzaczu).
+     */
+    private fun wycisz() {
+        if (wyciszone.isNotEmpty()) return
+        val strumienie = ArrayList<Int>()
+        strumienie.add(AudioManager.STREAM_SYSTEM)
+        strumienie.add(AudioManager.STREAM_NOTIFICATION)
+        if (!dzwiek.isMusicActive) strumienie.add(AudioManager.STREAM_MUSIC)
+        for (st in strumienie) {
+            try {
+                if (!dzwiek.isStreamMute(st)) {
+                    dzwiek.adjustStreamVolume(st, AudioManager.ADJUST_MUTE, 0)
+                    wyciszone.add(st)
+                }
+            } catch (e: Exception) { }
+        }
+    }
+
+    private fun odcisz() {
+        for (st in wyciszone) {
+            try { dzwiek.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) { }
+        }
+        wyciszone.clear()
+    }
+
     private val zasnij = Runnable { uspij() }
     private val ponow = Runnable { sluchajZnowu() }
 
@@ -57,6 +89,7 @@ class Nasluch(
 
     fun stop() {
         dziala = false
+        odcisz()
         ui.removeCallbacks(ponow)
         ui.removeCallbacks(zasnij)
         zniszcz()
@@ -64,6 +97,7 @@ class Nasluch(
 
     fun pauzuj() {
         pauza = true
+        odcisz()
         ui.removeCallbacks(ponow)
         try { rozpoznawacz?.cancel() } catch (e: Exception) { }
     }
@@ -130,6 +164,7 @@ class Nasluch(
                         ui.postDelayed(ponow, 250)
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                         dziala = false
+                        odcisz()
                         naStan(false)
                     }
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT -> {
@@ -158,6 +193,7 @@ class Nasluch(
         i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, akt.packageName)
+        wycisz()
         try {
             r.startListening(i)
         } catch (e: Exception) {
