@@ -33,6 +33,15 @@ class ProgramyActivity : Activity() {
         t.setPadding(0, dp(8), 0, dp(12))
         kol.addView(t)
 
+        val komendy = Button(this)
+        komendy.text = "📖  Wszystkie komendy głosowe"
+        komendy.textSize = 22f
+        komendy.isAllCaps = false
+        komendy.setOnClickListener { startActivity(android.content.Intent(this, KomendyActivity::class.java)) }
+        val lpk = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72))
+        lpk.topMargin = dp(8)
+        kol.addView(komendy, lpk)
+
         for (m in Moduly.wszystkie) {
             val b = Button(this)
             b.text = m.ikona + "  " + m.nazwa
