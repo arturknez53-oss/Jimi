@@ -141,9 +141,32 @@ class ObdActivity : Activity() {
             m.menu.add(0, 4, 3, "Hyundai (w przygotowaniu)").isEnabled = false
         }) { }
         menuPozycja("OBD-II", { m ->
-            val nazwy = listOf("Status", "Testy", "Czujniki", "Błędy (DTC)", "Licznik", "Wykres")
-            for ((i, n) in nazwy.withIndex()) m.menu.add(0, i, i, n)
-        }) { id -> pokazKarte(listOf("status", "testy", "czujniki", "bledy", "licznik", "wykres")[id]) }
+            m.menu.add(0, 1, 0, "Konfiguracja")
+            m.menu.add(0, 2, 1, "Połącz").isEnabled = !Obd.polaczony
+            m.menu.add(0, 3, 2, "Rozłącz").isEnabled = Obd.polaczony
+            m.menu.add(0, 4, 3, "Adapter Bluetooth – połącz i uruchom")
+            m.menu.add(0, 5, 4, "Adapter Bluetooth – nowy adapter…")
+            m.menu.add(0, 6, 5, "Adapter Bluetooth – rozłącz").isEnabled = Obd.polaczony
+            m.menu.add(0, 7, 6, "Adapter Bluetooth – zapisane adaptery…")
+        }) { id ->
+            when (id) {
+                1 -> {
+                    val zapisany = Ustawienia.pobierz(this, "obd_adres")
+                    AlertDialog.Builder(this).setTitle("Konfiguracja")
+                        .setMessage("Adapter: ELM327 przez Bluetooth\nZapisany adres: " + (if (zapisany.isEmpty()) "brak" else zapisany) + "\nProtokół: automatyczny (Suzuki: KWP 14230-4)\nTryb: tylko odczyt")
+                        .setPositiveButton("OK", null).show()
+                }
+                2, 4 -> polaczZapisany()
+                5 -> wybierz()
+                3, 6 -> { odswiezaj = false; zywo = false; Thread { Obd.rozlacz(); glowny.post { odswiezStan(); pokazKarte(karta) } }.start() }
+                7 -> {
+                    val zapisany = Ustawienia.pobierz(this, "obd_adres")
+                    if (zapisany.isEmpty()) AlertDialog.Builder(this).setTitle("Zapisane adaptery").setMessage("Brak. Użyj „nowy adapter…”.").setPositiveButton("OK", null).show()
+                    else AlertDialog.Builder(this).setTitle("Zapisane adaptery")
+                        .setItems(arrayOf(zapisany)) { _, _ -> polacz(zapisany) }.show()
+                }
+            }
+        }
         menuPozycja("Kody błędów", { m ->
             m.menu.add(0, 1, 0, "Odczytaj kody DTC").isEnabled = Obd.polaczony
             m.menu.add(0, 2, 1, "Kasuj kody DTC").isEnabled = Obd.polaczony
@@ -388,6 +411,11 @@ class ObdActivity : Activity() {
             .setTitle("Który to adapter?")
             .setItems(lista.map { it.nazwa + "\n" + it.adres }.toTypedArray()) { _, i -> polacz(lista[i].adres) }
             .show()
+    }
+
+    private fun polaczZapisany() {
+        val zapisany = Ustawienia.pobierz(this, "obd_adres")
+        if (zapisany.isEmpty()) wybierz() else polacz(zapisany)
     }
 
     private fun polacz(adres: String) {
