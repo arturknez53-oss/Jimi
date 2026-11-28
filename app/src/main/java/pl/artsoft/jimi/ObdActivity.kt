@@ -187,8 +187,16 @@ class ObdActivity : Activity() {
             m.menu.add(0, 3, 2, "Eksportuj dane dekodera VIN…")
             m.menu.add(0, 4, 3, "Zmień hasło serwisowe…")
             m.menu.add(0, 5, 4, "Zablokuj menu serwisowe")
+            m.menu.add(0, 6, 5, "Odczyt OBD (kilometry, VIN, błędy)…")
+            m.menu.add(0, 7, 6, "Nagrywanie silnika…")
+            m.menu.add(0, 8, 7, "Nagrywanie wszystkich modułów…")
+            m.menu.add(0, 9, 8, "Logi (udostępnij)…")
         }) { id ->
             when (id) {
+                6 -> zSerwisem { odczytObd() }
+                7 -> zSerwisem { nagrywanie(false) }
+                8 -> zSerwisem { nagrywanie(true) }
+                9 -> zSerwisem { udostepnijLogi() }
                 1 -> zSerwisem { edycjaDanych() }
                 2 -> zSerwisem { dekoderVin() }
                 3 -> zSerwisem { eksportVin() }
@@ -279,6 +287,110 @@ class ObdActivity : Activity() {
         w.setPadding(0, 0, 0, 0)
         r.addView(w, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         return Pair(r, w)
+    }
+
+    private fun katalogLogow() = java.io.File(filesDir, "logi").apply { mkdirs() }
+    private fun znacznikCzasu() = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+
+    /** Jednorazowy odczyt: VIN, kody usterek (tryb 03), kilometry (PID A6, jeśli auto go podaje). Zapis do logu. */
+    private fun odczytObd() {
+        if (!Obd.polaczony) { android.widget.Toast.makeText(this, "Połącz się z adapterem.", android.widget.Toast.LENGTH_SHORT).show(); return }
+        val app = applicationContext
+        val d = AlertDialog.Builder(this).setTitle("Odczyt OBD").setMessage("Czytam…").setCancelable(false).show()
+        Thread {
+            val vin = Obd.vin()
+            val kody = Obd.bledy()
+            val km = Obd.bajty("A6")?.let { if (it.size >= 4) ((it[0].toLong() shl 24) + (it[1] shl 16) + (it[2] shl 8) + it[3]) / 10.0 else null }
+            val napiecie = Obd.napiecie()
+            val sb = StringBuilder()
+            sb.append("VIN: ").append(vin ?: "auto nie podaje").append("\n")
+            sb.append("Kilometry: ").append(km?.let { String.format("%.1f km", it) } ?: "auto nie podaje licznika (PID A6)").append("\n")
+            sb.append("Napięcie: ").append(napiecie?.let { "$it V" } ?: "–").append("\n\n")
+            if (kody.isEmpty()) sb.append("Błędy: brak zapisanych.")
+            else {
+                sb.append("Błędy:\n")
+                for (k in kody) sb.append(k).append(" ").append(ObdDane.opisKodu(app, k) ?: "(brak opisu)").append("\n")
+            }
+            try { java.io.File(katalogLogow(), "odczyt_" + znacznikCzasu() + ".txt").writeText(sb.toString()) } catch (e: Exception) { }
+            if (vin != null) Ustawienia.zapisz(app, "vin_ostatni", vin)
+            glowny.post { d.dismiss(); AlertDialog.Builder(this).setTitle("Odczyt OBD").setMessage(sb.toString()).setPositiveButton("OK", null).show() }
+        }.start()
+    }
+
+    @Volatile private var nagrywa = false
+
+    /** Nagrywanie do pliku CSV w telefonie: tylko odczyt. Silnik = zwykłe PID-y trybu 01, moduły = ramki KWP z białej listy. */
+    private fun nagrywanie(moduly: Boolean) {
+        if (!Obd.polaczony) { android.widget.Toast.makeText(this, "Połącz się z adapterem.", android.widget.Toast.LENGTH_SHORT).show(); return }
+        if (nagrywa) { nagrywa = false; return }
+        nagrywa = true
+        odswiezaj = false
+        zywo = false
+        val plik = java.io.File(katalogLogow(), (if (moduly) "moduly_" else "silnik_") + znacznikCzasu() + ".csv")
+        val d = AlertDialog.Builder(this).setTitle(if (moduly) "Nagrywanie modułów" else "Nagrywanie silnika")
+            .setMessage("Nagrywam… 0 próbek").setCancelable(false)
+            .setPositiveButton("Zakończ") { _, _ -> nagrywa = false }.show()
+        Thread {
+            var n = 0
+            try {
+                plik.bufferedWriter().use { w ->
+                    val t0 = System.currentTimeMillis()
+                    if (!moduly) {
+                        w.write("t_s;obroty;predkosc;temp_plynu;MAF;obciazenie;przepustnica\n")
+                        while (nagrywa && Obd.polaczony) {
+                            val maf = Obd.bajty("10")?.let { if (it.size >= 2) (it[0] * 256 + it[1]) * 0.01 else null }
+                            w.write(String.format(java.util.Locale.US, "%.1f;%s;%s;%s;%s;%s;%s\n", (System.currentTimeMillis() - t0) / 1000.0,
+                                Obd.obroty() ?: "", Obd.predkosc() ?: "", Obd.temperaturaSilnika() ?: "", maf ?: "", Obd.obciazenie() ?: "", Obd.przepustnica() ?: ""))
+                            n++
+                            if (n % 5 == 0) w.flush()
+                            val ile = n
+                            glowny.post { d.setMessage("Nagrywam… $ile próbek") }
+                        }
+                    } else {
+                        w.write("t_s;modul;ramka_hex\n")
+                        ObdKwp.przygotuj()
+                        try {
+                            while (nagrywa && Obd.polaczony) {
+                                for (m in ObdKwp.moduly) {
+                                    if (!nagrywa) break
+                                    if (!ObdKwp.start(m)) { w.write(String.format(java.util.Locale.US, "%.1f;%s;brak odpowiedzi\n", (System.currentTimeMillis() - t0) / 1000.0, m.nazwa)); ObdKwp.koniec(); continue }
+                                    val r = ObdKwp.ramka(m)
+                                    w.write(String.format(java.util.Locale.US, "%.1f;%s;%s\n", (System.currentTimeMillis() - t0) / 1000.0, m.nazwa,
+                                        r?.joinToString("") { String.format("%02X", it) } ?: "brak"))
+                                    ObdKwp.koniec()
+                                    n++
+                                    val ile = n
+                                    glowny.post { d.setMessage("Nagrywam… $ile ramek") }
+                                }
+                                w.flush()
+                            }
+                        } finally {
+                            try { ObdKwp.koniec() } catch (e: Exception) { }
+                            ObdKwp.przywroc()
+                        }
+                    }
+                }
+            } catch (e: Exception) { }
+            nagrywa = false
+            glowny.post {
+                d.dismiss()
+                AlertDialog.Builder(this).setTitle("Nagranie zakończone").setMessage("Zapisano $n wpisów:\n" + plik.name + "\n(Serwis → Logi (udostępnij))").setPositiveButton("OK", null).show()
+            }
+        }.start()
+    }
+
+    private fun udostepnijLogi() {
+        val pliki = (katalogLogow().listFiles() ?: emptyArray()).sortedByDescending { it.lastModified() }
+        if (pliki.isEmpty()) { android.widget.Toast.makeText(this, "Brak logów.", android.widget.Toast.LENGTH_SHORT).show(); return }
+        AlertDialog.Builder(this).setTitle("Logi")
+            .setItems(pliki.map { it.name + " (" + (it.length() / 1024) + " KB)" }.toTypedArray()) { _, i ->
+                val tekst = try { pliki[i].readText().take(900_000) } catch (e: Exception) { "" }
+                val intent = android.content.Intent(android.content.Intent.ACTION_SEND)
+                intent.type = "text/plain"
+                intent.putExtra(android.content.Intent.EXTRA_SUBJECT, pliki[i].name)
+                intent.putExtra(android.content.Intent.EXTRA_TEXT, tekst)
+                startActivity(android.content.Intent.createChooser(intent, "Udostępnij log"))
+            }.show()
     }
 
     private fun zSerwisem(akcja: () -> Unit) {
