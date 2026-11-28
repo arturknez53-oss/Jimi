@@ -9,6 +9,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
 
@@ -64,9 +65,7 @@ class AngielskiActivity : Activity() {
         super.onCreate(savedInstanceState)
         val kol = LinearLayout(this)
         kol.orientation = LinearLayout.VERTICAL
-        kol.setBackgroundColor(Color.parseColor("#121418"))
-        kol.fitsSystemWindows = true
-        kol.setPadding(dp(16), dp(12), dp(16), dp(16))
+        kol.setPadding(dp(16), dp(12), dp(16), dp(8))
 
         tytul = TextView(this)
         tytul.textSize = 20f
@@ -116,9 +115,18 @@ class AngielskiActivity : Activity() {
         dalej.textSize = 22f
         dalej.isAllCaps = false
         dalej.setOnClickListener { nowe() }
-        kol.addView(dalej, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)))
+        val korzen = LinearLayout(this)
+        korzen.orientation = LinearLayout.VERTICAL
+        korzen.setBackgroundColor(Color.parseColor("#121418"))
+        korzen.fitsSystemWindows = true
+        val przewijanie = ScrollView(this)
+        przewijanie.addView(kol)
+        korzen.addView(przewijanie, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val lpDalej = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64))
+        lpDalej.setMargins(dp(16), dp(4), dp(16), dp(12))
+        korzen.addView(dalej, lpDalej)
 
-        setContentView(kol)
+        setContentView(korzen)
         nowe()
     }
 
