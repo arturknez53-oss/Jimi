@@ -63,7 +63,7 @@ class ObdActivity : Activity() {
     private val glowny = Handler(Looper.getMainLooper())
     private lateinit var stan: TextView
     private lateinit var zawartosc: LinearLayout
-    private var karta = "czujniki"
+    private var karta = "status"
     private var wiersze: Map<String, TextView> = emptyMap()
     private var obslugiwane: List<String> = emptyList()
     private var pidWykresu: String? = null
@@ -78,6 +78,7 @@ class ObdActivity : Activity() {
     private var paliwoL = 0.0
     @Volatile private var odswiezaj = false
     private val zadanieBt = 61
+    private val kartyWidoki = LinkedHashMap<String, TextView>()
 
     private fun dp(x: Int): Int = (x * resources.displayMetrics.density).toInt()
 
@@ -100,42 +101,105 @@ class ObdActivity : Activity() {
         korzen.orientation = LinearLayout.VERTICAL
         korzen.setBackgroundColor(Color.parseColor("#121418"))
         korzen.fitsSystemWindows = true
-        korzen.setPadding(dp(12), dp(8), dp(12), dp(8))
+
+        korzen.setPadding(0, dp(4), 0, dp(4))
+
+        // Pasek menu jak w OBDscan
+        val pasekMenu = android.widget.HorizontalScrollView(this)
+        pasekMenu.isHorizontalScrollBarEnabled = false
+        val rzadMenu = LinearLayout(this)
+        rzadMenu.orientation = LinearLayout.HORIZONTAL
+        fun menuPozycja(nazwa: String, buduj: (android.widget.PopupMenu) -> Unit, wybrano: (Int) -> Unit) {
+            val v = TextView(this)
+            v.text = nazwa
+            v.textSize = 19f
+            v.setTextColor(Color.WHITE)
+            v.setPadding(dp(14), dp(12), dp(14), dp(12))
+            v.setOnClickListener {
+                val pm = android.widget.PopupMenu(this, v)
+                buduj(pm)
+                pm.setOnMenuItemClickListener { wybrano(it.itemId); true }
+                pm.show()
+            }
+            rzadMenu.addView(v)
+        }
+        menuPozycja("Plik", { m ->
+            m.menu.add(0, 1, 0, "Połącz z adapterem…")
+            m.menu.add(0, 2, 1, "Rozłącz")
+            m.menu.add(0, 3, 2, "Zamknij")
+        }) { id ->
+            when (id) {
+                1 -> wybierz()
+                2 -> { odswiezaj = false; zywo = false; Thread { Obd.rozlacz(); glowny.post { odswiezStan(); pokazKarte(karta) } }.start() }
+                3 -> finish()
+            }
+        }
+        menuPozycja("Pojazd", { m ->
+            m.menu.add(0, 1, 0, "✓ Suzuki Grand Vitara II (2005–2015)")
+            m.menu.add(0, 2, 1, "Ogólny OBD-II (w przygotowaniu)").isEnabled = false
+            m.menu.add(0, 3, 2, "Grupa VW (w przygotowaniu)").isEnabled = false
+            m.menu.add(0, 4, 3, "Hyundai (w przygotowaniu)").isEnabled = false
+        }) { }
+        menuPozycja("OBD-II", { m ->
+            val nazwy = listOf("Status", "Testy", "Czujniki", "Błędy (DTC)", "Licznik", "Wykres")
+            for ((i, n) in nazwy.withIndex()) m.menu.add(0, i, i, n)
+        }) { id -> pokazKarte(listOf("status", "testy", "czujniki", "bledy", "licznik", "wykres")[id]) }
+        menuPozycja("Kody błędów", { m ->
+            m.menu.add(0, 1, 0, "Odczytaj kody DTC").isEnabled = Obd.polaczony
+            m.menu.add(0, 2, 1, "Kasuj kody DTC").isEnabled = Obd.polaczony
+            m.menu.add(0, 3, 2, "Szukaj kodu")
+        }) { id ->
+            when (id) {
+                1 -> { pokazKarte("bledy"); odczytajBledy() }
+                2 -> potwierdzKasowanie()
+                3 -> szukajKodu()
+            }
+        }
+        menuPozycja("Pomoc", { m ->
+            m.menu.add(0, 1, 0, "Komendy głosowe")
+            m.menu.add(0, 2, 1, "O programie")
+        }) { id ->
+            if (id == 1) startActivity(android.content.Intent(this, KomendyActivity::class.java))
+            else AlertDialog.Builder(this).setTitle("OBD w Jimim")
+                .setMessage("Diagnostyka Suzuki Grand Vitara II (2005–2015) przez adapter ELM327. Tylko odczyt, kasowanie błędów tylko z potwierdzeniem.\n\n© Artur Knez")
+                .setPositiveButton("OK", null).show()
+        }
+        pasekMenu.addView(rzadMenu)
+        korzen.addView(pasekMenu)
 
         val t = TextView(this)
-        t.text = "🚗 OBD"
-        t.textSize = 26f
+        t.text = "OBD – Suzuki Grand Vitara II (2005–2015)"
+        t.textSize = 18f
         t.setTypeface(null, Typeface.BOLD)
         t.setTextColor(Color.WHITE)
+        t.setBackgroundColor(Color.parseColor("#1E2A38"))
+        t.setPadding(dp(12), dp(10), dp(12), dp(10))
         korzen.addView(t)
 
         stan = TextView(this)
-        stan.textSize = 17f
+        stan.textSize = 15f
         stan.setTextColor(Color.parseColor("#4FC3F7"))
-        stan.setPadding(0, dp(4), 0, dp(4))
+        stan.setPadding(dp(12), dp(4), dp(12), dp(4))
         korzen.addView(stan)
 
-        val rzad1 = LinearLayout(this)
-        rzad1.orientation = LinearLayout.HORIZONTAL
-        rzad1.addView(przycisk("Wybierz adapter") { wybierz() }, LinearLayout.LayoutParams(0, dp(56), 1f))
-        rzad1.addView(przycisk("Rozłącz") {
-            odswiezaj = false
-            Thread { Obd.rozlacz(); glowny.post { odswiezStan() } }.start()
-        }, LinearLayout.LayoutParams(0, dp(56), 1f))
-        korzen.addView(rzad1)
-
         val karty = listOf(
-            "status" to "Status", "czujniki" to "Czujniki", "bledy" to "Błędy (DTC)", "licznik" to "Licznik",
-            "testy" to "Testy", "abs" to "ABS/ESP", "4wd" to "4WD", "bcm" to "BCM", "hvac" to "Nawiew", "srs" to "SRS",
+            "status" to "Status", "testy" to "Testy", "czujniki" to "Czujniki", "bledy" to "Błędy (DTC)",
+            "licznik" to "Licznik", "abs" to "ABS/ESP", "4wd" to "4WD", "bcm" to "BCM", "hvac" to "Nawiew", "srs" to "SRS",
             "wykres" to "Wykres"
         )
         val pasekKart = android.widget.HorizontalScrollView(this)
+        pasekKart.isHorizontalScrollBarEnabled = false
         val rzadKart = LinearLayout(this)
         rzadKart.orientation = LinearLayout.HORIZONTAL
         for ((id, nazwa) in karty) {
-            val b = przycisk(nazwa) { pokazKarte(id) }
-            b.setPadding(dp(14), 0, dp(14), 0)
-            rzadKart.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52)))
+            val b = TextView(this)
+            b.text = nazwa
+            b.textSize = 19f
+            b.setTextColor(Color.WHITE)
+            b.setPadding(dp(16), dp(12), dp(16), dp(12))
+            b.setOnClickListener { pokazKarte(id) }
+            kartyWidoki[id] = b
+            rzadKart.addView(b)
         }
         pasekKart.addView(rzadKart)
         korzen.addView(pasekKart)
@@ -143,13 +207,13 @@ class ObdActivity : Activity() {
         val przewijanie = ScrollView(this)
         zawartosc = LinearLayout(this)
         zawartosc.orientation = LinearLayout.VERTICAL
-        zawartosc.setPadding(0, dp(8), 0, dp(16))
+        zawartosc.setPadding(dp(8), dp(8), dp(8), dp(16))
         przewijanie.addView(zawartosc)
         korzen.addView(przewijanie, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         setContentView(korzen)
         odswiezStan()
-        pokazKarte("czujniki")
+        pokazKarte("status")
     }
 
     private fun tekstWiersz(tekst: String, rozmiar: Float = 20f, kolor: String = "#FFFFFF"): TextView {
@@ -161,12 +225,48 @@ class ObdActivity : Activity() {
         return v
     }
 
+    /** Wiersz tabeli jak w OBDscan: opis | wartość, co drugi wiersz jaśniejszy. */
+    private fun wierszTabeli(lewa: String, prawa: String, nr: Int, naglowek: Boolean = false): Pair<LinearLayout, TextView> {
+        val r = LinearLayout(this)
+        r.orientation = LinearLayout.HORIZONTAL
+        r.setBackgroundColor(Color.parseColor(if (naglowek) "#1E2A38" else if (nr % 2 == 0) "#1C1F26" else "#252932"))
+        r.setPadding(dp(8), dp(10), dp(8), dp(10))
+        val l = tekstWiersz(lewa, 18f, if (naglowek) "#FFFFFF" else "#C9CDD4")
+        l.setPadding(0, 0, 0, 0)
+        r.addView(l, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val w = tekstWiersz(prawa, 18f)
+        w.setPadding(0, 0, 0, 0)
+        r.addView(w, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        return Pair(r, w)
+    }
+
+    private fun szukajKodu() {
+        val pole = android.widget.EditText(this)
+        pole.hint = "np. P0300"
+        pole.textSize = 20f
+        pole.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+        val app = applicationContext
+        AlertDialog.Builder(this).setTitle("Szukaj kodu").setView(pole)
+            .setPositiveButton("Szukaj") { _, _ ->
+                val k = pole.text.toString().trim().uppercase()
+                val opis = if (k.isEmpty()) "Wpisz kod." else (ObdDane.opisKodu(app, k) ?: "Brak opisu w bazie (kod producenta).")
+                AlertDialog.Builder(this).setTitle(k).setMessage(opis).setPositiveButton("OK", null).show()
+            }
+            .setNegativeButton("Anuluj", null).show()
+    }
+
     private fun odswiezStan() {
         stan.text = if (Obd.polaczony) "Połączono: " + Obd.nazwa else "Nie połączono"
     }
 
     private fun pokazKarte(id: String) {
         karta = id
+        for ((k, v) in kartyWidoki) {
+            val wybrana = k == id
+            v.setTextColor(Color.parseColor(if (wybrana) "#4FC3F7" else "#FFFFFF"))
+            v.setBackgroundColor(Color.parseColor(if (wybrana) "#242A33" else "#121418"))
+            v.setTypeface(null, if (wybrana) Typeface.BOLD else Typeface.NORMAL)
+        }
         wiersze = emptyMap()
         wykres = null
         statusTekst = null
@@ -202,13 +302,9 @@ class ObdActivity : Activity() {
             }
             "status" -> {
                 val m = LinkedHashMap<String, TextView>()
-                for (nazwa in listOf("Stan łącza", "Protokół", "Wersja kabla", "Port", "Numer VIN", "Napięcie ELM", "Check Engine", "Kody usterek")) {
-                    val r = LinearLayout(this)
-                    r.orientation = LinearLayout.HORIZONTAL
-                    r.setPadding(0, dp(6), 0, dp(6))
-                    r.addView(tekstWiersz(nazwa, 18f, "#8A8F98"), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    val w = tekstWiersz("----", 18f)
-                    r.addView(w, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                zawartosc.addView(wierszTabeli("Opis", "Wartość", 0, true).first)
+                for ((i, nazwa) in listOf("Stan łącza", "Protokół", "Wersja kabla", "Port", "Numer VIN", "Napięcie ELM", "Check Engine", "Kody usterek").withIndex()) {
+                    val (r, w) = wierszTabeli(nazwa, "----", i + 1)
                     zawartosc.addView(r)
                     m[nazwa] = w
                 }
@@ -447,13 +543,53 @@ class ObdActivity : Activity() {
     }
 
     private fun pokazModul(m: ObdKwp.Modul) {
-        zawartosc.addView(przycisk("Odczytaj kody usterek") { kodyModulu(m) })
-        zawartosc.addView(przycisk("Dane na żywo: start / stop") {
-            if (zywo) zywo = false else daneNaZywo(m)
-        })
-        val o = tekstWiersz("Moduł " + m.nazwa + " (adres 0x" + m.adres + "). Włącz zapłon. Tylko odczyt.", 16f, "#8A8F98")
+        val rz = LinearLayout(this)
+        rz.orientation = LinearLayout.HORIZONTAL
+        rz.addView(przycisk("Odczytaj (tylko odczyt)") { odczytModulu(m) }, LinearLayout.LayoutParams(0, dp(56), 2f))
+        rz.addView(przycisk("Na żywo") { if (zywo) zywo = false else daneNaZywo(m) }, LinearLayout.LayoutParams(0, dp(56), 1f))
+        zawartosc.addView(rz)
+        zawartosc.addView(przycisk("Kody usterek modułu") { kodyModulu(m) })
+        val o = tekstWiersz(
+            if (Obd.polaczony) "Moduł " + m.nazwa + " (adres 0x" + m.adres + "). Włącz zapłon. Tylko odczyt."
+            else "Najpierw połącz z adapterem, potem kliknij „Odczytaj” lub „Na żywo”.", 17f, "#8A8F98")
         opisModulu = o
         zawartosc.addView(o)
+        zawartosc.addView(wierszTabeli("Parametr", "Wartość", 0, true).first)
+        val w = ArrayList<TextView>()
+        for ((i, p) in m.parametry.withIndex()) {
+            val (r, v) = wierszTabeli(p.nazwa, "----", i + 1)
+            zawartosc.addView(r)
+            w.add(v)
+        }
+        wierszeModulu = w
+    }
+
+    private fun odczytModulu(m: ObdKwp.Modul) {
+        if (!Obd.polaczony) { opisModulu?.text = "Połącz się z adapterem."; return }
+        opisModulu?.text = "Czytam…"
+        Thread {
+            Thread.sleep(800)
+            var komunikat = ""
+            var teksty: List<String>? = null
+            try {
+                ObdKwp.przygotuj()
+                if (!ObdKwp.start(m)) komunikat = "Moduł nie odpowiada (włącz zapłon i spróbuj ponownie)."
+                else {
+                    val r = ObdKwp.ramka(m)
+                    if (r == null) komunikat = "Moduł nie zwrócił danych."
+                    else { teksty = m.parametry.map { it.tekst(r) }; komunikat = "Odczytano." }
+                }
+            } catch (e: Exception) {
+                komunikat = "Błąd komunikacji z modułem."
+            } finally {
+                try { ObdKwp.koniec() } catch (e: Exception) { }
+                ObdKwp.przywroc()
+            }
+            glowny.post {
+                opisModulu?.text = komunikat
+                if (teksty != null) for ((i, t) in teksty.withIndex()) wierszeModulu.getOrNull(i)?.text = t
+            }
+        }.start()
     }
 
     private fun kodyModulu(m: ObdKwp.Modul) {
@@ -485,9 +621,6 @@ class ObdActivity : Activity() {
         if (!Obd.polaczony) { opisModulu?.text = "Połącz się z adapterem."; return }
         zywo = true
         opisModulu?.text = "Łączę z modułem…"
-        val wiersze = m.parametry.map { tekstWiersz(it.nazwa + ": …", 18f) }
-        wierszeModulu = wiersze
-        for (w in wiersze) zawartosc.addView(w)
         Thread {
             Thread.sleep(1200)
             try {
@@ -496,10 +629,10 @@ class ObdActivity : Activity() {
                     glowny.post { opisModulu?.text = "Moduł nie odpowiada (włącz zapłon)." }
                     return@Thread
                 }
-                glowny.post { opisModulu?.text = "Na żywo. Dotknij „start / stop”, żeby zakończyć." }
+                glowny.post { opisModulu?.text = "Na żywo. Dotknij „Na żywo”, żeby zakończyć." }
                 while (zywo && karta == m.id && Obd.polaczony) {
                     val r = ObdKwp.ramka(m)
-                    val teksty = m.parametry.map { p -> p.nazwa + ": " + (if (r == null) "–" else p.tekst(r)) }
+                    val teksty = m.parametry.map { p -> if (r == null) "–" else p.tekst(r) }
                     glowny.post { for ((i, t) in teksty.withIndex()) wierszeModulu.getOrNull(i)?.text = t }
                     Thread.sleep(250)
                 }
