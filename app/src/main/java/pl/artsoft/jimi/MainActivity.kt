@@ -56,14 +56,9 @@ class MainActivity : Activity() {
         tytul.textSize = 26f
         tytul.setTypeface(null, Typeface.BOLD)
         tytul.setTextColor(Color.WHITE)
-        val podtytul = TextView(this)
-        podtytul.text = Wersja.numer(this) + " · " + Wersja.PRAWA
-        podtytul.textSize = 11f
-        podtytul.setTextColor(Color.parseColor("#8A8F98"))
         val kolTytul = LinearLayout(this)
         kolTytul.orientation = LinearLayout.VERTICAL
         kolTytul.addView(tytul)
-        kolTytul.addView(podtytul)
         pasek.addView(kolTytul, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         przyciskNasluch = TextView(this)
