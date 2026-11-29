@@ -120,6 +120,66 @@ class OsadaView(c: Context) : View(c) {
         return if (brzeg) mix(c, Color.rgb(150, 200, 225), 0.35f) else c
     }
 
+    private val DRZEWA = arrayOf("swierk_niski_1", "swierk_sredni_1", "swierk_sredni_2", "swierk_wysoki_1", "swierk_wysoki_2", "swierk_mlody_1")
+
+    private fun drzewoSprite(cv: Canvas, nazwa: String, cx: Float, cy: Float, sk: Float) {
+        val bm = spr.drzewo(nazwa); val an = spr.drz[nazwa] ?: return
+        if (bm == null) return
+        val z = zoom * sk
+        cienOwal(cv, cx + 7 * z, cy + 1 * z, 17 * z, 6 * z, 64)
+        val l = cx - an.first * z; val t = cy - an.second * z
+        cv.drawBitmap(bm, null, RectF(l, t, l + bm.width * z, t + bm.height * z), pb)
+    }
+
+    private fun plotek(cv: Canvas, x: Float, y: Float) {
+        val z = zoom; val cx = sxw(x, y); val cy = syw(x, y)
+        p.style = Paint.Style.FILL; p.color = Color.argb(60, 10, 20, 10); rr.set(cx - 5 * z, cy - 2 * z, cx + 9 * z, cy + 3 * z); cv.drawOval(rr, p)
+        p.color = Color.rgb(112, 80, 48); cv.drawRoundRect(cx - 2.5f * z, cy - 20 * z, cx + 2.5f * z, cy, 1.5f * z, 1.5f * z, p)
+        p.color = Color.rgb(150, 112, 70); cv.drawRect(cx - 2.5f * z, cy - 20 * z, cx - 0.5f * z, cy, p)
+    }
+
+    private fun szczebel(cv: Canvas, x1: Float, y1: Float, x2: Float, y2: Float) {
+        val z = zoom
+        p.style = Paint.Style.STROKE; p.strokeWidth = Math.max(2f, 2.4f * z); p.color = Color.rgb(128, 92, 56)
+        cv.drawLine(sxw(x1, y1), syw(x1, y1) - 15 * z, sxw(x2, y2), syw(x2, y2) - 15 * z, p)
+        cv.drawLine(sxw(x1, y1), syw(x1, y1) - 8 * z, sxw(x2, y2), syw(x2, y2) - 8 * z, p)
+    }
+
+    private fun ognisko(cv: Canvas, x: Float, y: Float) {
+        val z = zoom; val cx = sxw(x, y); val cy = syw(x, y); val t = SystemClock.uptimeMillis()
+        p.style = Paint.Style.FILL
+        p.color = Color.argb(40, 255, 170, 60); rr.set(cx - 34 * z, cy - 18 * z, cx + 34 * z, cy + 14 * z); cv.drawOval(rr, p)
+        p.color = Color.rgb(120, 118, 112)
+        for (k in 0 until 8) { val a = k * Math.PI / 4; cv.drawCircle(cx + (Math.cos(a) * 11 * z).toFloat(), cy + (Math.sin(a) * 5.5 * z).toFloat(), 3.2f * z, p) }
+        p.color = Color.rgb(90, 56, 30); cv.drawRect(cx - 7 * z, cy - 3 * z, cx + 7 * z, cy, p)
+        val f1 = 1f + 0.22f * Math.sin(t / 90.0 + x).toFloat(); val f2 = 1f + 0.3f * Math.sin(t / 70.0 + y).toFloat()
+        p.color = Color.rgb(236, 110, 30); path.reset(); path.moveTo(cx - 7 * z, cy - 2 * z); path.lineTo(cx, cy - 20 * z * f1); path.lineTo(cx + 7 * z, cy - 2 * z); path.close(); cv.drawPath(path, p)
+        p.color = Color.rgb(255, 206, 70); path.reset(); path.moveTo(cx - 4 * z, cy - 2 * z); path.lineTo(cx + 1 * z, cy - 13 * z * f2); path.lineTo(cx + 4.5f * z, cy - 2 * z); path.close(); cv.drawPath(path, p)
+    }
+
+    private fun worek(cv: Canvas, x: Float, y: Float, kolor: Int) {
+        val z = zoom; val cx = sxw(x, y); val cy = syw(x, y)
+        cienOwal(cv, cx + 3 * z, cy + 1 * z, 9 * z, 3.5f * z, 60)
+        p.style = Paint.Style.FILL; p.color = kolor; rr.set(cx - 6 * z, cy - 9 * z, cx + 6 * z, cy + 1 * z); cv.drawOval(rr, p)
+        p.color = Color.argb(70, 255, 255, 255); rr.set(cx - 3.5f * z, cy - 8 * z, cx + 1 * z, cy - 3 * z); cv.drawOval(rr, p)
+    }
+
+    private fun beczka(cv: Canvas, x: Float, y: Float) {
+        val z = zoom; val cx = sxw(x, y); val cy = syw(x, y)
+        cienOwal(cv, cx + 3 * z, cy + 1 * z, 8 * z, 3f * z, 60)
+        p.style = Paint.Style.FILL; p.color = Color.rgb(128, 86, 48); cv.drawRoundRect(cx - 5 * z, cy - 11 * z, cx + 5 * z, cy, 2f * z, 2f * z, p)
+        p.color = Color.rgb(70, 62, 56); cv.drawRect(cx - 5 * z, cy - 8 * z, cx + 5 * z, cy - 6.5f * z, p); cv.drawRect(cx - 5 * z, cy - 3.5f * z, cx + 5 * z, cy - 2 * z, p)
+        p.color = Color.rgb(160, 114, 66); rr.set(cx - 5 * z, cy - 13 * z, cx + 5 * z, cy - 9 * z); cv.drawOval(rr, p)
+    }
+
+    private fun sztandar(cv: Canvas, x: Float, y: Float, kolor: Int) {
+        val z = zoom; val cx = sxw(x, y); val cy = syw(x, y); val t = SystemClock.uptimeMillis()
+        p.style = Paint.Style.FILL; p.color = Color.rgb(96, 70, 44); cv.drawRect(cx - 1.5f * z, cy - 48 * z, cx + 1.5f * z, cy, p)
+        val w = (Math.sin(t / 260.0 + x) * 3.0 * z).toFloat()
+        p.color = kolor; path.reset(); path.moveTo(cx + 1.5f * z, cy - 47 * z); path.lineTo(cx + 22 * z, cy - 45 * z + w); path.lineTo(cx + 22 * z, cy - 28 * z + w); path.lineTo(cx + 12 * z, cy - 32 * z + w * 0.6f); path.lineTo(cx + 1.5f * z, cy - 28 * z); path.close(); cv.drawPath(path, p)
+        p.color = Color.argb(180, 255, 255, 255); cv.drawCircle(cx + 11 * z, cy - 38 * z + w * 0.6f, 3.2f * z, p)
+    }
+
     private var winieta: RadialGradient? = null
     private fun cienOwal(cv: Canvas, cx: Float, cy: Float, rx: Float, ry: Float, alfa: Int) {
         p.style = Paint.Style.FILL; p.color = Color.argb(alfa, 10, 20, 10); rr.set(cx - rx, cy - ry, cx + rx, cy + ry); cv.drawOval(rr, p)
@@ -169,6 +229,31 @@ class OsadaView(c: Context) : View(c) {
             pt.color = when (t) { 1 -> kolorWody(x, y, s); 2 -> Color.rgb(108 + h, 106 + h, 112 + h); else -> kolorTrawy(x, y) }
             path.reset(); romb(sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 32f * z + 0.7f, 16f * z + 0.4f); cv.drawPath(path, pt)
         }
+        // las wokol mapy (dekoracja) - ciemna trawa
+        val rx0 = Math.floor(xs.min().toDouble()).toInt() - 1; val rx1 = Math.ceil(xs.max().toDouble()).toInt() + 1
+        val ry0 = Math.floor(ys.min().toDouble()).toInt() - 1; val ry1 = Math.ceil(ys.max().toDouble()).toInt() + 1
+        pt.style = Paint.Style.FILL
+        val poza = ArrayList<Int>()
+        for (y in ry0..ry1) for (x in rx0..rx1) {
+            if (x in 0..47 && y in 0..47) continue
+            if (x < -14 || x > 61 || y < -14 || y > 61) continue
+            val h = hasz(x, y) % 7 - 3
+            pt.color = Color.rgb(38 + h, 82 + h * 2, 36 + h)
+            path.reset(); romb(sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 32f * z + 0.7f, 16f * z + 0.4f); cv.drawPath(path, pt)
+            poza.add(x * 1000 + (y + 100))
+        }
+        // drogi ubitej ziemi miedzy Ratuszem a budynkami
+        val rat = s.bud.values.firstOrNull { it.dr == 0 && it.typ == "ratusz" }
+        if (rat != null) {
+            p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 26f * z; p.color = Color.argb(150, 160, 134, 90)
+            val rx = rat.x + 1.5f; val ry = rat.y + 1.5f
+            for (b in s.bud.values) {
+                if (b.dr != 0 || b === rat || !b.gotowy) continue
+                val bx = b.x + b.w / 2f; val by = b.y + b.h / 2f
+                path.reset(); path.moveTo(sxw(rx, ry), syw(rx, ry)); path.lineTo(sxw(bx, by), syw(bx, by)); cv.drawPath(path, p)
+            }
+            p.strokeCap = Paint.Cap.BUTT
+        }
         // kepki trawy i blyski wody
         p.style = Paint.Style.STROKE; p.strokeWidth = Math.max(1.5f, 1.6f * z)
         val tt = (SystemClock.uptimeMillis() / 500).toInt()
@@ -178,6 +263,7 @@ class OsadaView(c: Context) : View(c) {
             if (s.ter[c].toInt() == 0 && s.zasId[c] == 0 && s.budId[c] == 0 && hs % 4 == 0) {
                 val cx = sxw(x + 0.3f + (hs % 5) * 0.1f, y + 0.5f); val cy = syw(x + 0.3f + (hs % 5) * 0.1f, y + 0.5f)
                 p.color = Color.argb(150, 120, 176, 70); cv.drawLine(cx, cy, cx - 3 * z, cy - 7 * z, p); cv.drawLine(cx, cy, cx + 1 * z, cy - 8 * z, p); cv.drawLine(cx, cy, cx + 4 * z, cy - 6 * z, p)
+                if (hs % 11 == 0) { p.style = Paint.Style.FILL; p.color = when ((hs / 11) % 3) { 0 -> Color.rgb(250, 246, 230); 1 -> Color.rgb(250, 210, 70); else -> Color.rgb(190, 130, 220) }; cv.drawCircle(cx + 5 * z, cy - 3 * z, 1.8f * z, p); p.style = Paint.Style.STROKE }
             } else if (s.ter[c].toInt() == 1 && (hs + tt) % 9 == 0) {
                 val cx = sxw(x + 0.5f, y + 0.5f); val cy = syw(x + 0.5f, y + 0.5f)
                 p.color = Color.argb(110, 210, 235, 255); cv.drawLine(cx - 8 * z, cy, cx + 6 * z, cy, p)
@@ -190,6 +276,27 @@ class OsadaView(c: Context) : View(c) {
             val zz = s.zasoby[s.zasId[c]]
             if (zz != null) items.add(It(x + y + 1f, 1, zz))
             else if (s.ter[c].toInt() == 2) items.add(It(x + y + 1f, 2, c))
+        }
+        for (k in poza) {
+            val x = k / 1000; val y = k % 1000 - 100; val h = hasz(x, y)
+            if (h % 10 < 8) items.add(It(x + y + 1f, 6, k))
+        }
+        // plot i rekwizyty obozu (dekoracje)
+        for (bz in 0..1) {
+            val ex = if (bz == 0) 1f else -1f
+            fun mx(x: Float) = if (bz == 0) x else 47f - x
+            fun my(y: Float) = if (bz == 0) y else 47f - y
+            if (bz == 1 && !s.odk[0][s.i(40, 40)]) continue
+            var q = 2f
+            while (q <= 11f) {
+                if (!(q in 6f..8f)) { items.add(It(mx(2f) + my(q), 7, floatArrayOf(mx(2f), my(q), 0f))); items.add(It(mx(q) + my(2f), 7, floatArrayOf(mx(q), my(2f), 1f))) }
+                q += 1f
+            }
+            items.add(It(mx(9.5f) + my(5.5f), 8, floatArrayOf(mx(9.5f), my(5.5f), bz.toFloat())))
+            items.add(It(mx(3.6f) + my(9.4f), 9, floatArrayOf(mx(3.6f), my(9.4f), 0f)))
+            items.add(It(mx(3.2f) + my(8.6f), 9, floatArrayOf(mx(3.2f), my(8.6f), 1f)))
+            items.add(It(mx(4.2f) + my(8.9f), 9, floatArrayOf(mx(4.2f), my(8.9f), 2f)))
+            items.add(It(mx(9.6f) + my(3.6f), 10, floatArrayOf(mx(9.6f), my(3.6f), bz.toFloat())))
         }
         for (b in s.bud.values) {
             var widac = false
@@ -205,6 +312,12 @@ class OsadaView(c: Context) : View(c) {
         items.sortBy { it.d }
         val tms = SystemClock.uptimeMillis()
         for (it in items) when (it.k) {
+            6 -> { val k = it.o as Int; val x = k / 1000; val y = k % 1000 - 100; val h = hasz(x, y); val nm = DRZEWA[h % 6]; val sk = 0.9f + (h / 7 % 5) * 0.06f
+                   drzewoSprite(cv, nm, sxw(x + 0.5f + ((h / 3) % 5) * 0.08f - 0.16f, y + 0.5f), syw(x + 0.5f, y + 0.5f), sk) }
+            7 -> { val a = it.o as FloatArray; plotek(cv, a[0], a[1]); if (a[2] == 0f) szczebel(cv, a[0], a[1], a[0], a[1] + 1f) else szczebel(cv, a[0], a[1], a[0] + 1f, a[1]) }
+            8 -> { val a = it.o as FloatArray; ognisko(cv, a[0], a[1]) }
+            9 -> { val a = it.o as FloatArray; if (a[2] == 1f) beczka(cv, a[0], a[1]) else worek(cv, a[0], a[1], if (a[2] == 0f) Color.rgb(214, 196, 150) else Color.rgb(196, 176, 130)) }
+            10 -> { val a = it.o as FloatArray; sztandar(cv, a[0], a[1], if (a[2] == 0f) Color.rgb(46, 100, 210) else Color.rgb(200, 56, 52)) }
             1 -> rysujZasob(cv, it.o as OZas, s)
             2 -> { val c = it.o as Int; val x = c % 48; val y = c / 48; pryzma(cv, sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 0.9f, 10f + (hasz(x, y) % 6), Color.rgb(150, 150, 158), Color.rgb(104, 104, 112), Color.rgb(86, 86, 94)) }
             3 -> rysujBud(cv, it.o as OBud, s)
@@ -260,6 +373,7 @@ class OsadaView(c: Context) : View(c) {
         }
         // ramka zaznaczania
         if (trybRamka && ruszono) { p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = Color.WHITE; cv.drawRect(Math.min(rx0, rx1), Math.min(ry0, ry1), Math.max(rx0, rx1), Math.max(ry0, ry1), p) }
+        p.style = Paint.Style.FILL; p.shader = android.graphics.LinearGradient(0f, 0f, width * 0.6f, height * 0.7f, Color.argb(34, 255, 226, 150), Color.TRANSPARENT, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p); p.shader = null
         val wg = winieta
         if (wg != null) { p.style = Paint.Style.FILL; p.shader = wg; cv.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p); p.shader = null }
         rysujMinimape(cv, s)
@@ -271,6 +385,7 @@ class OsadaView(c: Context) : View(c) {
             "drewno" -> {
                 val h = hasz(zz.x, zz.y)
                 val nazwa = if (zz.ile < 34f) "swierk_mlody_1" else arrayOf("swierk_niski_1", "swierk_sredni_1", "swierk_sredni_2", "swierk_wysoki_1", "swierk_wysoki_2", "swierk_mlody_1")[h % 6]
+                if (zz.ile >= 34f) { val h2 = hasz(zz.y, zz.x); drzewoSprite(cv, DRZEWA[h2 % 6], cx - 14 * z, cy - 6 * z, 0.8f + (h2 / 5 % 4) * 0.06f) }
                 cienOwal(cv, cx + 7 * z, cy + 1 * z, 17 * z, 6 * z, 70)
                 val bm = spr.drzewo(nazwa); val an = spr.drz[nazwa]
                 if (bm != null && an != null) { val l = cx - an.first * z; val t = cy - an.second * z; cv.drawBitmap(bm, null, RectF(l, t, l + bm.width * z, t + bm.height * z), pb) }
