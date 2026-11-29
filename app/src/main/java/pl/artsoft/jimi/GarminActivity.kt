@@ -46,7 +46,16 @@ class GarminActivity : Activity() {
     private lateinit var trescStat: LinearLayout
     private lateinit var status: TextView
     private lateinit var tytulAkt: TextView
-    private lateinit var ramka: TextView
+    private lateinit var ramka: LinearLayout
+    private lateinit var ramkaL: TextView
+    private lateinit var ramkaP: TextView
+
+    private fun ustawRamke(t: String) {
+        val l = t.split("\n")
+        ramkaL.text = l.take(5).joinToString("\n")
+        ramkaP.text = l.drop(5).joinToString("\n")
+        ramka.visibility = if (t.isBlank()) View.GONE else View.VISIBLE
+    }
     private lateinit var mapa: MapaView
     private lateinit var kafelOkresAkt: Button
     private lateinit var kafelDzien: Button
@@ -62,7 +71,7 @@ class GarminActivity : Activity() {
     private fun kafel(tekst: String, waga: Boolean = true, akcja: () -> Unit): Button {
         val b = Button(this)
         b.text = tekst
-        b.textSize = 13f
+        b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f)
         b.isAllCaps = false
         b.maxLines = 1
         b.ellipsize = TextUtils.TruncateAt.END
@@ -97,7 +106,7 @@ class GarminActivity : Activity() {
     private fun zakladka(t: String, akcja: () -> Unit): TextView {
         val v = TextView(this)
         v.text = t
-        v.textSize = 15f
+        v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f)
         v.maxLines = 1
         v.setTextColor(Color.WHITE)
         v.gravity = Gravity.CENTER
@@ -142,7 +151,7 @@ class GarminActivity : Activity() {
         val nazwa = TextView(this)
         nazwa.text = "  Garmin Connect"
         nazwa.maxLines = 1
-        nazwa.textSize = 18f
+        nazwa.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 18f)
         nazwa.setTypeface(null, Typeface.BOLD)
         nazwa.setTextColor(Color.WHITE)
         gora.addView(nazwa)
@@ -158,7 +167,7 @@ class GarminActivity : Activity() {
         korzen.addView(paskiZakladek)
 
         status = TextView(this)
-        status.textSize = 12f
+        status.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f)
         status.maxLines = 2
         status.setTextColor(Color.parseColor("#8A8F98"))
         status.setPadding(0, dp(2), 0, dp(2))
@@ -174,7 +183,7 @@ class GarminActivity : Activity() {
         kafelAktywnosc = kafel("Aktywność ▾") { wybierzAktywnosc() }
         trescAkt.addView(rzad(kafelDzien, kafelAktywnosc))
         tytulAkt = TextView(this)
-        tytulAkt.textSize = 14f
+        tytulAkt.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f)
         tytulAkt.maxLines = 1
         tytulAkt.ellipsize = TextUtils.TruncateAt.END
         tytulAkt.setTextColor(Color.WHITE)
@@ -184,15 +193,25 @@ class GarminActivity : Activity() {
         mapa = MapaView(this)
         ramaMapy.minimumHeight = dp(320)
         ramaMapy.addView(mapa, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        ramka = TextView(this)
-        ramka.textSize = 11f
-        ramka.setTextColor(Color.WHITE)
-        ramka.setTypeface(Typeface.MONOSPACE)
-        ramka.setPadding(dp(8), dp(6), dp(8), dp(6))
+        ramka = LinearLayout(this)
+        ramka.orientation = LinearLayout.HORIZONTAL
+        ramka.setPadding(dp(8), dp(5), dp(8), dp(5))
         val tloRamki = GradientDrawable()
         tloRamki.setColor(Color.parseColor("#B0000000"))
         tloRamki.cornerRadius = dp(6).toFloat()
         ramka.background = tloRamki
+        ramkaL = TextView(this)
+        ramkaP = TextView(this)
+        for (t in listOf(ramkaL, ramkaP)) {
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 10.5f)
+            t.setTextColor(Color.WHITE)
+            t.setTypeface(Typeface.DEFAULT_BOLD)
+            t.setLineSpacing(0f, 1.0f)
+            t.includeFontPadding = false
+        }
+        ramkaP.setPadding(dp(14), 0, 0, 0)
+        ramka.addView(ramkaL)
+        ramka.addView(ramkaP)
         val lpRamki = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START)
         lpRamki.setMargins(dp(6), 0, 0, dp(22))
         ramaMapy.addView(ramka, lpRamki)
@@ -213,7 +232,7 @@ class GarminActivity : Activity() {
         wnetrze.orientation = LinearLayout.VERTICAL
         tekstStatView = TextView(this)
         tekstStatView.typeface = Typeface.MONOSPACE
-        tekstStatView.textSize = 13f
+        tekstStatView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f)
         tekstStatView.setTextColor(Color.parseColor("#DDDDDD"))
         tekstStatView.setBackgroundColor(Color.parseColor("#0E1014"))
         tekstStatView.setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -260,7 +279,7 @@ class GarminActivity : Activity() {
             GarminKlient.wyloguj(this)
             kafelLogin.text = "Zaloguj"
             akt = emptyList(); wybrane = emptyList(); tekstStat = ""
-            mapa.ustawTrasy(emptyList()); ramka.text = ""; tytulAkt.text = "Wylogowano"
+            mapa.ustawTrasy(emptyList()); ustawRamke(""); tytulAkt.text = "Wylogowano"
             kafelAktywnosc.text = "Aktywność ▾"
             tekstStatView.text = ""
             status.text = "Wylogowano. Dane logowania usunięte z telefonu."
@@ -327,7 +346,7 @@ class GarminActivity : Activity() {
                 status.text = "Aktywności: ${l.size}."
                 if (l.isEmpty()) {
                     tytulAkt.text = "Brak aktywności w tym okresie"
-                    ramka.text = ""
+                    ustawRamke("")
                     mapa.ustawTrasy(emptyList())
                     kafelAktywnosc.text = "Aktywność ▾"
                 } else pokaz(listOf(l[0]))
@@ -341,14 +360,14 @@ class GarminActivity : Activity() {
         if (lista.size == 1) {
             val a = lista[0]
             tytulAkt.text = Garmin.tytulAktywnosci(a)
-            ramka.text = Garmin.opisAktywnosci(a)
+            ustawRamke(Garmin.opisAktywnosci(a))
             kafelAktywnosc.text = "Aktywność ▾"
         } else {
             tytulAkt.text = lista[0].dzien + " – " + lista.size + " aktywności"
             val km = lista.sumOf { it.km }
             val s = lista.sumOf { it.czasS }
             val kal = lista.sumOf { it.kalorie }
-            ramka.text = "DYSTANS: " + Garmin.f1(km) + " km\nCZAS: " + Math.round(s / 60.0) + " min\nKALORIE: " + Math.round(kal) + " kcal"
+            ustawRamke("DYSTANS: " + Garmin.f1(km) + " km\nCZAS: " + Math.round(s / 60.0) + " min\nKALORIE: " + Math.round(kal) + " kcal")
             kafelAktywnosc.text = "Aktywność ▾"
         }
         status.text = "Pobieram trasę…"
