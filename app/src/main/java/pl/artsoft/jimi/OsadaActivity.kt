@@ -111,7 +111,7 @@ class OsadaActivity : Activity() {
         val seed = System.currentTimeMillis() % 100000
         sw = OSwiat(seed, poziom)
         widok.sw = sw; widok.wyczysc(); widok.centruj(6.5f, 8f)
-        predkosc = 1; pauza = false; akum = 0f; komunikat = "Nowa gra. Poziom: " + Osada.POZIOMY[poziom]!!.nazwa + "."; komT = System.currentTimeMillis()
+        koniecPokazany = false; predkosc = 1; pauza = false; akum = 0f; komunikat = "Nowa gra. Poziom: " + Osada.POZIOMY[poziom]!!.nazwa + "."; komT = System.currentTimeMillis()
         przebuduj(); widok.invalidate()
     }
 
@@ -131,6 +131,7 @@ class OsadaActivity : Activity() {
             przebuduj(); widok.invalidate()
         }, 90)
         dod(wiersz1, kafel("Ratusz") { val r = s.bud.values.firstOrNull { it.dr == 0 && it.typ == "ratusz" }; if (r != null) { widok.centruj(r.x + 1.5f, r.y + 1.5f); widok.invalidate() } }, 80)
+        if (s.misja != null) dod(wiersz1, kafel("Cele") { celeDialog() }, 70)
         dod(wiersz1, kafel("Menu") { menu() }, 80)
         // wiersz 2: kontekstowe
         val bw = s.bud[widok.budWybr]
@@ -172,21 +173,78 @@ class OsadaActivity : Activity() {
         val txt = prefs.getString("zapis", null)
         val s = if (txt != null) osadaZJson(txt) else null
         if (s == null) { komunikat = "Brak zapisu."; komT = System.currentTimeMillis(); return }
-        sw = s; poziom = s.poziom; widok.sw = s; widok.wyczysc(); pauza = false; akum = 0f
+        sw = s; poziom = s.poziom; widok.sw = s; widok.wyczysc(); pauza = false; akum = 0f; koniecPokazany = s.koniec != null
         val r = s.bud.values.firstOrNull { it.dr == 0 && it.typ == "ratusz" }
         if (r != null) widok.centruj(r.x + 1.5f, r.y + 1.5f)
         komunikat = "Gra wczytana."; komT = System.currentTimeMillis(); przebuduj(); widok.invalidate()
     }
 
+    private var koniecPokazany = false
+
+    private fun postep(id: String) = prefs.getInt("k_" + id, 0)   // 0 brak, 1..3 gwiazdki
+
+    private fun kampaniaMenu() {
+        val l = Kampania.MISJE
+        val nazwy = Array(l.size) { i ->
+            val m = l[i]; val g = postep(m.id)
+            val odbl = i == 0 || postep(l[i - 1].id) > 0
+            (if (odbl) "" else "🔒 ") + (i + 1) + ". " + m.tytul + (if (g > 0) "  " + "★".repeat(g) + "☆".repeat(3 - g) else "")
+        }
+        AlertDialog.Builder(this).setTitle("Kampania").setItems(nazwy) { _, i ->
+            if (i > 0 && postep(l[i - 1].id) == 0) { komunikat = "Najpierw ukończ poprzednią misję."; komT = System.currentTimeMillis(); pauza = false; przebuduj() }
+            else misjaStart(l[i])
+        }.setNegativeButton("Anuluj") { _, _ -> pauza = false; przebuduj() }.show()
+    }
+
+    private fun misjaStart(m: OMisja) {
+        val cele = m.cele.joinToString("\n") { "• " + Kampania.opis(it) }
+        AlertDialog.Builder(this).setTitle(m.tytul).setMessage(m.wstep + "\n\nCele:\n" + cele + (if (m.czasMax > 0) "\n\nLimit czasu: ${m.czasMax} min." else ""))
+            .setPositiveButton("Start") { _, _ ->
+                val s = osadaMisja(m.id, poziom)
+                sw = s; widok.sw = s; widok.wyczysc(); widok.centruj(6.5f, 8f)
+                predkosc = 1; pauza = false; akum = 0f; koniecPokazany = false
+                komunikat = "Misja: " + m.tytul; komT = System.currentTimeMillis(); przebuduj(); widok.invalidate()
+            }.setNegativeButton("Anuluj") { _, _ -> pauza = false; przebuduj() }.setOnCancelListener { pauza = false; przebuduj() }.show()
+    }
+
+    private fun celeDialog() {
+        val s = sw ?: return
+        val m = Kampania.misja(s.misja)
+        if (m == null) { komunikat = "To nie jest misja kampanii."; komT = System.currentTimeMillis(); return }
+        val txt = s.opisCelow().joinToString("\n") { (if (it.second) "✔ " else "☐ ") + it.first + "  (" + it.third + ")" }
+        AlertDialog.Builder(this).setTitle(m.tytul).setMessage(txt + (if (m.czasMax > 0) "\n\nLimit czasu: ${m.czasMax} min." else "")).setPositiveButton("OK", null).show()
+    }
+
+    private fun koniecDialog(s: OSwiat) {
+        val m = Kampania.misja(s.misja)
+        if (m == null) {
+            AlertDialog.Builder(this).setTitle(if (s.koniec == "wygrana") "🏆 Wygrana!" else "💀 Przegrana")
+                .setMessage(if (s.koniec == "wygrana") "Zniszczyłeś osadę komputera." else "Stracono wszystkie budynki.").setPositiveButton("OK", null).show()
+            return
+        }
+        if (s.koniec == "wygrana") {
+            val g = Kampania.gwiazdki(m, s.czas)
+            if (g > postep(m.id)) prefs.edit().putInt("k_" + m.id, g).apply()
+            val nast = Kampania.MISJE.getOrNull(Kampania.numer(m.id) + 1)
+            val b = AlertDialog.Builder(this).setTitle("🏆 " + m.tytul + "  " + "★".repeat(g) + "☆".repeat(3 - g))
+                .setMessage(m.koniec + "\n\nCzas: " + (s.czas / 60).toInt() + " min " + (s.czas % 60).toInt() + " s (wzorzec " + m.parMin + " min).")
+            if (nast != null) b.setPositiveButton("Następna misja") { _, _ -> misjaStart(nast) }.setNegativeButton("Zamknij", null) else b.setPositiveButton("OK", null)
+            b.show()
+        } else {
+            AlertDialog.Builder(this).setTitle("💀 Misja nieudana").setMessage(s.powod).setPositiveButton("Spróbuj ponownie") { _, _ -> misjaStart(m) }.setNegativeButton("Zamknij", null).show()
+        }
+    }
+
     private fun menu() {
         pauza = true; przebuduj()
-        AlertDialog.Builder(this).setTitle("Osada").setItems(arrayOf("Wróć do gry", "Zapisz grę", "Wczytaj grę", "Nowa gra", "Jak grać")) { _, i ->
+        AlertDialog.Builder(this).setTitle("Osada").setItems(arrayOf("Wróć do gry", "Zapisz grę", "Wczytaj grę", "Nowa gra", "Kampania", "Jak grać")) { _, i ->
             when (i) {
                 0 -> { pauza = false; przebuduj() }
                 1 -> { zapisz(); pauza = false; przebuduj() }
                 2 -> wczytaj()
                 3 -> nowaZPytaniem()
-                4 -> { AlertDialog.Builder(this).setTitle("Jak grać").setMessage(
+                4 -> kampaniaMenu()
+                5 -> { AlertDialog.Builder(this).setTitle("Jak grać").setMessage(
                     "Cel: zniszczyć wszystkie budynki komputera.\n\n• Dotknij wieśniaka, potem drzewo/jagody/kamień/złoto – zbiera.\n• Wieśniak + przycisk budynku, dotknij mapy, potem zielone pole – buduje.\n• Dotknij budynku – szkolenie, awans epoki, badania.\n• Wojsko: dotknij, potem wroga lub miejsce. Atak-idź = atakuje po drodze.\n• Włócznik bije jeźdźca, jeździec łucznika, łucznik włócznika.\n• Przeciągnij mapę, szczypnij – zoom; minimapa w rogu.\n• Dom zwiększa limit ludności.").setPositiveButton("OK") { _, _ -> pauza = false; przebuduj() }.show() }
             }
         }.setOnCancelListener { pauza = false; przebuduj() }.show()
@@ -200,6 +258,7 @@ class OsadaActivity : Activity() {
     private var ostPrzeb = 0
     private fun odswiez() {
         val s = sw ?: return
+        if (s.koniec != null && !koniecPokazany) { koniecPokazany = true; koniecDialog(s) }
         val k = s.kasa[0]
         gora.text = "🍖${k[0].toInt()}  🪵${k[1].toInt()}  🪨${k[2].toInt()}  🪙${k[3].toInt()}   👥${s.ludnosc(0)}/${s.limit(0)}  E${s.era[0] + 1}  ⏱${(s.czas / 60).toInt()}:${"%02d".format((s.czas % 60).toInt())}"
         val wyb = widok.ids.mapNotNull { s.jedn[it] }

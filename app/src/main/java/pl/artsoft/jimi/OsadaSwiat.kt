@@ -122,6 +122,14 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     var mod = arrayOf(OMod(emptySet()), OMod(emptySet()))
     var badAi = 0f
     var stat: Int = 0
+    var misja: String? = null
+    var celeOk = BooleanArray(0)
+    var aiOn = true
+    var maxEra = 3
+    var czasMax = 0
+    var nadp: Osada.Poziom? = null
+    var powod = ""
+    val pp get() = nadp ?: Osada.POZIOMY[poziom]!!
 
     fun st(d: Int, typ: String, pole: String): Float {
         val t = Osada.JEDN[typ]!!
@@ -433,7 +441,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     }
 
     fun awansuj(d: Int, bez: Boolean = false): String? {
-        if (era[d] >= 3) return "Najwyższa epoka."
+        if (era[d] >= Math.min(3, if (d == 0) maxEra else 3)) return "Najwyższa epoka" + (if (d == 0 && maxEra < 3) " w tej misji." else ".")
         if (!bez && "ratusz" !in typyGotowe(d)) return "Potrzebny Ratusz."
         if (badania[d].containsKey("ratusz")) return "Ratusz jest zajęty."
         val k = Epoki.AWANS_KOSZT[era[d]]
@@ -466,6 +474,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     }
 
     private fun sprawdzKoniec() {
+        if (misja != null) { ocenMisje(); return }
         for (d in 0..1) if (bud.values.none { it.dr == d }) { koniec = if (d == 1) "wygrana" else "przegrana"; return }
     }
 
@@ -528,7 +537,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
             val w = if (farma) fb!!.w else 1; val h = if (farma) fb!!.h else 1
             if (Osada.odlProst(u.x, u.y, bx, by, w, h) <= 1.0f) {
                 u.sciezka.clear()
-                val rate = (if (farma) Osada.SZYB["farma"]!! else Osada.SZYB[zr!!.typ]!!) * Osada.DT * (mod[u.dr].zbior[if (farma) "farma" else Osada.nosiTyp(zr!!.typ)] ?: 1f) * (if (u.dr == 1) Osada.POZIOMY[poziom]!!.premia else 1f)
+                val rate = (if (farma) Osada.SZYB["farma"]!! else Osada.SZYB[zr!!.typ]!!) * Osada.DT * (mod[u.dr].zbior[if (farma) "farma" else Osada.nosiTyp(zr!!.typ)] ?: 1f) * (if (u.dr == 1) pp.premia else 1f)
                 val ile = if (farma) rate else Math.min(rate, zr!!.ile)
                 u.ile += ile; u.nosi = Osada.nosiTyp(u.typZ)
                 if (!farma) { zr!!.ile -= ile; if (zr.ile <= 0f) usunZasob(zr) }
@@ -663,7 +672,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     }
 
     // ------------------------------------------------------------ komputer (AI)
-    private fun znajdzMiejsce(typ: String, cx: Int, cy: Int, margines: Int = 1): Pair<Int, Int>? {
+    fun znajdzMiejsce(typ: String, cx: Int, cy: Int, margines: Int = 1): Pair<Int, Int>? {
         for (r in 3..16) for (dy in -r..r) for (dx in -r..r) {
             if (Math.max(Math.abs(dx), Math.abs(dy)) != r) continue
             val a = cx + dx; val b = cy + dy
@@ -673,7 +682,8 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     }
 
     private fun ai() {
-        val p = Osada.POZIOMY[poziom]!!
+        if (!aiOn) return
+        val p = pp
         val d = 1
         val ratusz = bud.values.firstOrNull { it.dr == d && it.typ == "ratusz" } ?: bud.values.firstOrNull { it.dr == d } ?: return
         val rx = ratusz.x + 1; val ry = ratusz.y + 1
@@ -764,6 +774,9 @@ fun OSwiat.doJson(): String {
     o.put("v", 1); o.put("seed", seed); o.put("poziom", poziom); o.put("n", n); o.put("nastId", nastId)
     o.put("fale", fale); o.put("nastFala", nastFala.toDouble()); o.put("obronaDo", obronaDo); o.put("cykl", cyklWojska); o.put("badAi", badAi.toDouble())
     o.put("koniec", koniec ?: "")
+    o.put("misja", misja ?: ""); o.put("celeOk", celeOk.joinToString("") { if (it) "1" else "0" }); o.put("aiOn", aiOn); o.put("maxEra", maxEra); o.put("czasMax", czasMax)
+    val np = nadp
+    if (np != null) o.put("nadp", org.json.JSONArray(listOf(np.wies, np.koszaryWies, np.koszary, np.farmy, np.wieze, np.pierwszaFala, np.okres, np.fala0, np.falaPlus, np.premia.toDouble())))
     val ka = org.json.JSONArray(); for (d in 0..1) { val r = org.json.JSONArray(); for (v in kasa[d]) r.put(v.toDouble()); ka.put(r) }; o.put("kasa", ka)
     o.put("era", org.json.JSONArray(era.toList()))
     val zb = org.json.JSONArray(); for (d in 0..1) zb.put(org.json.JSONArray(zbadane[d].toList())); o.put("zbadane", zb)
@@ -795,6 +808,11 @@ fun osadaZJson(txt: String): OSwiat? = try {
     s.n = o.getInt("n"); s.nastId = o.getInt("nastId"); s.fale = o.getInt("fale"); s.nastFala = o.getDouble("nastFala").toFloat()
     s.obronaDo = o.getInt("obronaDo"); s.cyklWojska = o.getInt("cykl"); s.badAi = o.getDouble("badAi").toFloat()
     val k = o.optString("koniec", ""); s.koniec = if (k.isEmpty()) null else k
+    val mm = o.optString("misja", ""); s.misja = if (mm.isEmpty()) null else mm
+    val ce = o.optString("celeOk", ""); s.celeOk = BooleanArray(ce.length) { ce[it] == '1' }
+    s.aiOn = o.optBoolean("aiOn", true); s.maxEra = o.optInt("maxEra", 3); s.czasMax = o.optInt("czasMax", 0)
+    val na = o.optJSONArray("nadp")
+    if (na != null) { val b = Osada.POZIOMY[s.poziom]!!; s.nadp = Osada.Poziom(b.nazwa, na.getInt(0), na.getInt(1), na.getInt(2), na.getInt(3), na.getInt(4), na.getInt(5), na.getInt(6), na.getInt(7), na.getInt(8), na.getDouble(9).toFloat(), 0) }
     val ka = o.getJSONArray("kasa"); for (d in 0..1) for (i in 0..3) s.kasa[d][i] = ka.getJSONArray(d).getDouble(i).toFloat()
     val er = o.getJSONArray("era"); for (d in 0..1) s.era[d] = er.getInt(d)
     val zb = o.getJSONArray("zbadane"); for (d in 0..1) { s.zbadane[d].clear(); val a = zb.getJSONArray(d); for (i in 0 until a.length()) s.zbadane[d].add(a.getString(i)); s.przelicz(d) }
