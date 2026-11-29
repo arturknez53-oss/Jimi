@@ -118,8 +118,19 @@ object Ai {
         throw IllegalStateException("Żaden dostawca nie odpowiedział:\n" + bledy.joinToString("\n"))
     }
 
+    /** Z długiej odpowiedzi Google wyciąga to, co istotne: który model, który limit, za ile można ponowić. */
+    private fun szczegolyLimitu(t: String): String {
+        val x = t.replace(Regex("\\s+"), " ")
+        val czesci = ArrayList<String>()
+        Regex("\"model\": \"([^\"]+)\"").find(x)?.let { czesci.add("model " + it.groupValues[1]) }
+        Regex("\"quotaId\": \"([^\"]+)\"").findAll(x).map { it.groupValues[1] }.distinct().take(2).forEach { czesci.add(it) }
+        Regex("limit: (\\d+)").find(x)?.let { czesci.add("limit " + it.groupValues[1]) }
+        Regex("\"retryDelay\": \"([^\"]+)\"").find(x)?.let { czesci.add("ponów za " + it.groupValues[1]) }
+        return if (czesci.isEmpty()) x.take(220) else czesci.joinToString(", ")
+    }
+
     private fun opisBledu(e: BladAi): String = when (e.kod) {
-        429 -> "limit wyczerpany (" + (e.message ?: "").replace(Regex("\\s+"), " ").take(220) + ")"
+        429 -> "limit wyczerpany (" + szczegolyLimitu(e.message ?: "") + ")"
         401, 403 -> "zły klucz lub brak dostępu"
         404 -> "nie ma takiego modelu (" + (e.message ?: "").replace(Regex("\\s+"), " ").take(200) + ")"
         402 -> "brak środków"
@@ -213,15 +224,19 @@ object Ai {
             e
         }
         val inne = try { modeleGemini(d0).filter { it != d.model } } catch (e: Exception) { emptyList() }
+        val proby = ArrayList<String>()
         for (m in inne.take(4)) {
             try {
                 val dm = Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, m)
                 val r = try { zapytajGeminiRaz(dm, historia, true) } catch (e: Exception) { zapytajGeminiRaz(dm, historia, false) }
                 if (r.first.isNotBlank()) { modelGeminiAuto = m; try { zapamietajModel?.invoke(m) } catch (e: Exception) { }; return r }
             } catch (e: BladAi) {
+                proby.add(m + ": " + e.kod)
             } catch (e: IOException) {
+                proby.add(m + ": sieć")
             }
         }
+        if (blad is BladAi && proby.isNotEmpty()) throw BladAi(blad.kod, (blad.message ?: "") + " [inne modele: " + proby.joinToString(", ") + "]")
         throw blad
     }
 
