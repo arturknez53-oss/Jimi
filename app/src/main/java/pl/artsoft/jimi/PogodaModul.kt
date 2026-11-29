@@ -1,6 +1,10 @@
 package pl.artsoft.jimi
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -42,7 +46,27 @@ object PogodaModul : Modul {
         return l.distinct()
     }
 
+    private fun gdzie(m: Miejsce): String = if (m.nazwa.isEmpty()) "u ciebie" else "w miejscowości " + m.nazwa
+
+    private val TU = Regex("(?i)^(?:w )?(?:mojej lokalizacji|mojej okolicy|tutaj|tu|u mnie|tu gdzie jestem|tam gdzie jestem|moim miejscu)$")
+
+    /** Ostatnia znana lokalizacja telefonu (przybliżona). Bez uprawnienia prosi o nie i zwraca null. */
+    private fun lokalizacja(c: Context): Miejsce? {
+        if (c.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            c.startActivity(Intent(c, UprawnienieActivity::class.java)
+                .putExtra("uprawnienia", arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return null
+        }
+        val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val l = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER, LocationManager.GPS_PROVIDER)
+            .mapNotNull { try { lm.getLastKnownLocation(it) } catch (e: Exception) { null } }
+            .maxByOrNull { it.time } ?: return null
+        return Miejsce("", l.latitude, l.longitude)
+    }
+
     private fun miejsce(c: Context, nazwa: String?): Miejsce? {
+        if (nazwa.isNullOrBlank() || TU.matches(nazwa.trim())) lokalizacja(c)?.let { return it }
+        val nazwa = if (nazwa != null && TU.matches(nazwa.trim())) null else nazwa
         val szukane = if (nazwa.isNullOrBlank()) Ustawienia.pobierz(c, "pogoda_miasto").ifBlank { "Lublin" } else nazwa
         for (w in warianty(szukane)) {
             try {
@@ -98,9 +122,9 @@ object PogodaModul : Modul {
         val t = cur.getDouble("temperature_2m")
         val odcz = cur.getDouble("apparent_temperature")
         return when (rodzaj) {
-            "cisnienie" -> "Ciśnienie w miejscowości ${m.nazwa}: " + liczba(cur.getDouble("surface_pressure")) + " hektopaskali."
+            "cisnienie" -> "Ciśnienie ${gdzie(m)}: " + liczba(cur.getDouble("surface_pressure")) + " hektopaskali."
             "temperatura" -> {
-                var s = "Na zewnątrz w miejscowości ${m.nazwa} jest " + liczba(t) + " stopni"
+                var s = "Na zewnątrz ${gdzie(m)} jest " + liczba(t) + " stopni"
                 if (Math.abs(odcz - t) >= 2) s += ", odczuwalnie " + liczba(odcz)
                 "$s."
             }
@@ -108,13 +132,13 @@ object PogodaModul : Modul {
                 val max = d.getJSONArray("temperature_2m_max").getDouble(1)
                 val min = d.getJSONArray("temperature_2m_min").getDouble(1)
                 val deszcz = d.optJSONArray("precipitation_probability_max")?.optInt(1, 0) ?: 0
-                "Jutro w miejscowości ${m.nazwa}: " + opis(d.getJSONArray("weather_code").getInt(1)) + ", od " + liczba(min) + " do " + liczba(max) +
+                "Jutro ${gdzie(m)}: " + opis(d.getJSONArray("weather_code").getInt(1)) + ", od " + liczba(min) + " do " + liczba(max) +
                     " stopni" + (if (deszcz >= 30) ", szansa opadów $deszcz procent" else "") + "."
             }
             else -> {
                 val max = d.getJSONArray("temperature_2m_max").getDouble(0)
                 val min = d.getJSONArray("temperature_2m_min").getDouble(0)
-                "W miejscowości ${m.nazwa}: " + opis(cur.getInt("weather_code")) + ", " + liczba(t) + " stopni" +
+                gdzie(m).replaceFirstChar { it.uppercase() } + ": " + opis(cur.getInt("weather_code")) + ", " + liczba(t) + " stopni" +
                     (if (Math.abs(odcz - t) >= 2) ", odczuwalnie " + liczba(odcz) else "") +
                     ". Dziś od " + liczba(min) + " do " + liczba(max) + ", wiatr " + liczba(cur.getDouble("wind_speed_10m")) + " kilometrów na godzinę."
             }

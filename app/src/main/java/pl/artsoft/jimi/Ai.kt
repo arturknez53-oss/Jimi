@@ -216,7 +216,7 @@ object Ai {
         return try {
             zapytajGeminiRaz(d, historia, true)
         } catch (e: BladAi) {
-            if (e.kod == 400 || e.kod == 429 || e.kod in 500..599) zapytajGeminiRaz(d, historia, false) else throw e
+            if (e.kod == 400 || e.kod == 404 || e.kod == 429 || e.kod in 500..599) zapytajGeminiRaz(d, historia, false) else throw e
         } catch (e: java.net.SocketTimeoutException) {
             zapytajGeminiRaz(d, historia, false) // wyszukiwanie trwało za długo: odpowiedz bez niego
         }
