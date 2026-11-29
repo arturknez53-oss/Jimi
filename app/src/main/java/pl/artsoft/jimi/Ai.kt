@@ -100,7 +100,7 @@ object Ai {
         401, 403 -> "zły klucz lub brak dostępu"
         404 -> "nie ma takiego modelu (sprawdź nazwę w ustawieniach)"
         402 -> "brak środków"
-        in 500..599 -> "błąd serwera"
+        in 500..599 -> "błąd serwera (" + (e.message ?: "").replace(Regex("\\s+"), " ").take(220) + ")"
         else -> e.message ?: "błąd"
     }
 
@@ -188,7 +188,7 @@ object Ai {
         return try {
             zapytajGeminiRaz(d, historia, true)
         } catch (e: BladAi) {
-            if (e.kod == 400 || e.kod == 429) zapytajGeminiRaz(d, historia, false) else throw e
+            if (e.kod == 400 || e.kod == 429 || e.kod in 500..599) zapytajGeminiRaz(d, historia, false) else throw e
         } catch (e: java.net.SocketTimeoutException) {
             zapytajGeminiRaz(d, historia, false) // wyszukiwanie trwało za długo: odpowiedz bez niego
         }
