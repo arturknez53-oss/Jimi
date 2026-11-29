@@ -78,7 +78,7 @@ class UstawieniaActivity : Activity() {
         wiersz("👂", "Czuwanie przy wyłączonym ekranie", "uprawnienia i bateria") { pokaz("czuwanie") }
         wiersz("🔒", "Prywatność notatek", if (notatkiAi.isChecked) "notatki wysyłane do AI" else "notatki tylko w telefonie") { pokaz("prywatnosc") }
         wiersz("📱", "Aplikacje na telefonie", "nawigacja, muzyka") { pokaz("apki") }
-        wiersz("ℹ", "O programie", Wersja.napis(this)) { pokaz("info") }
+        wiersz("ℹ", "O programie", "Wersja " + Wersja.numer(this)) { pokaz("info") }
 
         val zam = TextView(this)
         zam.text = "Zmiany zapisują się same."
@@ -201,7 +201,7 @@ class UstawieniaActivity : Activity() {
         // Info
         dzial("info", "ℹ  O programie") { k ->
             val t = TextView(this)
-            t.text = "Jimi — asystent głosowy\n" + Wersja.napis(this) + "\n\n© Artur Knez"
+            t.text = "Jimi — asystent głosowy\n\nWersja: " + Wersja.numer(this) + "\n\n" + Wersja.PRAWA
             t.textSize = 18f
             t.setTextColor(Color.WHITE)
             t.setPadding(0, dp(8), 0, dp(8))
