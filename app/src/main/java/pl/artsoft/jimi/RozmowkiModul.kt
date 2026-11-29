@@ -6,7 +6,7 @@ import android.content.Intent
 /** Rozmówki angielsko-łotewsko-polskie: słuchanie zdań, słuchanie ciągłe, quiz. Osobny element obok kursu angielskiego. */
 object RozmowkiModul : Modul {
     override val id = "rozmowki"
-    override val nazwa = "Rozmówki EN–LV–PL (program z repozytorium, bez zmian)"
+    override val nazwa = "Rozmówki EN–LV–PL"
     override val ikona = "📖"
     override val przyklady = listOf(
         "otwórz rozmówki / rozmówki łotewskie",
