@@ -382,13 +382,32 @@ class GarminActivity : Activity() {
         }
     }
 
+    /** Lista wyboru z ciasnymi wierszami (mały tekst w dp, mały odstęp). */
+    private fun lista(tytul: String, pozycje: List<String>, wybor: (Int) -> Unit) {
+        val adapter = object : android.widget.ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, pozycje) {
+            override fun getView(poz: Int, v: View?, rodzic: ViewGroup): View {
+                val t = (v as? TextView) ?: TextView(context)
+                t.text = getItem(poz)
+                t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f)
+                t.setTextColor(Color.WHITE)
+                t.setPadding(dp(16), dp(7), dp(16), dp(7))
+                t.minHeight = 0
+                t.minimumHeight = 0
+                return t
+            }
+        }
+        val d = AlertDialog.Builder(this).setTitle(tytul).setAdapter(adapter) { _, i -> wybor(i) }.create()
+        d.listView.divider = null
+        d.listView.dividerHeight = 0
+        d.show()
+    }
+
     private fun wybierzOkresAkt() {
-        AlertDialog.Builder(this).setTitle("Okres")
-            .setItems(okresyAkt.map { it.first }.toTypedArray()) { _, i ->
+        lista("Okres", okresyAkt.map { it.first }) { i ->
                 okresAkt = i
                 kafelOkresAkt.text = okresyAkt[i].first
                 wczytaj()
-            }.show()
+        }
     }
 
     private fun mnoga(n: Int): String = when {
@@ -401,42 +420,38 @@ class GarminActivity : Activity() {
         if (akt.isEmpty()) return
         val dni = akt.groupBy { it.dzien }.toList()
         val etykiety = listOf("(pojedyncza aktywność)") + dni.map { it.first + " (" + mnoga(it.second.size) + ")" }
-        AlertDialog.Builder(this).setTitle("Dzień")
-            .setItems(etykiety.toTypedArray()) { _, i ->
+        lista("Dzień", etykiety) { i ->
                 if (i == 0) { opisDnia = etykiety[0]; kafelDzien.text = "Dzień ▾"; pokaz(listOf(akt[0])) }
                 else { opisDnia = etykiety[i]; kafelDzien.text = "Dzień ▾"; pokaz(dni[i - 1].second.sortedBy { it.start }) }
-            }.show()
+        }
     }
 
     private fun wybierzAktywnosc() {
         if (akt.isEmpty()) return
-        val lista = akt.take(300)
-        AlertDialog.Builder(this).setTitle("Aktywność")
-            .setItems(lista.map { Garmin.etykietaListy(it) }.toTypedArray()) { _, i ->
+        val ostatnie300 = akt.take(300)
+        lista("Aktywność", ostatnie300.map { Garmin.etykietaListy(it) }) { i ->
                 opisDnia = "(pojedyncza aktywność)"
                 kafelDzien.text = "Dzień ▾"
-                pokaz(listOf(lista[i]))
-            }.show()
+                pokaz(listOf(ostatnie300[i]))
+        }
     }
 
     // ------------------------------------------------------------------ Statystyki
 
     private fun wybierzOkresStat() {
-        AlertDialog.Builder(this).setTitle("Okres")
-            .setItems(okresyStat.map { it.first }.toTypedArray()) { _, i ->
+        lista("Okres", okresyStat.map { it.first }) { i ->
                 okresStat = i
                 kafelOkresStat.text = "Okres: " + okresyStat[i].first
                 policzStatystyki()
-            }.show()
+        }
     }
 
     private fun wybierzWykres() {
-        AlertDialog.Builder(this).setTitle("Pokaż na wykresie")
-            .setItems(nazwyWykresow.toTypedArray()) { _, i ->
+        lista("Pokaż na wykresie", nazwyWykresow) { i ->
                 wykresNr = i
                 kafelWykres.text = "Wykres: " + nazwyWykresow[i]
                 rysujWykres()
-            }.show()
+        }
     }
 
     private fun probkaZdrowia(od: String, doDnia: String): List<GarminKlient.DzienZdrowia> {
