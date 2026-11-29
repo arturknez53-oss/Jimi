@@ -85,13 +85,20 @@ class ObdActivity : Activity() {
 
     private fun dp(x: Int): Int = (x * resources.displayMetrics.density).toInt()
 
+    /** Kafelek jak w OBDscan: szerokość wg napisu, mały odstęp. */
+    private fun kafelek(): LinearLayout.LayoutParams {
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.rightMargin = dp(8)
+        return lp
+    }
+
     private fun przycisk(tekst: String, wys: Int = 60, kompakt: Boolean = false, akcja: () -> Unit): Button {
         val b = Button(this)
         b.text = tekst
-        b.textSize = if (kompakt) 15f else 17f
+        b.textSize = if (kompakt) 14f else 17f
         b.isAllCaps = false
         b.maxLines = 1
-        b.setPadding(dp(4), 0, dp(4), 0)
+        b.setPadding(dp(if (kompakt) 14 else 4), 0, dp(if (kompakt) 14 else 4), 0)
         b.minHeight = dp(if (kompakt) 44 else 52)
         b.minimumHeight = dp(if (kompakt) 44 else 52)
         b.setOnClickListener { akcja() }
@@ -280,15 +287,15 @@ class ObdActivity : Activity() {
         r.orientation = LinearLayout.HORIZONTAL
         r.setBackgroundColor(Color.parseColor(if (naglowek) "#1E2A38" else if (nr % 2 == 0) "#1C1F26" else "#252932"))
         r.setPadding(dp(8), dp(if (kompakt) 7 else 10), dp(8), dp(if (kompakt) 7 else 10))
-        val rozm = if (kompakt) 15f else 18f
+        val rozm = if (kompakt) 14f else 18f
         val l = tekstWiersz(lewa, rozm, if (naglowek) "#FFFFFF" else "#C9CDD4")
         l.setPadding(0, 0, dp(6), 0)
         if (kompakt) { l.maxLines = 1; l.ellipsize = android.text.TextUtils.TruncateAt.END }
-        r.addView(l, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, if (kompakt) 3f else 1f))
+        r.addView(l, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, if (kompakt) 7f else 1f))
         val w = tekstWiersz(prawa, rozm)
         w.setPadding(0, 0, 0, 0)
         if (kompakt) { w.maxLines = 1; w.ellipsize = android.text.TextUtils.TruncateAt.END }
-        r.addView(w, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, if (kompakt) 2f else 1f))
+        r.addView(w, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, if (kompakt) 4f else 1f))
         return Pair(r, w)
     }
 
@@ -866,8 +873,8 @@ class ObdActivity : Activity() {
     private fun pokazModul(m: ObdKwp.Modul) {
         val rz = LinearLayout(this)
         rz.orientation = LinearLayout.HORIZONTAL
-        rz.addView(przycisk("Odczytaj (tylko odczyt)", kompakt = true) { odczytModulu(m) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
-        rz.addView(przycisk("Na żywo", kompakt = true) { if (zywo) zywo = false else daneNaZywo(m) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        rz.addView(przycisk("Odczytaj (tylko odczyt)", kompakt = true) { odczytModulu(m) }, kafelek())
+        rz.addView(przycisk("Na żywo", kompakt = true) { if (zywo) zywo = false else daneNaZywo(m) }, kafelek())
         zawartosc.addView(rz)
         odniesienie = null
         ostatnie = emptyList()
@@ -883,8 +890,8 @@ class ObdActivity : Activity() {
                 odniesienie = ostatnie
                 opisModulu?.text = "Zapamiętano punkt odniesienia. Następne odczyty pokażą zmiany. Dotknij ponownie, żeby usunąć."
             }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        rz2.addView(przycisk("Kody usterek modułu", kompakt = true) { kodyModulu(m) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }, kafelek())
+        rz2.addView(przycisk("Kody usterek modułu", kompakt = true) { kodyModulu(m) }, kafelek())
         zawartosc.addView(rz2)
         val o = tekstWiersz(
             if (Obd.polaczony) "Moduł " + m.nazwa + " (adres 0x" + m.adres + "). Włącz zapłon. Tylko odczyt."
