@@ -151,6 +151,15 @@ class UstawieniaActivity : Activity() {
         e.setTextColor(Color.WHITE)
         e.textSize = 16f
         e.setSingleLine(true)
+        e.isEnabled = true
+        e.isFocusable = true
+        e.isFocusableInTouchMode = true
+        e.isClickable = true
+        e.setOnClickListener {
+            e.requestFocus()
+            (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .showSoftInput(e, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
         e.inputType = if (tajne) {
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         } else {
