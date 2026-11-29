@@ -144,7 +144,7 @@ object Ai {
     private var modelGeminiAuto: String? = null
 
     /** Pyta Google o listę modeli i wybiera najnowszy stabilny „flash” obsługujący generateContent. */
-    private fun znajdzModelGemini(d: Dostawca): String? {
+    private fun znajdzModelGemini(d: Dostawca, wyklucz: String? = null, zLite: Boolean = false): String? {
         val p = URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200").openConnection() as HttpURLConnection
         try {
             p.connectTimeout = 15000
@@ -160,7 +160,8 @@ object Ai {
                 val metody = m.optJSONArray("supportedGenerationMethods")?.toString() ?: ""
                 if (!metody.contains("generateContent")) continue
                 if (!nazwa.startsWith("gemini-") || !nazwa.contains("flash")) continue
-                if (listOf("lite", "image", "tts", "audio", "live", "embedding", "exp", "preview", "thinking", "latest").any { nazwa.contains(it) }) continue
+                if (nazwa == wyklucz) continue
+                if (listOf(if (zLite) "" else "lite", "image", "tts", "audio", "live", "embedding", "exp", "preview", "thinking", "latest").any { nazwa.contains(it) }) continue
                 val w = Regex("gemini-(\\d+(?:\\.\\d+)?)").find(nazwa)?.groupValues?.get(1)?.toDoubleOrNull() ?: continue
                 if (w > wersja || (w == wersja && nazwa.length < (najlepszy?.length ?: 999))) { wersja = w; najlepszy = nazwa }
             }
@@ -177,6 +178,11 @@ object Ai {
         return try {
             zapytajGeminiPoBledach(d, historia)
         } catch (e: BladAi) {
+            if (e.kod in 500..599 || e.kod == 429) {
+                // model przeciążony: spróbuj innego modelu Gemini (też lekkiego)
+                val inny = znajdzModelGemini(d0, d.model, true) ?: throw e
+                return try { zapytajGeminiPoBledach(Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, inny), historia) } catch (e2: BladAi) { throw e }
+            }
             if (e.kod != 404) throw e
             val nowy = znajdzModelGemini(d0) ?: throw e
             modelGeminiAuto = nowy
