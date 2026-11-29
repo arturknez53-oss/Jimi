@@ -164,6 +164,14 @@ object NawigacjaModul : Modul {
             val nn = Tekst.norm(x.first).trim()
             if (nn.isNotEmpty() && (k == nn || (nn.length >= 3 && k.length >= 3 && (k.startsWith(nn) || nn.startsWith(k))))) return x
         }
+        // odmiana i dopiski: „do Lidla” ~ „Lidl Lublin”, „do mamy” ~ „Mama”: każde słowo celu musi być początkiem słowa z nazwy (pierwsze 4 litery)
+        val sk = k.split(" ").filter { it.length >= 3 }
+        if (sk.isNotEmpty()) {
+            for (x in lista) {
+                val sn = Tekst.norm(x.first).split(" ").filter { it.isNotEmpty() }
+                if (sk.all { w -> sn.any { n -> n.startsWith(w.take(4)) || w.startsWith(n.take(4)) } }) return x
+            }
+        }
         val typ = when {
             k.startsWith("dom") -> "dom"
             k.startsWith("prac") -> "praca"
@@ -234,6 +242,8 @@ object NawigacjaModul : Modul {
             "Zapamiętałem miejsce „$nazwa”: $adres."
         },
         Polecenie(Regex("^(?:jimi )?(?:jakie mam |pokaz |wymien )?ulubione miejsca$")) { c, _ ->
+            val zNaw = wspolrzedneUlubionych()
+            if (zNaw.isNotEmpty()) return@Polecenie "Ulubione w Nawigacji: " + zNaw.joinToString(", ") { it.first } + ". Powiedz: prowadź do <nazwa>."
             val l = miejsca(c)
             if (l.isEmpty()) "Nie masz jeszcze ulubionych miejsc. Powiedz: zapamiętaj miejsce dom adres …, albo wpisz je w ustawieniach → Aplikacje."
             else l.joinToString("\n") { it.first + " → " + it.second }
