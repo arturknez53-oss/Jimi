@@ -3,153 +3,290 @@ package pl.artsoft.jimi
 import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
+/** Ustawienia jako duże, czytelne menu (jak w CM5): lista działów, każdy dział na osobnym ekranie. © Artur Knez */
 class UstawieniaActivity : Activity() {
 
     private class Pole(val nazwa: String, val pole: EditText)
+    private class Dzial(val widok: View, val tytul: String)
 
     private val pola = ArrayList<Pole>()
+    private val dzialy = LinkedHashMap<String, Dzial>()
+    private lateinit var kontener: FrameLayout
+    private lateinit var menuKol: LinearLayout
+    private var otwarty: String? = null
+
+    private lateinit var notatkiAi: CheckBox
+    private lateinit var mikBt: CheckBox
+
+    private val TLO = Color.parseColor("#121418")
+    private val KAFEL = Color.parseColor("#1E2330")
+    private val AKCENT = Color.parseColor("#4FC3F7")
+    private val TEKST2 = Color.parseColor("#B0B5BD")
 
     private fun dp(x: Int): Int = (x * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        kontener = FrameLayout(this)
+        kontener.setBackgroundColor(TLO)
+        kontener.fitsSystemWindows = true
 
-        val przewijanie = ScrollView(this)
-        przewijanie.setBackgroundColor(Color.parseColor("#121418"))
-        przewijanie.fitsSystemWindows = true
-        val kol = LinearLayout(this)
-        kol.orientation = LinearLayout.VERTICAL
-        kol.setPadding(dp(16), dp(12), dp(16), dp(24))
-        przewijanie.addView(kol)
+        notatkiAi = CheckBox(this)
+        mikBt = CheckBox(this)
 
-        naglowek(kol, "Ustawienia Jimiego", 24f)
-        opis(
-            kol,
-            "Klucze API zapisują się tylko w tym telefonie (prywatna pamięć aplikacji). " +
-                "Jimi pyta dostawców w kolejności: Claude, Groq, Gemini, OpenRouter, Mistral. " +
-                "Dostawca bez klucza jest pomijany, a gdy jednemu skończy się limit, Jimi przechodzi do następnego."
-        )
-
-        sekcja(kol, "Claude (płatny, opcjonalny)", "klucz_claude", "model_claude", Ustawienia.MODEL_CLAUDE)
-        sekcja(kol, "Groq", "klucz_groq", "model_groq", Ustawienia.MODEL_GROQ)
-        sekcja(kol, "Gemini (Google AI Studio)", "klucz_gemini", "model_gemini", Ustawienia.MODEL_GEMINI)
-        sekcja(kol, "OpenRouter", "klucz_openrouter", "model_openrouter", Ustawienia.MODEL_OPENROUTER)
-        sekcja(kol, "Mistral", "klucz_mistral", "model_mistral", Ustawienia.MODEL_MISTRAL)
-
-        opis(
-            kol,
-            "Nazwy modeli możesz zmienić, gdy dostawca je zmieni. Puste pole oznacza model domyślny. " +
-                "Nie wysyłaj do darmowych dostawców haseł ani danych wrażliwych."
-        )
-
-        naglowek(kol, "Prywatność notatek", 18f)
-        val notatkiAi = CheckBox(this)
-        notatkiAi.text = "Wysyłaj notatki i przypomnienia do AI (pozwala pytać: co zapamiętałeś?)"
-        notatkiAi.setTextColor(Color.WHITE)
-        notatkiAi.textSize = 15f
-        notatkiAi.isChecked = Ustawienia.notatkiDlaAi(this)
-        kol.addView(notatkiAi)
-        opis(
-            kol,
-            "Po wyłączeniu notatki zostają tylko w telefonie i nie są dołączane do pytań. " +
-                "Zobaczysz je po poleceniu „pokaż notatki”, które Jimi wykona lokalnie. " +
-                "Treść notatki trafia do AI tylko raz, gdy każesz ją zapamiętać."
-        )
-
-        naglowek(kol, "Mikrofon", 18f)
-        val mikBt = CheckBox(this)
-        mikBt.text = "Słuchaj przez mikrofon słuchawek Bluetooth, gdy są podłączone"
-        mikBt.setTextColor(Color.WHITE)
-        mikBt.textSize = 15f
-        mikBt.isChecked = Ustawienia.mikrofonSluchawek(this)
-        kol.addView(mikBt)
-        opis(kol, "Po wyłączeniu Jimi słucha mikrofonem telefonu. W czasie słuchania słuchawki grają jakością rozmowy telefonicznej.")
-
-        naglowek(kol, "Czuwanie przy wyłączonym ekranie", 18f)
-        opis(
-            kol,
-            "Żeby Jimi słyszał hasło „Jimi”, gdy ekran jest wyłączony lub używasz innej aplikacji, " +
-                "włącz czuwanie (👂 na górze ekranu) i nadaj dwa uprawnienia poniżej. " +
-                "Bez nich system Samsunga może wyłączyć nasłuch w tle."
-        )
-        val nakladka = Button(this)
-        nakladka.text = "Zezwól na wyświetlanie nad innymi aplikacjami"
-        nakladka.setOnClickListener {
-            startActivity(
-                android.content.Intent(
-                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    android.net.Uri.parse("package:$packageName")
-                )
-            )
-        }
-        kol.addView(nakladka)
-        val bateria = Button(this)
-        bateria.text = "Nie ograniczaj baterii dla Jimiego"
-        bateria.setOnClickListener {
-            try {
-                startActivity(
-                    android.content.Intent(
-                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        android.net.Uri.parse("package:$packageName")
-                    )
-                )
-            } catch (e: Exception) {
-                startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            }
-        }
-        kol.addView(bateria)
-
-        naglowek(kol, "Aplikacje na telefonie", 18f)
-        kol.addView(nowePole("nazwa_nawigacji", "Nazwa aplikacji nawigacji (domyślnie: Nawigacja)", false, ""))
-        kol.addView(nowePole("pakiet_muzyki", "Pakiet odtwarzacza muzyki (domyślnie: com.sec.android.app.music)", false, ""))
-
-        val zapisz = Button(this)
-        zapisz.text = "Zapisz"
-        zapisz.textSize = 18f
-        zapisz.setOnClickListener {
-            for (p in pola) Ustawienia.zapisz(this, p.nazwa, p.pole.text.toString())
-            Ustawienia.ustawNotatkiDlaAi(this, notatkiAi.isChecked)
-            Ustawienia.ustawMikrofonSluchawek(this, mikBt.isChecked)
-            finish()
-        }
-        kol.addView(zapisz, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        opis(kol, Wersja.napis(this))
-
-        setContentView(przewijanie)
+        budujDzialy()
+        menuKol = LinearLayout(this)
+        menuKol.orientation = LinearLayout.VERTICAL
+        menuKol.setPadding(dp(16), dp(12), dp(16), dp(24))
+        val menuScroll = ScrollView(this)
+        menuScroll.addView(menuKol)
+        kontener.addView(menuScroll)
+        dzialy["__menu"] = Dzial(menuScroll, "Ustawienia")
+        odswiezMenu()
+        setContentView(kontener)
+        pokaz(null)
     }
 
-    private fun naglowek(kol: LinearLayout, tekst: String, rozmiar: Float) {
+    // ---------- menu główne ----------
+
+    private fun odswiezMenu() {
+        menuKol.removeAllViews()
         val t = TextView(this)
-        t.text = tekst
-        t.textSize = rozmiar
+        t.text = "⚙  Ustawienia Jimiego"
+        t.textSize = 28f
         t.setTypeface(null, Typeface.BOLD)
         t.setTextColor(Color.WHITE)
-        t.setPadding(0, dp(10), 0, dp(6))
+        t.setPadding(dp(4), dp(8), 0, dp(14))
+        menuKol.addView(t)
+
+        wiersz("🤖", "Dostawcy AI", dostawcyStatus()) { pokaz("ai") }
+        wiersz("🎙", "Mikrofon i głos", if (mikBt.isChecked) "mikrofon słuchawek: włączony" else "mikrofon telefonu") { pokaz("mik") }
+        wiersz("👂", "Czuwanie przy wyłączonym ekranie", "uprawnienia i bateria") { pokaz("czuwanie") }
+        wiersz("🔒", "Prywatność notatek", if (notatkiAi.isChecked) "notatki wysyłane do AI" else "notatki tylko w telefonie") { pokaz("prywatnosc") }
+        wiersz("📱", "Aplikacje na telefonie", "nawigacja, muzyka") { pokaz("apki") }
+        wiersz("ℹ", "O programie", Wersja.napis(this)) { pokaz("info") }
+
+        val zam = TextView(this)
+        zam.text = "Zmiany zapisują się same."
+        zam.textSize = 14f
+        zam.setTextColor(TEKST2)
+        zam.setPadding(dp(4), dp(14), 0, 0)
+        menuKol.addView(zam)
+    }
+
+    private fun dostawcyStatus(): String {
+        val n = listOf("klucz_claude", "klucz_groq", "klucz_gemini", "klucz_openrouter", "klucz_mistral").count {
+            (pola.firstOrNull { p -> p.nazwa == it }?.pole?.text?.toString() ?: Ustawienia.pobierz(this, it, "")).isNotBlank()
+        }
+        return if (n == 0) "brak kluczy" else "klucze: $n z 5"
+    }
+
+    private fun wiersz(ikona: String, tytul: String, podtytul: String, klik: () -> Unit) {
+        val w = LinearLayout(this)
+        w.orientation = LinearLayout.HORIZONTAL
+        w.gravity = Gravity.CENTER_VERTICAL
+        w.setPadding(dp(16), dp(14), dp(16), dp(14))
+        w.background = tlo(KAFEL)
+        val i = TextView(this)
+        i.text = ikona
+        i.textSize = 30f
+        i.setPadding(0, 0, dp(16), 0)
+        w.addView(i)
+        val kol = LinearLayout(this)
+        kol.orientation = LinearLayout.VERTICAL
+        val a = TextView(this)
+        a.text = tytul
+        a.textSize = 20f
+        a.setTypeface(null, Typeface.BOLD)
+        a.setTextColor(Color.WHITE)
+        kol.addView(a)
+        val b = TextView(this)
+        b.text = podtytul
+        b.textSize = 14f
+        b.setTextColor(TEKST2)
+        kol.addView(b)
+        w.addView(kol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val s = TextView(this)
+        s.text = "›"
+        s.textSize = 30f
+        s.setTextColor(AKCENT)
+        w.addView(s)
+        w.setOnClickListener { klik() }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.bottomMargin = dp(10)
+        menuKol.addView(w, lp)
+    }
+
+    private fun tlo(kolor: Int): GradientDrawable {
+        val g = GradientDrawable()
+        g.setColor(kolor)
+        g.cornerRadius = dp(14).toFloat()
+        return g
+    }
+
+    // ---------- działy ----------
+
+    private fun budujDzialy() {
+        // Dostawcy AI
+        dzial("ai", "🤖  Dostawcy AI") { k ->
+            opis(k, "Klucze API zapisują się tylko w tym telefonie. Jimi pyta dostawców po kolei: Claude, Groq, Gemini, OpenRouter, Mistral. Dostawca bez klucza jest pomijany, a gdy jednemu skończy się limit, Jimi przechodzi do następnego.")
+            sekcja(k, "Claude (płatny, opcjonalny)", "klucz_claude", "model_claude", Ustawienia.MODEL_CLAUDE)
+            sekcja(k, "Groq", "klucz_groq", "model_groq", Ustawienia.MODEL_GROQ)
+            sekcja(k, "Gemini (Google AI Studio)", "klucz_gemini", "model_gemini", Ustawienia.MODEL_GEMINI)
+            sekcja(k, "OpenRouter", "klucz_openrouter", "model_openrouter", Ustawienia.MODEL_OPENROUTER)
+            sekcja(k, "Mistral", "klucz_mistral", "model_mistral", Ustawienia.MODEL_MISTRAL)
+            opis(k, "Nazwy modeli możesz zmienić, gdy dostawca je zmieni. Puste pole oznacza model domyślny. Nie wysyłaj do darmowych dostawców haseł ani danych wrażliwych.")
+        }
+        // Mikrofon
+        dzial("mik", "🎙  Mikrofon i głos") { k ->
+            mikBt.text = "Słuchaj przez mikrofon słuchawek Bluetooth, gdy są podłączone"
+            styl(mikBt)
+            mikBt.isChecked = Ustawienia.mikrofonSluchawek(this)
+            k.addView(mikBt)
+            opis(k, "Po wyłączeniu Jimi słucha mikrofonem telefonu. W czasie słuchania słuchawki grają jakością rozmowy telefonicznej. Test: napisz w czacie „test mikrofonu”.")
+        }
+        // Czuwanie
+        dzial("czuwanie", "👂  Czuwanie") { k ->
+            opis(k, "Żeby Jimi słyszał hasło „Jimi”, gdy ekran jest wyłączony lub używasz innej aplikacji, włącz czuwanie (👂 na górze ekranu) i nadaj dwa uprawnienia poniżej. Bez nich system Samsunga może wyłączyć nasłuch w tle.")
+            przycisk(k, "Zezwól na wyświetlanie nad innymi aplikacjami") {
+                startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")))
+            }
+            przycisk(k, "Nie ograniczaj baterii dla Jimiego") {
+                try {
+                    startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
+                } catch (e: Exception) {
+                    startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            }
+        }
+        // Prywatność
+        dzial("prywatnosc", "🔒  Prywatność notatek") { k ->
+            notatkiAi.text = "Wysyłaj notatki i przypomnienia do AI (pozwala pytać: co zapamiętałeś?)"
+            styl(notatkiAi)
+            notatkiAi.isChecked = Ustawienia.notatkiDlaAi(this)
+            k.addView(notatkiAi)
+            opis(k, "Po wyłączeniu notatki zostają tylko w telefonie i nie są dołączane do pytań. Zobaczysz je po poleceniu „pokaż notatki”, które Jimi wykona lokalnie. Treść notatki trafia do AI tylko raz, gdy każesz ją zapamiętać.")
+        }
+        // Aplikacje
+        dzial("apki", "📱  Aplikacje na telefonie") { k ->
+            k.addView(nowePole("nazwa_nawigacji", "Nazwa aplikacji nawigacji (domyślnie: Nawigacja)", false, ""))
+            k.addView(nowePole("pakiet_muzyki", "Pakiet odtwarzacza muzyki (domyślnie: com.sec.android.app.music)", false, ""))
+        }
+        // Info
+        dzial("info", "ℹ  O programie") { k ->
+            val t = TextView(this)
+            t.text = "Jimi — asystent głosowy\n" + Wersja.napis(this) + "\n\n© Artur Knez"
+            t.textSize = 18f
+            t.setTextColor(Color.WHITE)
+            t.setPadding(0, dp(8), 0, dp(8))
+            k.addView(t)
+        }
+    }
+
+    private fun dzial(id: String, tytul: String, zawartosc: (LinearLayout) -> Unit) {
+        val k = LinearLayout(this)
+        k.orientation = LinearLayout.VERTICAL
+        k.setPadding(dp(16), dp(12), dp(16), dp(24))
+        val t = TextView(this)
+        t.text = tytul
+        t.textSize = 26f
+        t.setTypeface(null, Typeface.BOLD)
+        t.setTextColor(Color.WHITE)
+        t.setPadding(0, dp(4), 0, dp(10))
+        k.addView(t)
+        zawartosc(k)
+        val s = ScrollView(this)
+        s.addView(k)
+        dzialy[id] = Dzial(s, tytul)
+    }
+
+    private fun pokaz(id: String?) {
+        zapisz()
+        kontener.removeAllViews()
+        otwarty = id
+        if (id == null) {
+            odswiezMenu()
+            kontener.addView(dzialy["__menu"]!!.widok)
+        } else {
+            val w = dzialy[id]!!.widok
+            (w.parent as? ViewGroup)?.removeView(w)
+            kontener.addView(w)
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (otwarty != null) pokaz(null) else { zapisz(); super.onBackPressed() }
+    }
+
+    override fun onPause() {
+        zapisz()
+        super.onPause()
+    }
+
+    private fun zapisz() {
+        if (pola.isEmpty()) return
+        for (p in pola) Ustawienia.zapisz(this, p.nazwa, p.pole.text.toString())
+        Ustawienia.ustawNotatkiDlaAi(this, notatkiAi.isChecked)
+        Ustawienia.ustawMikrofonSluchawek(this, mikBt.isChecked)
+    }
+
+    // ---------- elementy ----------
+
+    private fun styl(c: CheckBox) {
+        c.setTextColor(Color.WHITE)
+        c.textSize = 18f
+        c.setPadding(dp(8), dp(12), dp(8), dp(12))
+    }
+
+    private fun przycisk(kol: LinearLayout, tekst: String, klik: () -> Unit) {
+        val b = TextView(this)
+        b.text = tekst
+        b.textSize = 18f
+        b.setTextColor(Color.WHITE)
+        b.gravity = Gravity.CENTER
+        b.setPadding(dp(16), dp(16), dp(16), dp(16))
+        b.background = tlo(Color.parseColor("#2A6FA8"))
+        b.setOnClickListener { klik() }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(10)
+        kol.addView(b, lp)
+    }
+
+    private fun naglowek(kol: LinearLayout, tekst: String) {
+        val t = TextView(this)
+        t.text = tekst
+        t.textSize = 20f
+        t.setTypeface(null, Typeface.BOLD)
+        t.setTextColor(AKCENT)
+        t.setPadding(0, dp(18), 0, dp(6))
         kol.addView(t)
     }
 
     private fun opis(kol: LinearLayout, tekst: String) {
         val t = TextView(this)
         t.text = tekst
-        t.textSize = 14f
-        t.setTextColor(Color.parseColor("#B0B5BD"))
+        t.textSize = 15f
+        t.setTextColor(TEKST2)
         t.setPadding(0, dp(6), 0, dp(10))
         kol.addView(t)
     }
 
     private fun sekcja(kol: LinearLayout, tytul: String, nazwaKlucza: String, nazwaModelu: String, domyslnyModel: String) {
-        naglowek(kol, tytul, 18f)
+        naglowek(kol, tytul)
         kol.addView(nowePole(nazwaKlucza, "Klucz API", true, ""))
         kol.addView(nowePole(nazwaModelu, "Model (domyślnie $domyslnyModel)", false, domyslnyModel))
     }
@@ -159,7 +296,7 @@ class UstawieniaActivity : Activity() {
         e.hint = podpowiedz
         e.setHintTextColor(Color.parseColor("#8A8F98"))
         e.setTextColor(Color.WHITE)
-        e.textSize = 16f
+        e.textSize = 17f
         e.setSingleLine(true)
         e.isEnabled = true
         e.isFocusable = true
@@ -175,8 +312,7 @@ class UstawieniaActivity : Activity() {
         } else {
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         }
-        val zapisane = Ustawienia.pobierz(this, nazwa, "")
-        e.setText(zapisane)
+        e.setText(Ustawienia.pobierz(this, nazwa, ""))
         pola.add(Pole(nazwa, e))
         return e
     }
