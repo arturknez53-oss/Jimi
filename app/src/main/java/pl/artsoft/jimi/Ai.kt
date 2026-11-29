@@ -213,10 +213,14 @@ object Ai {
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt()))))
             .put("contents", tresci)
+        if (d.model.contains("2.5") && !d.model.contains("pro")) {
+            // bez „myślenia”: odpowiedź głosowa ma przyjść szybko
+            body.put("generationConfig", JSONObject().put("thinkingConfig", JSONObject().put("thinkingBudget", 0)))
+        }
         if (zWyszukiwaniem) {
             body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
         }
-        val odp = post(d.url + d.model + ":generateContent", mapOf("x-goog-api-key" to d.klucz), body.toString(), if (zWyszukiwaniem) 20000 else 40000)
+        val odp = post(d.url + d.model + ":generateContent", mapOf("x-goog-api-key" to d.klucz), body.toString(), if (zWyszukiwaniem) 12000 else 20000)
         val kandydaci = JSONObject(odp).optJSONArray("candidates")
         if (kandydaci == null || kandydaci.length() == 0) throw BladAi(0, "pusta odpowiedź")
         val k = kandydaci.getJSONObject(0)
