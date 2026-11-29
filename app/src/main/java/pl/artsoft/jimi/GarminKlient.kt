@@ -27,7 +27,6 @@ object GarminKlient {
     private const val UA_OAUTH = "com.garmin.android.apps.connectmobile"
     private const val API = "https://connectapi.garmin.com"
     private const val K_LOGIN = "garmin_login"
-    private const val K_HASLO = "garmin_haslo"
     private const val K_O1 = "garmin_o1"          // token OAuth1 (ważny ok. roku)
     private const val K_O1S = "garmin_o1s"
     private const val K_O2 = "garmin_o2"          // token dostępu (ok. doby)
@@ -39,11 +38,11 @@ object GarminKlient {
     private var ostatniUrl = ""
     private var konsument: Pair<String, String>? = null
 
-    fun zalogowany(c: Context): Boolean = Ustawienia.pobierz(c, K_O1).isNotBlank() || Ustawienia.pobierz(c, K_LOGIN).isNotBlank()
+    fun zalogowany(c: Context): Boolean = Ustawienia.pobierz(c, K_O1).isNotBlank()
     fun login(c: Context): String = Ustawienia.pobierz(c, K_LOGIN)
 
     fun wyloguj(c: Context) {
-        for (k in listOf(K_LOGIN, K_HASLO, K_O1, K_O1S, K_O2, K_O2_DO, K_NAZWA)) Ustawienia.zapisz(c, k, "")
+        for (k in listOf(K_LOGIN, K_O1, K_O1S, K_O2, K_O2_DO, K_NAZWA)) Ustawienia.zapisz(c, k, "")
         ciastka.clear()
     }
 
@@ -204,7 +203,6 @@ object GarminKlient {
         ostatniUrl = s2.url
         val t = tytul(s2.tekst)
         Ustawienia.zapisz(c, K_LOGIN, uzytkownik)
-        Ustawienia.zapisz(c, K_HASLO, haslo)
         when {
             t.contains("MFA", true) -> {
                 csrf = csrfZ(s2.tekst)
@@ -212,7 +210,6 @@ object GarminKlient {
             }
             t == "Success" -> zakoncz(c, s2.tekst)
             else -> {
-                Ustawienia.zapisz(c, K_HASLO, "")
                 throw Blad("Logowanie nie udało się („" + t.ifBlank { "kod " + s2.kod } + "”). Sprawdź login i hasło.")
             }
         }
