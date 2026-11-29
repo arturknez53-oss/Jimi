@@ -36,7 +36,7 @@ class UstawieniaActivity : Activity() {
         opis(
             kol,
             "Klucze API zapisują się tylko w tym telefonie (prywatna pamięć aplikacji). " +
-                "Jimi pyta dostawców w kolejności: Claude, Gemini, Groq, OpenRouter. " +
+                "Jimi pyta dostawców w kolejności: Claude, Gemini, Groq, OpenRouter, Mistral. " +
                 "Dostawca bez klucza jest pomijany, a gdy jednemu skończy się limit, Jimi przechodzi do następnego."
         )
 
@@ -44,6 +44,7 @@ class UstawieniaActivity : Activity() {
         sekcja(kol, "Gemini (Google AI Studio)", "klucz_gemini", "model_gemini", Ustawienia.MODEL_GEMINI)
         sekcja(kol, "Groq", "klucz_groq", "model_groq", Ustawienia.MODEL_GROQ)
         sekcja(kol, "OpenRouter", "klucz_openrouter", "model_openrouter", Ustawienia.MODEL_OPENROUTER)
+        sekcja(kol, "Mistral", "klucz_mistral", "model_mistral", Ustawienia.MODEL_MISTRAL)
 
         opis(
             kol,

@@ -11,6 +11,7 @@ object Ustawienia {
     const val MODEL_GEMINI = "gemini-3.5-flash-lite"
     const val MODEL_GROQ = "openai/gpt-oss-120b"
     const val MODEL_OPENROUTER = "openrouter/free"
+    const val MODEL_MISTRAL = "mistral-small-latest"
 
     private fun p(c: Context) = c.getSharedPreferences(PLIK, Context.MODE_PRIVATE)
 
@@ -41,13 +42,14 @@ object Ustawienia {
         p(c).edit().putBoolean("notatki_ai", v).apply()
     }
 
-    /** Kolejność: Claude (jeśli jest klucz), Gemini, Groq, OpenRouter. Dostawcy bez klucza są pomijani. */
+    /** Kolejność: Claude (jeśli jest klucz), Gemini, Groq, OpenRouter, Mistral. Dostawcy bez klucza są pomijani. */
     fun dostawcy(c: Context): List<Dostawca> {
         val lista = ArrayList<Dostawca>()
         val kClaude = pobierz(c, "klucz_claude")
         val kGemini = pobierz(c, "klucz_gemini")
         val kGroq = pobierz(c, "klucz_groq")
         val kOr = pobierz(c, "klucz_openrouter")
+        val kMi = pobierz(c, "klucz_mistral")
         if (kClaude.isNotBlank()) lista.add(
             Dostawca("Claude", Dostawca.Typ.ANTHROPIC, "https://api.anthropic.com/v1/messages", kClaude,
                 pobierz(c, "model_claude", MODEL_CLAUDE).ifBlank { MODEL_CLAUDE })
@@ -63,6 +65,10 @@ object Ustawienia {
         if (kOr.isNotBlank()) lista.add(
             Dostawca("OpenRouter", Dostawca.Typ.OPENAI, "https://openrouter.ai/api/v1/chat/completions", kOr,
                 pobierz(c, "model_openrouter", MODEL_OPENROUTER).ifBlank { MODEL_OPENROUTER })
+        )
+        if (kMi.isNotBlank()) lista.add(
+            Dostawca("Mistral", Dostawca.Typ.OPENAI, "https://api.mistral.ai/v1/chat/completions", kMi,
+                pobierz(c, "model_mistral", MODEL_MISTRAL).ifBlank { MODEL_MISTRAL })
         )
         return lista
     }
