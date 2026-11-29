@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -28,6 +29,7 @@ class MainActivity : Activity() {
     private lateinit var przyciskCzytaj: TextView
     private lateinit var przyciskNasluch: TextView
     private var nasluch: Nasluch? = null
+    private var tloWideo: TloWideo? = null
     private val zadanieUprawnien = 43
     private var reczneMikrofon = false
     private val historia = ArrayList<Wiad>()
@@ -141,7 +143,18 @@ class MainActivity : Activity() {
         dol.addView(wyslij)
         korzen.addView(dol)
 
-        setContentView(korzen)
+        // tło: wideo za całym czatem, lekko przyciemnione, żeby tekst był czytelny
+        korzen.setBackgroundColor(Color.TRANSPARENT)
+        val tlo = TloWideo(this)
+        tloWideo = tlo
+        val scianka = android.widget.FrameLayout(this)
+        scianka.setBackgroundColor(Color.parseColor("#121418"))
+        scianka.addView(tlo, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val przyciemnienie = View(this)
+        przyciemnienie.setBackgroundColor(Color.parseColor("#66000000"))
+        scianka.addView(przyciemnienie, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        scianka.addView(korzen, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(scianka)
         odswiezPrzyciskCzytaj()
         LicznikDanych.planuj(this)
         nasluch = Nasluch(
@@ -416,6 +429,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        tloWideo?.wznow()
         NasluchUsluga.stop(this)
         reczneMikrofon = false
         if (Ustawienia.czuwanie(this) &&
@@ -428,6 +442,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        tloWideo?.wstrzymaj()
         nasluch?.stop()
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // po zgaszeniu ekranu lub wyjściu z aplikacji czuwanie przejmuje usługa w tle
