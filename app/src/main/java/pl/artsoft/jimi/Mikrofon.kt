@@ -18,24 +18,40 @@ object Mikrofon {
         try {
             if (wlacz) {
                 if (wlaczony) return
+                var ok = false
                 if (Build.VERSION.SDK_INT >= 31) {
                     val d = a.availableCommunicationDevices.firstOrNull {
                         it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
-                    } ?: return
-                    wlaczony = a.setCommunicationDevice(d)
-                } else if (a.isBluetoothScoAvailableOffCall) {
+                    }
+                    if (d != null) ok = a.setCommunicationDevice(d)
+                }
+                // starsza droga (SCO) działa też tam, gdzie nowa nie widzi słuchawek
+                if (a.isBluetoothScoAvailableOffCall) {
                     @Suppress("DEPRECATION") a.startBluetoothSco()
                     @Suppress("DEPRECATION") a.isBluetoothScoOn = true
-                    wlaczony = true
+                    ok = true
                 }
+                wlaczony = ok
             } else if (wlaczony) {
                 if (Build.VERSION.SDK_INT >= 31) a.clearCommunicationDevice()
-                else {
-                    @Suppress("DEPRECATION") a.stopBluetoothSco()
-                    @Suppress("DEPRECATION") a.isBluetoothScoOn = false
-                }
+                @Suppress("DEPRECATION") a.stopBluetoothSco()
+                @Suppress("DEPRECATION") a.isBluetoothScoOn = false
                 wlaczony = false
             }
         } catch (e: Exception) { wlaczony = false }
+    }
+
+    /** Diagnoza: co Android widzi jako urządzenia wejściowe i komunikacyjne. */
+    fun opis(c: Context): String {
+        val a = c.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val sb = StringBuilder("Mikrofon słuchawek: ").append(if (Ustawienia.mikrofonSluchawek(c)) "włączony w ustawieniach" else "WYŁĄCZONY w ustawieniach")
+        sb.append(", aktywny: ").append(wlaczony).append(", SCO dostępne: ").append(a.isBluetoothScoAvailableOffCall)
+        val wej = a.getDevices(AudioManager.GET_DEVICES_INPUTS).joinToString(", ") { it.type.toString() + ":" + it.productName }
+        sb.append("\nWejścia (typ:nazwa): ").append(wej.ifBlank { "brak" })
+        if (Build.VERSION.SDK_INT >= 31) {
+            sb.append("\nKomunikacyjne: ").append(a.availableCommunicationDevices.joinToString(", ") { it.type.toString() + ":" + it.productName }.ifBlank { "brak" })
+            sb.append("\nWybrane: ").append(a.communicationDevice?.let { it.type.toString() + ":" + it.productName } ?: "brak")
+        }
+        return sb.toString()
     }
 }
