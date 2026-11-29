@@ -129,7 +129,7 @@ class OsadaActivity : Activity() {
             przebuduj(); widok.invalidate()
         }, 90)
         dod(wiersz1, kafel("Ratusz") { val r = s.bud.values.firstOrNull { it.dr == 0 && it.typ == "ratusz" }; if (r != null) { widok.centruj(r.x + 1.5f, r.y + 1.5f); widok.invalidate() } }, 80)
-        dod(wiersz1, kafel("Nowa gra") { nowaZPytaniem() }, 90)
+        dod(wiersz1, kafel("Menu") { menu() }, 80)
         // wiersz 2: kontekstowe
         val bw = s.bud[widok.budWybr]
         val wyb = widok.ids.mapNotNull { s.jedn[it] }
@@ -158,6 +158,36 @@ class OsadaActivity : Activity() {
             }
             dod(wiersz2, kafel("Stop") { s.stop(widok.ids.toList()); przebuduj() }, 70)
         }
+    }
+
+    private fun zapisz() {
+        val s = sw ?: return
+        prefs.edit().putString("zapis", s.doJson()).apply()
+        komunikat = "Gra zapisana."; komT = System.currentTimeMillis()
+    }
+
+    private fun wczytaj() {
+        val txt = prefs.getString("zapis", null)
+        val s = if (txt != null) osadaZJson(txt) else null
+        if (s == null) { komunikat = "Brak zapisu."; komT = System.currentTimeMillis(); return }
+        sw = s; poziom = s.poziom; widok.sw = s; widok.wyczysc(); pauza = false; akum = 0f
+        val r = s.bud.values.firstOrNull { it.dr == 0 && it.typ == "ratusz" }
+        if (r != null) widok.centruj(r.x + 1.5f, r.y + 1.5f)
+        komunikat = "Gra wczytana."; komT = System.currentTimeMillis(); przebuduj(); widok.invalidate()
+    }
+
+    private fun menu() {
+        pauza = true; przebuduj()
+        AlertDialog.Builder(this).setTitle("Osada").setItems(arrayOf("Wróć do gry", "Zapisz grę", "Wczytaj grę", "Nowa gra", "Jak grać")) { _, i ->
+            when (i) {
+                0 -> { pauza = false; przebuduj() }
+                1 -> { zapisz(); pauza = false; przebuduj() }
+                2 -> wczytaj()
+                3 -> nowaZPytaniem()
+                4 -> { AlertDialog.Builder(this).setTitle("Jak grać").setMessage(
+                    "Cel: zniszczyć wszystkie budynki komputera.\n\n• Dotknij wieśniaka, potem drzewo/jagody/kamień/złoto – zbiera.\n• Wieśniak + przycisk budynku, dotknij mapy, potem zielone pole – buduje.\n• Dotknij budynku – szkolenie, awans epoki, badania.\n• Wojsko: dotknij, potem wroga lub miejsce. Atak-idź = atakuje po drodze.\n• Włócznik bije jeźdźca, jeździec łucznika, łucznik włócznika.\n• Przeciągnij mapę, szczypnij – zoom; minimapa w rogu.\n• Dom zwiększa limit ludności.").setPositiveButton("OK") { _, _ -> pauza = false; przebuduj() }.show() }
+            }
+        }.setOnCancelListener { pauza = false; przebuduj() }.show()
     }
 
     private fun nowaZPytaniem() {
@@ -190,5 +220,5 @@ class OsadaActivity : Activity() {
     }
 
     override fun onResume() { super.onResume(); ostatni = System.currentTimeMillis(); h.post(petla) }
-    override fun onPause() { super.onPause(); h.removeCallbacks(petla) }
+    override fun onPause() { super.onPause(); h.removeCallbacks(petla); val s = sw; if (s != null && s.koniec == null) prefs.edit().putString("auto", s.doJson()).apply() }
 }

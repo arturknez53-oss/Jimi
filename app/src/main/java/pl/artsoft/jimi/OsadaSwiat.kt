@@ -744,3 +744,64 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         }
     }
 }
+
+// ---------------------------------------------------------------- zapis / wczytanie
+fun OSwiat.doJson(): String {
+    val o = org.json.JSONObject()
+    o.put("v", 1); o.put("seed", seed); o.put("poziom", poziom); o.put("n", n); o.put("nastId", nastId)
+    o.put("fale", fale); o.put("nastFala", nastFala.toDouble()); o.put("obronaDo", obronaDo); o.put("cykl", cyklWojska); o.put("badAi", badAi.toDouble())
+    o.put("koniec", koniec ?: "")
+    val ka = org.json.JSONArray(); for (d in 0..1) { val r = org.json.JSONArray(); for (v in kasa[d]) r.put(v.toDouble()); ka.put(r) }; o.put("kasa", ka)
+    o.put("era", org.json.JSONArray(era.toList()))
+    val zb = org.json.JSONArray(); for (d in 0..1) zb.put(org.json.JSONArray(zbadane[d].toList())); o.put("zbadane", zb)
+    val ba = org.json.JSONArray()
+    for (d in 0..1) for ((slot, b) in badania[d]) ba.put(org.json.JSONArray().put(d).put(slot).put(b.uid).put(b.ile.toDouble()).put(b.caly.toDouble()))
+    o.put("badania", ba)
+    val od = org.json.JSONArray()
+    for (d in 0..1) { val sb = StringBuilder(); for (v in odk[d]) sb.append(if (v) '1' else '0'); od.put(sb.toString()) }
+    o.put("odk", od)
+    val z = org.json.JSONArray()
+    for (a in zasoby.values) z.put(org.json.JSONArray().put(a.id).put(a.typ).put(a.x).put(a.y).put(a.ile.toDouble()))
+    o.put("zasoby", z)
+    val j = org.json.JSONArray()
+    for (u in jedn.values) j.put(org.json.JSONArray().put(u.id).put(u.typ).put(u.dr).put(u.x.toDouble()).put(u.y.toDouble()).put(u.hp.toDouble()).put(u.rozkaz).put(u.cel)
+        .put(u.celBud).put(u.tx.toDouble()).put(u.ty.toDouble()).put(u.faza).put(u.nosi).put(u.ile.toDouble()).put(u.typZ))
+    o.put("jedn", j)
+    val b = org.json.JSONArray()
+    for (x in bud.values) b.put(org.json.JSONArray().put(x.id).put(x.typ).put(x.dr).put(x.x).put(x.y).put(x.gotowy).put(x.postep.toDouble()).put(x.hp.toDouble()).put(x.hpmax.toDouble())
+        .put(org.json.JSONArray(x.kolejka.toList())).put(x.cd.toDouble()))
+    o.put("bud", b)
+    return o.toString()
+}
+
+fun osadaZJson(txt: String): OSwiat? = try {
+    val o = org.json.JSONObject(txt)
+    val s = OSwiat(o.getLong("seed"), o.getString("poziom"))
+    s.jedn.clear(); s.bud.clear(); s.zasoby.clear()
+    java.util.Arrays.fill(s.budId, 0); java.util.Arrays.fill(s.zasId, 0)
+    s.n = o.getInt("n"); s.nastId = o.getInt("nastId"); s.fale = o.getInt("fale"); s.nastFala = o.getDouble("nastFala").toFloat()
+    s.obronaDo = o.getInt("obronaDo"); s.cyklWojska = o.getInt("cykl"); s.badAi = o.getDouble("badAi").toFloat()
+    val k = o.optString("koniec", ""); s.koniec = if (k.isEmpty()) null else k
+    val ka = o.getJSONArray("kasa"); for (d in 0..1) for (i in 0..3) s.kasa[d][i] = ka.getJSONArray(d).getDouble(i).toFloat()
+    val er = o.getJSONArray("era"); for (d in 0..1) s.era[d] = er.getInt(d)
+    val zb = o.getJSONArray("zbadane"); for (d in 0..1) { s.zbadane[d].clear(); val a = zb.getJSONArray(d); for (i in 0 until a.length()) s.zbadane[d].add(a.getString(i)); s.przelicz(d) }
+    val ba = o.getJSONArray("badania"); for (i in 0 until ba.length()) { val r = ba.getJSONArray(i); s.badania[r.getInt(0)][r.getString(1)] = OBad(r.getString(2), r.getDouble(3).toFloat(), r.getDouble(4).toFloat()) }
+    val od = o.getJSONArray("odk"); for (d in 0..1) { val t = od.getString(d); for (i in t.indices) s.odk[d][i] = t[i] == '1' }
+    val z = o.getJSONArray("zasoby")
+    for (i in 0 until z.length()) { val r = z.getJSONArray(i); val a = OZas(r.getInt(0), r.getString(1), r.getInt(2), r.getInt(3), r.getDouble(4).toFloat()); s.zasoby[a.id] = a; s.zasId[s.i(a.x, a.y)] = a.id }
+    val j = o.getJSONArray("jedn")
+    for (i in 0 until j.length()) {
+        val r = j.getJSONArray(i); val u = OJedn(r.getInt(0), r.getString(1), r.getInt(2), r.getDouble(3).toFloat(), r.getDouble(4).toFloat())
+        u.hp = r.getDouble(5).toFloat(); u.rozkaz = r.getInt(6); u.cel = r.getInt(7); u.celBud = r.getBoolean(8); u.tx = r.getDouble(9).toFloat(); u.ty = r.getDouble(10).toFloat()
+        u.faza = r.getInt(11); u.nosi = r.getString(12); u.ile = r.getDouble(13).toFloat(); u.typZ = r.getString(14); s.jedn[u.id] = u
+    }
+    val b = o.getJSONArray("bud")
+    for (i in 0 until b.length()) {
+        val r = b.getJSONArray(i); val x = OBud(r.getInt(0), r.getString(1), r.getInt(2), r.getInt(3), r.getInt(4), r.getBoolean(5))
+        x.postep = r.getDouble(6).toFloat(); x.hp = r.getDouble(7).toFloat(); x.hpmax = r.getDouble(8).toFloat()
+        val q = r.getJSONArray(9); for (m in 0 until q.length()) x.kolejka.add(q.getString(m)); x.cd = r.getDouble(10).toFloat()
+        s.bud[x.id] = x
+        for (a in x.x until x.x + x.w) for (c in x.y until x.y + x.h) s.budId[s.i(a, c)] = x.id
+    }
+    s
+} catch (e: Exception) { null }
