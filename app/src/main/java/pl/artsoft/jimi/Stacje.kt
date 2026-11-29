@@ -14,6 +14,7 @@ class WynikTestu(val ok: Boolean, val opis: String, val url: String, val nazwa: 
 /** Lista stacji: start z assets/stacje.json, potem kopia w prywatnej pamięci (można dodawać i usuwać). */
 object Stacje {
     private const val PLIK = "stacje.json"
+    private const val ZET_URL = "https://r.dcs.redcdn.pl/sc/o2/Eurozet/live/audio.livx?audio=5"
 
     @Synchronized
     fun lista(c: Context): List<Stacja> {
@@ -23,7 +24,10 @@ object Stacje {
         val wynik = ArrayList<Stacja>()
         for (i in 0 until a.length()) {
             val o = a.getJSONObject(i)
-            wynik.add(Stacja(o.getString("nazwa"), o.getString("url"), o.optString("kraj", "PL"), o.optBoolean("wlasna", false)))
+            var adres = o.getString("url")
+            // stary adres Radia Zet już nie działa (także w zapisanej wcześniej liście)
+            if (o.getString("nazwa") == "Radio Zet" && adres.contains("zet-net")) adres = ZET_URL
+            wynik.add(Stacja(o.getString("nazwa"), adres, o.optString("kraj", "PL"), o.optBoolean("wlasna", false)))
         }
         return wynik
     }
