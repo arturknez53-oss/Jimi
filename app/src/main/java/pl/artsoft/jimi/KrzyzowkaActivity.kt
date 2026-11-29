@@ -39,6 +39,9 @@ class KrzyzowkaActivity : Activity() {
         b.setTypeface(null, Typeface.BOLD)
         b.setTextColor(Color.WHITE)
         b.gravity = android.view.Gravity.CENTER
+        b.maxLines = 1
+        b.setPadding(dp(2), 0, dp(2), 0)
+        b.setAutoSizeTextTypeUniformWithConfiguration(9, 18, 1, TypedValue.COMPLEX_UNIT_DIP)
         val g = GradientDrawable(); g.setColor(Color.parseColor("#2E2F33")); g.setStroke(dp(1), Color.parseColor("#4B4D53")); g.cornerRadius = dp(6).toFloat()
         b.background = g
         b.setOnClickListener { f() }
@@ -88,11 +91,11 @@ class KrzyzowkaActivity : Activity() {
             if (i == 2) { val b = kafel("⌫", 18f) { kasuj() }; w.addView(b, LinearLayout.LayoutParams(0, dp(46), 1.5f).also { it.setMargins(dp(2), dp(2), dp(2), dp(2)) }) }
             kol.addView(w)
         }
-        val a = LinearLayout(this); a.orientation = LinearLayout.HORIZONTAL
+        val a = LinearLayout(this); a.orientation = LinearLayout.HORIZONTAL; a.isBaselineAligned = false
         fun dod(row: LinearLayout, v: TextView) { row.addView(v, LinearLayout.LayoutParams(0, dp(44), 1f).also { it.setMargins(dp(2), dp(3), dp(2), dp(1)) }) }
         dod(a, kafel("◀ Hasło", 14f) { krok(-1) }); dod(a, kafel("Hasło ▶", 14f) { krok(1) }); dod(a, kafel("Sprawdź", 14f) { sprawdz() }); dod(a, kafel("Cofnij", 14f) { if (widok.gra?.cofnij() == true) { widok.invalidate(); odswiezOpis() } })
         kol.addView(a)
-        val b2 = LinearLayout(this); b2.orientation = LinearLayout.HORIZONTAL
+        val b2 = LinearLayout(this); b2.orientation = LinearLayout.HORIZONTAL; b2.isBaselineAligned = false
         dod(b2, kafel("Litera", 14f) { podp(false) }); dod(b2, kafel("Podp. hasła", 14f) { podp(true) }); dod(b2, kafel("Więcej…", 14f) { wiecej() }); dod(b2, kafel("Następna ▶", 14f) { nastepna() })
         kol.addView(b2)
         val copy = TextView(this); copy.text = "© Artur Knez"; copy.setTextColor(Color.parseColor("#8A8F98")); copy.textSize = 11f; copy.setPadding(0, dp(6), 0, 0)

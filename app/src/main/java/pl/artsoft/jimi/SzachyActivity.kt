@@ -33,6 +33,9 @@ class SzachyActivity : Activity() {
         b.setTypeface(null, Typeface.BOLD)
         b.setTextColor(Color.WHITE)
         b.gravity = android.view.Gravity.CENTER
+        b.maxLines = 1
+        b.setPadding(dp(2), 0, dp(2), 0)
+        b.setAutoSizeTextTypeUniformWithConfiguration(9, 18, 1, TypedValue.COMPLEX_UNIT_DIP)
         val g = GradientDrawable(); g.setColor(Color.parseColor("#2E2F33")); g.setStroke(dp(1), Color.parseColor("#4B4D53")); g.cornerRadius = dp(6).toFloat()
         b.background = g
         b.setOnClickListener { f() }
@@ -67,14 +70,14 @@ class SzachyActivity : Activity() {
         zapisTxt.maxLines = 3
         kol.addView(zapisTxt)
 
-        val rz = LinearLayout(this); rz.orientation = LinearLayout.HORIZONTAL
+        val rz = LinearLayout(this); rz.orientation = LinearLayout.HORIZONTAL; rz.isBaselineAligned = false
         fun dodaj(v: TextView) { val lp = LinearLayout.LayoutParams(0, dp(44), 1f); lp.rightMargin = dp(5); lp.topMargin = dp(6); rz.addView(v, lp) }
         dodaj(kafel("Nowa") { nowa() })
         dodaj(kafel("Cofnij") { cofnij() })
         dodaj(kafel("Podpowiedź") { podpowiedz() })
         dodaj(kafel("Obróć") { widok.obrocona = !widok.obrocona; widok.invalidate() })
         kol.addView(rz)
-        val rz2 = LinearLayout(this); rz2.orientation = LinearLayout.HORIZONTAL
+        val rz2 = LinearLayout(this); rz2.orientation = LinearLayout.HORIZONTAL; rz2.isBaselineAligned = false
         bPoziom = kafel("") { poziom = when (poziom) { "łatwy" -> "średni"; "średni" -> "trudny"; else -> "łatwy" }; prefs.edit().putString("poziom", poziom).apply(); odswiez() }
         bKolor = kafel("") { widok.graczKolor = -widok.graczKolor; prefs.edit().putInt("kolor", if (widok.graczKolor == Sz.BIALE) 1 else 0).apply(); widok.obrocona = widok.graczKolor == Sz.CZARNE; nowa() }
         for (v in listOf(bPoziom, bKolor)) { val lp = LinearLayout.LayoutParams(0, dp(44), 1f); lp.rightMargin = dp(5); lp.topMargin = dp(6); rz2.addView(v, lp) }

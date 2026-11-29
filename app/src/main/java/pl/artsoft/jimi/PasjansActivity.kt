@@ -29,6 +29,9 @@ class PasjansActivity : Activity() {
         b.setTypeface(null, Typeface.BOLD)
         b.setTextColor(Color.WHITE)
         b.gravity = android.view.Gravity.CENTER
+        b.maxLines = 1
+        b.setPadding(dp(2), 0, dp(2), 0)
+        b.setAutoSizeTextTypeUniformWithConfiguration(9, 18, 1, TypedValue.COMPLEX_UNIT_DIP)
         val g = GradientDrawable(); g.setColor(Color.parseColor("#2E2F33")); g.setStroke(dp(1), Color.parseColor("#4B4D53")); g.cornerRadius = dp(6).toFloat()
         b.background = g
         b.setOnClickListener { f() }
@@ -58,7 +61,7 @@ class PasjansActivity : Activity() {
         info.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f); info.setTextColor(Color.parseColor("#8A8F98"))
         kol.addView(info)
 
-        val rz = LinearLayout(this); rz.orientation = LinearLayout.HORIZONTAL
+        val rz = LinearLayout(this); rz.orientation = LinearLayout.HORIZONTAL; rz.isBaselineAligned = false
         fun dodaj(v: TextView) { val lp = LinearLayout.LayoutParams(0, dp(44), 1f); lp.rightMargin = dp(5); lp.topMargin = dp(6); rz.addView(v, lp) }
         dodaj(kafel("Nowe") { nowe() })
         dodaj(kafel("Cofnij") { if (widok.gra.cofnij()) { widok.czysc(); status.text = "Cofnięto." } else status.text = "Nie ma czego cofać."; odswiez() })
