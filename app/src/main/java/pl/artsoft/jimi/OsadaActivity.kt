@@ -83,6 +83,8 @@ class OsadaActivity : Activity() {
         gora = TextView(this)
         gora.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); gora.setTextColor(Color.WHITE); gora.setTypeface(null, Typeface.BOLD)
         gora.setPadding(0, dp(4), 0, dp(4))
+        gora.maxLines = 1
+        gora.setAutoSizeTextTypeUniformWithConfiguration(9, 15, 1, TypedValue.COMPLEX_UNIT_DIP)
         kol.addView(gora)
 
         widok = OsadaView(this)
@@ -199,7 +201,7 @@ class OsadaActivity : Activity() {
     private fun odswiez() {
         val s = sw ?: return
         val k = s.kasa[0]
-        gora.text = "🍖${k[0].toInt()}  🪵${k[1].toInt()}  🪨${k[2].toInt()}  🪙${k[3].toInt()}   👥${s.ludnosc(0)}/${s.limit(0)}  ${Epoki.NAZWY[s.era[0]].substring(0, 3)}.   ⏱${(s.czas / 60).toInt()}:${"%02d".format((s.czas % 60).toInt())}"
+        gora.text = "🍖${k[0].toInt()}  🪵${k[1].toInt()}  🪨${k[2].toInt()}  🪙${k[3].toInt()}   👥${s.ludnosc(0)}/${s.limit(0)}  E${s.era[0] + 1}  ⏱${(s.czas / 60).toInt()}:${"%02d".format((s.czas % 60).toInt())}"
         val wyb = widok.ids.mapNotNull { s.jedn[it] }
         widok.ids.retainAll(s.jedn.keys)
         val bw = s.bud[widok.budWybr]
