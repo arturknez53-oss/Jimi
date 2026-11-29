@@ -89,6 +89,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".SzachyActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".WarcabyActivity"
             android:exported="false" />
 
