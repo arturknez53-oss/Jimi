@@ -82,8 +82,12 @@
             android:name=".AngielskiActivity"
             android:exported="false" />
         <activity
-            android:name=".RozmowkiActivity"
-            android:exported="false" />
+            android:name="pl.artsoft.rozmowki.MainActivity"
+            android:exported="false"
+            android:label="Rozmówki EN-LV"
+            android:taskAffinity="pl.artsoft.rozmowki"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity
             android:name=".BiblioteczkaActivity"
             android:exported="false" />

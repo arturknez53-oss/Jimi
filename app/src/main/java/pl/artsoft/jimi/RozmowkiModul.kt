@@ -6,7 +6,7 @@ import android.content.Intent
 /** Rozmówki angielsko-łotewsko-polskie: słuchanie zdań, słuchanie ciągłe, quiz. Osobny element obok kursu angielskiego. */
 object RozmowkiModul : Modul {
     override val id = "rozmowki"
-    override val nazwa = "Rozmówki EN–LV–PL"
+    override val nazwa = "Rozmówki EN–LV–PL (program z repozytorium, bez zmian)"
     override val ikona = "📖"
     override val przyklady = listOf(
         "otwórz rozmówki / rozmówki łotewskie",
@@ -14,12 +14,14 @@ object RozmowkiModul : Modul {
     )
 
     override fun otworz(a: Activity) {
-        a.startActivity(Intent(a, RozmowkiActivity::class.java))
+        val i = Intent(a, pl.artsoft.rozmowki.MainActivity::class.java)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        a.startActivity(i)
     }
 
     override val polecenia: List<Polecenie> = listOf(
         Polecenie(Regex("^(?:jimi )?(?:wlacz |uruchom |otworz |pokaz )?rozmowki(?: (?:lotewsk\\w*|angielsk\\w*|en lv|lv))?$")) { c, _ ->
-            val i = Intent(c, RozmowkiActivity::class.java)
+            val i = Intent(c, pl.artsoft.rozmowki.MainActivity::class.java)
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             c.startActivity(i)
             "Otwieram rozmówki."
