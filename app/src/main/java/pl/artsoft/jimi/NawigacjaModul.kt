@@ -110,6 +110,98 @@ object NawigacjaModul : Modul {
         return null
     }
 
+    // ---------- własna aplikacja Nawigacja (pl.artsoft.nawigacja): lokalny serwer 127.0.0.1:8765, bez kodu dla klienta z telefonu ----------
+
+    private const val PAKIET_NAW = "pl.artsoft.nawigacja"
+    private const val SERWER = "http://127.0.0.1:8765"
+
+    private fun http(sciezka: String, cialo: String? = null, limitMs: Int = 20000): String? = try {
+        val u = java.net.URL(SERWER + sciezka)
+        val p = u.openConnection() as java.net.HttpURLConnection
+        p.connectTimeout = 2500
+        p.readTimeout = limitMs
+        if (cialo != null) {
+            p.requestMethod = "POST"
+            p.doOutput = true
+            p.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            p.outputStream.use { it.write(cialo.toByteArray(Charsets.UTF_8)) }
+        }
+        val kod = p.responseCode
+        val t = (if (kod in 200..299) p.inputStream else p.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+        if (kod in 200..299) t else null
+    } catch (e: Exception) { null }
+
+    private fun serwerZyje(): Boolean = http("/api/mapy", null, 4000) != null
+
+    /** Uruchamia aplikację Nawigacja i czeka (do ok. 12 s), aż odpowie jej lokalny serwer. */
+    private fun uruchomIPoczekaj(c: Context): Boolean {
+        if (serwerZyje()) return true
+        val i = c.packageManager.getLaunchIntentForPackage(PAKIET_NAW) ?: return false
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        c.startActivity(i)
+        for (n in 1..12) {
+            try { Thread.sleep(1000) } catch (e: Exception) { }
+            if (serwerZyje()) return true
+        }
+        return false
+    }
+
+    private fun wspolrzedneUlubionych(): List<Triple<String, String, Pair<Double, Double>>> {
+        val t = http("/api/ulubione") ?: return emptyList()
+        return try {
+            val a = org.json.JSONObject(t).optJSONArray("ulubione") ?: return emptyList()
+            (0 until a.length()).map { a.getJSONObject(it) }.map {
+                Triple(it.optString("nazwa"), it.optString("typ"), Pair(it.getDouble("lat"), it.getDouble("lon")))
+            }
+        } catch (e: Exception) { emptyList() }
+    }
+
+    private fun zNawigacjiUlubione(cel: String): Triple<String, String, Pair<Double, Double>>? {
+        val k = Tekst.norm(cel).trim()
+        if (k.length < 2) return null
+        val lista = wspolrzedneUlubionych()
+        for (x in lista) {
+            val nn = Tekst.norm(x.first).trim()
+            if (nn.isNotEmpty() && (k == nn || (nn.length >= 3 && k.length >= 3 && (k.startsWith(nn) || nn.startsWith(k))))) return x
+        }
+        val typ = when {
+            k.startsWith("dom") -> "dom"
+            k.startsWith("prac") -> "praca"
+            else -> null
+        }
+        return if (typ == null) null else lista.firstOrNull { it.second == typ }
+    }
+
+    private fun szukajWNawigacji(fraza: String): Triple<String, String, Pair<Double, Double>>? {
+        val t = http("/api/szukaj?q=" + Uri.encode(fraza)) ?: return null
+        return try {
+            val a = org.json.JSONArray(t)
+            if (a.length() == 0) null else {
+                val o = a.getJSONObject(0)
+                Triple(o.optString("etykieta").ifBlank { o.optString("nazwa", fraza) }, "", Pair(o.getDouble("lat"), o.getDouble("lon")))
+            }
+        } catch (e: Exception) { null }
+    }
+
+    /** Ustawia cel w aplikacji Nawigacja: najpierw jej ulubione (dom/praca/nazwa), potem moje ulubione adresy z Jimiego, na końcu zwykłe wyszukiwanie. null = nie udało się. */
+    private fun jedzDoNawigacji(c: Context, cel: String): String? {
+        if (c.packageManager.getLaunchIntentForPackage(PAKIET_NAW) == null) return null
+        if (!uruchomIPoczekaj(c)) return null
+        var miejsce = zNawigacjiUlubione(cel)
+        if (miejsce == null) {
+            val adres = ulubione(c, cel)
+            miejsce = szukajWNawigacji(adres ?: cel)
+        }
+        if (miejsce == null) return "W Nawigacji nie znalazłem miejsca „$cel”. Dodaj je do ulubionych w Nawigacji albo podaj pełny adres."
+        val nazwa = if (miejsce.first.isBlank()) cel else miejsce.first
+        val cialo = org.json.JSONObject().put("nazwa", nazwa).put("lat", miejsce.third.first).put("lon", miejsce.third.second).toString()
+        val odp = http("/api/cel", cialo, 40000)
+        if (odp == null) return "Nawigacja nie przyjęła celu „$nazwa” (brak sygnału GPS albo trasa jest właśnie liczona). Spróbuj jeszcze raz za chwilę."
+        val i = c.packageManager.getLaunchIntentForPackage(PAKIET_NAW)
+        if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i) }
+        return "Prowadzę do: $nazwa (Nawigacja)."
+    }
+
     private fun jedzDo(c: Context, cel: String, opis: String): String {
         val pm = c.packageManager
         val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(cel)))
@@ -159,6 +251,7 @@ object NawigacjaModul : Modul {
         Polecenie(Regex("^(?:jimi )?(?:nawiguj|prowadz|jedz|dojedz|wyznacz trase|wyznacz droge|trasa|droga)\\s+(?:mnie\\s+)?(?:do|na)\\s+(.+)$")) { c, d ->
             val cel = d.reszta(1)
             if (cel.isEmpty()) return@Polecenie "Dokąd jedziemy?"
+            jedzDoNawigacji(c, cel)?.let { return@Polecenie it }
             val adres = ulubione(c, cel)
             if (adres != null) jedzDo(c, adres, cel + " (" + adres + ")") else jedzDo(c, cel, cel)
         }
