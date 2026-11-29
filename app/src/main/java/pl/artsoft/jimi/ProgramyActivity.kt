@@ -37,8 +37,10 @@ class ProgramyActivity : Activity() {
         komendy.text = "📖  Wszystkie komendy głosowe"
         komendy.textSize = 22f
         komendy.isAllCaps = false
+        komendy.minHeight = dp(72)
+        komendy.minimumHeight = dp(72)
         komendy.setOnClickListener { startActivity(android.content.Intent(this, KomendyActivity::class.java)) }
-        val lpk = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72))
+        val lpk = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lpk.topMargin = dp(8)
         kol.addView(komendy, lpk)
 
@@ -47,8 +49,10 @@ class ProgramyActivity : Activity() {
             b.text = m.ikona + "  " + m.nazwa
             b.textSize = 22f
             b.isAllCaps = false
+            b.minHeight = dp(72)
+            b.minimumHeight = dp(72)
             b.setOnClickListener { m.otworz(this) }
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72))
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(8)
             kol.addView(b, lp)
         }

@@ -92,8 +92,8 @@ class ObdActivity : Activity() {
         b.isAllCaps = false
         b.maxLines = 1
         b.setPadding(dp(4), 0, dp(4), 0)
-        b.minHeight = 0
-        b.minimumHeight = 0
+        b.minHeight = dp(52)
+        b.minimumHeight = dp(52)
         b.setOnClickListener { akcja() }
         return b
     }
@@ -862,8 +862,8 @@ class ObdActivity : Activity() {
     private fun pokazModul(m: ObdKwp.Modul) {
         val rz = LinearLayout(this)
         rz.orientation = LinearLayout.HORIZONTAL
-        rz.addView(przycisk("Odczytaj (tylko odczyt)") { odczytModulu(m) }, LinearLayout.LayoutParams(0, dp(56), 2f))
-        rz.addView(przycisk("Na żywo") { if (zywo) zywo = false else daneNaZywo(m) }, LinearLayout.LayoutParams(0, dp(56), 1f))
+        rz.addView(przycisk("Odczytaj (tylko odczyt)") { odczytModulu(m) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
+        rz.addView(przycisk("Na żywo") { if (zywo) zywo = false else daneNaZywo(m) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         zawartosc.addView(rz)
         odniesienie = null
         ostatnie = emptyList()
