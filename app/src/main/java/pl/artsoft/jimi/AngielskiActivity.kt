@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -12,6 +13,7 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -19,102 +21,178 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 import java.util.Locale
 
 /**
- * Kurs angielskiego jak na CM5: poziomy A1–B2, lekcje (12–14 zdań) z blokadą, tryby Lekcja / Powtórka / Fiszki /
- * Quiz PL→EN / Quiz EN→PL, ćwiczenie „Uzupełnij lukę”, opanowanie, XP, serca i seria. Postęp zapisuje się w telefonie.
+ * Kurs angielskiego dokładnie jak na CM5 (dane i zasady z eksportu): poziomy A1–B2, grupy wiekowe, blokada lekcji (70%),
+ * Lekcja z 10 ćwiczeniami (słuchaj, tłumacz, klocki, luka, pary, wpisz), serca, XP, seria, odznaki, Powtórka, Fiszki, Quizy, Słuchanie.
  */
 class AngielskiActivity : Activity() {
 
-    private class Zd(val en: String, val pl: String)
-    private class Lek(val nazwa: String, val zd: List<Zd>)
+    private class Wp(val en: String, val pl: String, val z: String, val e: String)
+    private class Lek(val id: String, val tytul: String, val grupa: String, val wpisy: List<Wp>)
     private class Poz(val id: String, val lek: List<Lek>)
 
+    /** Jedno ćwiczenie. */
+    private class Cw(val typ: String, val wp: Wp, val lek: Lek)
+
     private val poziomy = ArrayList<Poz>()
-    private var p = 0
-    private var l = 0
-    private var tryb = "lekcja"
-    private var faza = "karty"
-    private var poz = 0
-    private var kolejkaLuk: MutableList<Int> = ArrayList()
-    private var zablokowane = false
-    private var ignorujSpinner = false
+    private var komunikaty = JSONObject()
     private val rnd = java.util.Random()
-    private val opanowane = HashSet<String>()
-    private var xp = 0
-    private var seria = 0
+
+    // postęp (jak angielski_postep.json na CM5)
+    private var postep = JSONObject()
+    private var slowka = JSONObject()
+    private var gra = JSONObject()
+
+    private var pi = 0
+    private var li = 0
+    private var tryb = "fiszki"
+    private var ignorujSpinner = false
+
+    // sesja lekcji / powtórki
+    private var sesja: MutableList<Cw> = ArrayList()
+    private var sesjaPoz = 0
+    private var sesjaDobre = 0
+    private var sesjaBezBledu = true
     private var serca = 3
-    private var sercaCzas = 0L
+    private var sesjaXp = 0
+    private var sesjaPowtorka = false
+    private var sesjaLek: Lek? = null
+    private var poprzedniTyp = ""
+    private var blokada = false
 
     private lateinit var spPoziom: Spinner
     private lateinit var spLekcja: Spinner
+    private lateinit var spGrupa: Spinner
     private lateinit var opanowaneTxt: TextView
-    private lateinit var xpTxt: TextView
+    private lateinit var graTxt: TextView
     private lateinit var pasek: ProgressBar
     private lateinit var tresc: LinearLayout
     private lateinit var dol: LinearLayout
     private lateinit var pominBlokade: CheckBox
     private val przyciskiTrybu = LinkedHashMap<String, TextView>()
+    private val grupy = listOf("wszyscy" to "Wszyscy", "12-13" to "12–13 lat", "15-18" to "15–18 lat")
 
     private fun dp(x: Int): Int = (x * resources.displayMetrics.density).toInt()
-    private fun klucz(pp: Int, ll: Int, i: Int) = "${poziomy[pp].id}:$ll:$i"
-    private fun lekcja() = poziomy[p].lek[l]
-    private fun opanowaneWLekcji(pp: Int, ll: Int): Int = poziomy[pp].lek[ll].zd.indices.count { opanowane.contains(klucz(pp, ll, it)) }
 
-    private fun odblokowana(pp: Int, ll: Int): Boolean {
-        if (ll == 0 || pominBlokade.isChecked) return true
-        return opanowaneWLekcji(pp, ll - 1) * 100 >= poziomy[pp].lek[ll - 1].zd.size * 70
+    // ---------------- dane i postęp ----------------
+    private fun wczytaj() {
+        val o = JSONObject(assets.open("kurs.json").bufferedReader(Charsets.UTF_8).readText())
+        komunikaty = o.getJSONObject("komunikaty")
+        val pa = o.getJSONArray("poziomy")
+        for (i in 0 until pa.length()) {
+            val po = pa.getJSONObject(i)
+            val la = po.getJSONArray("lekcje")
+            val lek = ArrayList<Lek>()
+            for (j in 0 until la.length()) {
+                val lo = la.getJSONObject(j)
+                val wa = lo.getJSONArray("w")
+                val w = ArrayList<Wp>()
+                for (k in 0 until wa.length()) {
+                    val x = wa.getJSONObject(k)
+                    w.add(Wp(x.getString("en"), x.getString("pl"), x.optString("z"), x.optString("e")))
+                }
+                lek.add(Lek(lo.getString("id"), lo.getString("t"), lo.getString("g"), w))
+            }
+            poziomy.add(Poz(po.getString("id"), lek))
+        }
+        postep = try { JSONObject(Ustawienia.pobierz(this, "ang_cm5").ifEmpty { "{}" }) } catch (e: Exception) { JSONObject() }
+        slowka = postep.optJSONObject("slowka") ?: JSONObject().also { postep.put("slowka", it) }
+        gra = postep.optJSONObject("gra") ?: JSONObject().also { postep.put("gra", it) }
+        if (!gra.has("lekcje")) gra.put("lekcje", JSONObject())
+        if (!gra.has("odznaki")) gra.put("odznaki", JSONObject())
+        if (!gra.has("grupa")) gra.put("grupa", "wszyscy")
     }
 
     private fun zapisz() {
-        Ustawienia.zapisz(this, "ang_op2", opanowane.joinToString(","))
-        Ustawienia.zapisz(this, "ang_xp", xp.toString())
-        Ustawienia.zapisz(this, "ang_seria", seria.toString())
-        Ustawienia.zapisz(this, "ang_serca", serca.toString())
-        Ustawienia.zapisz(this, "ang_serca_t", sercaCzas.toString())
+        Ustawienia.zapisz(this, "ang_cm5", postep.toString())
     }
 
-    private fun odnowSerca() {
-        val teraz = System.currentTimeMillis()
-        if (serca >= 3) { sercaCzas = teraz; return }
-        val minelo = ((teraz - sercaCzas) / (15 * 60 * 1000L)).toInt()
-        if (minelo > 0) {
-            serca = minOf(3, serca + minelo)
-            sercaCzas = if (serca >= 3) teraz else sercaCzas + minelo * 15 * 60 * 1000L
-        }
+    private fun kl(l: Lek, en: String) = l.id + ":" + en.lowercase()
+    private fun dobrze(l: Lek, w: Wp) = slowka.optJSONObject(kl(l, w.en))?.optInt("dobrze", 0) ?: 0
+    private fun zle(l: Lek, w: Wp) = slowka.optJSONObject(kl(l, w.en))?.optInt("zle", 0) ?: 0
+    private fun opanowany(l: Lek, w: Wp) = dobrze(l, w) >= 3
+
+    private fun ocen(l: Lek, w: Wp, ok: Boolean) {
+        val k = kl(l, w.en)
+        val o = slowka.optJSONObject(k) ?: JSONObject().also { slowka.put(k, it) }
+        if (ok) o.put("dobrze", o.optInt("dobrze", 0) + 1)
+        else { o.put("zle", o.optInt("zle", 0) + 1); o.put("dobrze", maxOf(0, o.optInt("dobrze", 0) - 1)) }
     }
 
-    private fun stracSerce() {
-        if (serca == 3) sercaCzas = System.currentTimeMillis()
-        serca = maxOf(0, serca - 1)
+    private fun stanLekcji(l: Lek): JSONObject = gra.getJSONObject("lekcje").optJSONObject(l.id) ?: JSONObject()
+    private fun zaliczona(l: Lek) = stanLekcji(l).optBoolean("zaliczona", false)
+    private fun ukonczona(l: Lek) = stanLekcji(l).optBoolean("ukonczona", false)
+    private fun grupaAktualna() = gra.optString("grupa", "wszyscy")
+
+    private fun lekcjeWidoczne(pp: Int): List<Lek> {
+        val wszystkie = poziomy[pp].lek
+        val g = grupaAktualna()
+        if (g == "wszyscy") return wszystkie
+        val f = wszystkie.filter { it.grupa == "wszyscy" || it.grupa == g }
+        return if (f.isEmpty()) wszystkie else f
     }
 
-    private fun wczytaj() {
-        val txt = assets.open("kurs.json").bufferedReader(Charsets.UTF_8).readText()
-        val arr = JSONObject(txt).getJSONArray("poziomy")
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            val lekcje = ArrayList<Lek>()
-            val la = o.getJSONArray("lekcje")
-            for (j in 0 until la.length()) {
-                val lo = la.getJSONObject(j)
-                val za = lo.getJSONArray("zdania")
-                val zd = ArrayList<Zd>()
-                for (k in 0 until za.length()) zd.add(Zd(za.getJSONObject(k).getString("en"), za.getJSONObject(k).getString("pl")))
-                lekcje.add(Lek(lo.getString("nazwa"), zd))
-            }
-            poziomy.add(Poz(o.getString("id"), lekcje))
-        }
+    private fun odblokowana(idx: Int): Boolean {
+        val lista = lekcjeWidoczne(pi)
+        if (gra.optBoolean("pomin_blokade", false) || idx == 0) return true
+        return zaliczona(lista[idx]) || zaliczona(lista[idx - 1])
     }
 
-    private fun przycisk(t: String, akcja: () -> Unit): Button {
+    private fun lek(): Lek = lekcjeWidoczne(pi)[li.coerceIn(0, lekcjeWidoczne(pi).size - 1)]
+
+    private fun dzis(): String = LocalDate.now().toString()
+
+    private fun notujNauke() {
+        val ostatni = gra.optString("ostatni_dzien", "")
+        val d = dzis()
+        if (ostatni == d) return
+        val wczoraj = LocalDate.now().minusDays(1).toString()
+        gra.put("seria", if (ostatni == wczoraj) gra.optInt("seria", 0) + 1 else 1)
+        gra.put("ostatni_dzien", d)
+        if (gra.optInt("seria", 0) >= 5) odznaka("seria_5")
+    }
+
+    private fun odznaka(k: String) {
+        val o = gra.getJSONObject("odznaki")
+        if (!o.has(k)) o.put(k, dzis())
+    }
+
+    private fun seriaPokaz(): Int {
+        val ost = gra.optString("ostatni_dzien", "")
+        return if (ost == dzis() || ost == LocalDate.now().minusDays(1).toString()) gra.optInt("seria", 0) else 0
+    }
+
+    private fun dodajXp(n: Int) {
+        gra.put("xp", gra.optInt("xp", 0) + n)
+        if (gra.optInt("xp", 0) >= 100) odznaka("xp_100")
+    }
+
+    private fun komunikat(klucz: String, poprawna: String = ""): String {
+        val a = komunikaty.optJSONArray(klucz) ?: return ""
+        if (a.length() == 0) return ""
+        return a.getString(rnd.nextInt(a.length())).replace("{poprawna}", poprawna)
+    }
+
+    // ---------------- UI pomocnicze ----------------
+    private fun kolor(b: View, k: String) {
+        val t = GradientDrawable()
+        t.cornerRadius = dp(10).toFloat()
+        t.setColor(Color.parseColor(k))
+        b.background = t
+    }
+
+    private fun przycisk(t: String, wys: Int = 60, akcja: () -> Unit): Button {
         val b = Button(this)
         b.text = t
-        b.textSize = 18f
+        b.textSize = 19f
         b.isAllCaps = false
         b.setOnClickListener { akcja() }
+        b.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(wys)).apply { topMargin = dp(6) }
         return b
     }
 
@@ -126,11 +204,14 @@ class AngielskiActivity : Activity() {
         return v
     }
 
+    private fun srodek(t: String, rozmiar: Float, k: String = "#FFFFFF"): TextView =
+        tekst(t, rozmiar, k).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8)) }
+
     private fun adapter(elementy: List<String>): ArrayAdapter<String> = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, elementy) {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val v = super.getView(position, convertView, parent) as TextView
             v.setTextColor(Color.WHITE)
-            v.textSize = 18f
+            v.textSize = 17f
             return v
         }
         override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
@@ -143,16 +224,13 @@ class AngielskiActivity : Activity() {
         }
     }
 
+    private fun mow(t: String) = Mowa.powiedz(this, t, Locale.UK)
+
+    // ---------------- ekran ----------------
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         wczytaj()
-        opanowane.addAll(Ustawienia.pobierz(this, "ang_op2").split(",").filter { it.isNotEmpty() })
-        xp = Ustawienia.pobierz(this, "ang_xp").toIntOrNull() ?: 0
-        seria = Ustawienia.pobierz(this, "ang_seria").toIntOrNull() ?: 0
-        serca = Ustawienia.pobierz(this, "ang_serca").toIntOrNull() ?: 3
-        sercaCzas = Ustawienia.pobierz(this, "ang_serca_t").toLongOrNull() ?: System.currentTimeMillis()
-        odnowSerca()
-
+        val ostatnia = postep.optString("ostatnia_lekcja_id", "")
         val korzen = LinearLayout(this)
         korzen.orientation = LinearLayout.VERTICAL
         korzen.setBackgroundColor(Color.parseColor("#121418"))
@@ -162,302 +240,585 @@ class AngielskiActivity : Activity() {
         val w1 = LinearLayout(this)
         w1.orientation = LinearLayout.HORIZONTAL
         w1.gravity = Gravity.CENTER_VERTICAL
-        w1.addView(tekst("Poziom:", 17f, "#C9CDD4"))
+        w1.addView(tekst("Poziom:", 16f, "#C9CDD4"))
         spPoziom = Spinner(this)
         spPoziom.adapter = adapter(poziomy.map { it.id })
         w1.addView(spPoziom)
-        w1.addView(tekst("  Lekcja:", 17f, "#C9CDD4"))
+        w1.addView(tekst(" Lekcja:", 16f, "#C9CDD4"))
         spLekcja = Spinner(this)
         w1.addView(spLekcja, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         korzen.addView(w1)
 
         val w2 = LinearLayout(this)
         w2.orientation = LinearLayout.HORIZONTAL
-        w2.setPadding(0, dp(4), 0, dp(4))
-        opanowaneTxt = tekst("", 17f)
-        w2.addView(opanowaneTxt, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        xpTxt = tekst("", 17f)
-        w2.addView(xpTxt)
+        w2.gravity = Gravity.CENTER_VERTICAL
+        w2.addView(tekst("Dla kogo:", 16f, "#C9CDD4"))
+        spGrupa = Spinner(this)
+        spGrupa.adapter = adapter(grupy.map { it.second })
+        spGrupa.setSelection(grupy.indexOfFirst { it.first == grupaAktualna() }.coerceAtLeast(0))
+        w2.addView(spGrupa)
+        pominBlokade = CheckBox(this)
+        pominBlokade.text = "Pomiń blokadę"
+        pominBlokade.setTextColor(Color.parseColor("#C9CDD4"))
+        pominBlokade.isChecked = gra.optBoolean("pomin_blokade", false)
+        w2.addView(pominBlokade)
         korzen.addView(w2)
+
+        val w3 = LinearLayout(this)
+        w3.orientation = LinearLayout.HORIZONTAL
+        opanowaneTxt = tekst("", 16f)
+        w3.addView(opanowaneTxt, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        graTxt = tekst("", 16f)
+        w3.addView(graTxt)
+        korzen.addView(w3)
 
         val pasekTrybow = HorizontalScrollView(this)
         pasekTrybow.isHorizontalScrollBarEnabled = false
         val rzad = LinearLayout(this)
         rzad.orientation = LinearLayout.HORIZONTAL
-        for ((id, nazwa) in listOf("lekcja" to "Lekcja ▶", "powtorka" to "Powtórka", "fiszki" to "Fiszki", "pl_en" to "Quiz PL→EN", "en_pl" to "Quiz EN→PL")) {
-            val b = tekst(nazwa, 19f)
-            b.setPadding(dp(16), dp(12), dp(16), dp(12))
-            b.setOnClickListener { tryb = id; faza = "karty"; poz = 0; kolejkaLuk.clear(); odswiez() }
+        for ((id, nazwa) in listOf("lekcja" to "Lekcja ▶", "powtorka" to "Powtórka", "fiszki" to "Fiszki", "pl_en" to "Quiz PL→EN", "en_pl" to "Quiz EN→PL", "sluchanie" to "Słuchanie")) {
+            val b = tekst(nazwa, 18f)
+            b.setPadding(dp(14), dp(10), dp(14), dp(10))
+            b.setOnClickListener { start(id) }
             przyciskiTrybu[id] = b
             rzad.addView(b)
         }
         pasekTrybow.addView(rzad)
         korzen.addView(pasekTrybow)
 
-        pominBlokade = CheckBox(this)
-        pominBlokade.text = "Pomiń blokadę lekcji"
-        pominBlokade.setTextColor(Color.parseColor("#C9CDD4"))
-        pominBlokade.setOnCheckedChangeListener { _, _ -> odswiezLekcje() }
-        korzen.addView(pominBlokade)
-
         pasek = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         korzen.addView(pasek, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)))
 
-        val przewijanie = ScrollView(this)
+        val sk = ScrollView(this)
         tresc = LinearLayout(this)
         tresc.orientation = LinearLayout.VERTICAL
-        tresc.setPadding(dp(8), dp(12), dp(8), dp(12))
-        przewijanie.addView(tresc)
-        korzen.addView(przewijanie, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
+        tresc.setPadding(dp(6), dp(10), dp(6), dp(10))
+        sk.addView(tresc)
+        korzen.addView(sk, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         dol = LinearLayout(this)
         dol.orientation = LinearLayout.VERTICAL
         korzen.addView(dol)
         setContentView(korzen)
 
+        // ostatnio wybrana lekcja
+        if (ostatnia.isNotEmpty()) {
+            for ((i, p) in poziomy.withIndex()) {
+                val idx = lekcjeWidoczne(i).indexOfFirst { it.id == ostatnia }
+                if (idx >= 0) { pi = i; li = idx; break }
+            }
+        }
+        odswiezListy()
+
         spPoziom.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(pa: AdapterView<*>?, v: View?, pozycja: Int, id: Long) {
-                if (ignorujSpinner || pozycja == p) return
-                p = pozycja
-                l = 0
-                faza = "karty"; poz = 0
-                odswiezLekcje()
-                odswiez()
+                if (ignorujSpinner || pozycja == pi) return
+                pi = pozycja; li = 0
+                odswiezListy(); start(if (tryb == "lekcja" || tryb == "powtorka") "fiszki" else tryb)
             }
             override fun onNothingSelected(pa: AdapterView<*>?) {}
         }
         spLekcja.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(pa: AdapterView<*>?, v: View?, pozycja: Int, id: Long) {
-                if (ignorujSpinner || pozycja == l) return
-                if (!odblokowana(p, pozycja)) {
-                    Toast.makeText(this@AngielskiActivity, "Lekcja zablokowana: opanuj 70% poprzedniej lub zaznacz „Pomiń blokadę”.", Toast.LENGTH_LONG).show()
-                    ignorujSpinner = true
-                    spLekcja.setSelection(l)
-                    ignorujSpinner = false
-                    return
-                }
-                l = pozycja
-                faza = "karty"; poz = 0; kolejkaLuk.clear()
-                odswiez()
+                if (ignorujSpinner || pozycja == li) return
+                li = pozycja
+                postep.put("ostatnia_lekcja_id", lek().id)
+                zapisz()
+                start(if (tryb == "lekcja" || tryb == "powtorka") "fiszki" else tryb)
             }
             override fun onNothingSelected(pa: AdapterView<*>?) {}
         }
-        odswiezLekcje()
-        odswiez()
+        spGrupa.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(pa: AdapterView<*>?, v: View?, pozycja: Int, id: Long) {
+                if (ignorujSpinner) return
+                val g = grupy[pozycja].first
+                if (g == grupaAktualna()) return
+                gra.put("grupa", g); zapisz()
+                li = 0
+                odswiezListy(); start("fiszki")
+            }
+            override fun onNothingSelected(pa: AdapterView<*>?) {}
+        }
+        pominBlokade.setOnCheckedChangeListener { _, c ->
+            gra.put("pomin_blokade", c); zapisz(); odswiezListy()
+        }
+        start("fiszki")
     }
 
-    private fun odswiezLekcje() {
+    private fun odswiezListy() {
         ignorujSpinner = true
-        spLekcja.adapter = adapter(poziomy[p].lek.indices.map { (if (odblokowana(p, it)) "" else "🔒 ") + poziomy[p].lek[it].nazwa })
-        spLekcja.setSelection(l)
-        spPoziom.setSelection(p)
+        val lista = lekcjeWidoczne(pi)
+        if (li >= lista.size) li = 0
+        spLekcja.adapter = adapter(lista.indices.map { i ->
+            val l = lista[i]
+            (if (zaliczona(l)) "✓ " else if (!odblokowana(i)) "🔒 " else "") + l.tytul
+        })
+        spLekcja.setSelection(li)
+        spPoziom.setSelection(pi)
         ignorujSpinner = false
     }
 
-    private fun gora() {
-        val n = lekcja().zd.size
-        val op = opanowaneWLekcji(p, l)
-        opanowaneTxt.text = "Opanowane: $op / $n"
-        xpTxt.text = "♥".repeat(serca) + "♡".repeat(3 - serca) + "   ☆ $xp   🔥$seria"
-        pasek.max = n
-        pasek.progress = op
-    }
-
-    private fun odswiez() {
-        odnowSerca()
+    private fun naglowek() {
         for ((id, v) in przyciskiTrybu) {
             val w = id == tryb
             v.setTextColor(Color.parseColor(if (w) "#4FC3F7" else "#FFFFFF"))
             v.setBackgroundColor(Color.parseColor(if (w) "#242A33" else "#121418"))
         }
-        gora()
-        zablokowane = false
+        val l = lek()
+        opanowaneTxt.text = "Opanowane: " + l.wpisy.count { opanowany(l, it) } + " / " + l.wpisy.size
+        val sesjaTryb = tryb == "lekcja" || tryb == "powtorka"
+        graTxt.text = (if (sesjaTryb && sesja.isNotEmpty()) "♥".repeat(serca) + "♡".repeat(3 - serca) + " " else "") +
+            "⭐" + gra.optInt("xp", 0) + " 🔥" + seriaPokaz() + " 🏅" + gra.getJSONObject("odznaki").length()
+        if (sesjaTryb && sesja.isNotEmpty()) { pasek.max = sesja.size; pasek.progress = sesjaPoz }
+        else { pasek.max = l.wpisy.size; pasek.progress = l.wpisy.count { opanowany(l, it) } }
+    }
+
+    private fun czysc() {
         tresc.removeAllViews()
         dol.removeAllViews()
-        val n = lekcja().zd.size
-        when (tryb) {
-            "lekcja" -> if (faza == "karty") karta(poz.coerceIn(0, n - 1), false) else luka()
-            "fiszki" -> karta(rnd.nextInt(n), true)
-            "powtorka" -> {
-                val doPowt = lekcja().zd.indices.filter { !opanowane.contains(klucz(p, l, it)) }
-                if (doPowt.isEmpty()) tresc.addView(tekst("Wszystko w tej lekcji opanowane 🎉", 24f).apply { gravity = Gravity.CENTER; setPadding(0, dp(60), 0, 0) })
-                else karta(doPowt[rnd.nextInt(doPowt.size)], true)
+        blokada = false
+    }
+
+    private fun start(t: String) {
+        tryb = t
+        com.let { }
+        czysc()
+        when (t) {
+            "lekcja" -> startLekcji(false)
+            "powtorka" -> startLekcji(true)
+            "fiszki" -> { sesja = ArrayList(); fiszka() }
+            "pl_en" -> { sesja = ArrayList(); quiz(true) }
+            "en_pl" -> { sesja = ArrayList(); quiz(false) }
+            "sluchanie" -> { sesja = ArrayList(); sluchanie() }
+        }
+        naglowek()
+    }
+    private val com = Unit
+
+    // ---------------- losowanie wpisów ----------------
+    private fun losujWazony(l: Lek, wykluczony: Wp?): Wp {
+        val kand = l.wpisy.filter { it !== wykluczony }.ifEmpty { l.wpisy }
+        val wagi = kand.map { 1 + 3 * zle(l, it) + (if (!opanowany(l, it)) 4 else 0) }
+        var r = rnd.nextInt(wagi.sum())
+        for ((i, w) in wagi.withIndex()) { if (r < w) return kand[i]; r -= w }
+        return kand.last()
+    }
+
+    // ---------------- fiszki ----------------
+    private fun fiszka() {
+        czysc()
+        val l = lek()
+        val w = losujWazony(l, null)
+        tresc.addView(srodek("🇬🇧  " + (if (w.e.isNotEmpty()) w.e + " " else "") + w.en, 30f))
+        val tl = srodek("", 22f, "#4FC3F7")
+        tresc.addView(przycisk("🔊 Posłuchaj") { mow(w.en) })
+        tresc.addView(przycisk("Pokaż tłumaczenie") { tl.text = w.pl + (if (w.z.isNotEmpty()) "\n\n" + w.z else "") })
+        tresc.addView(tl)
+        mow(w.en)
+        val r = LinearLayout(this)
+        r.orientation = LinearLayout.HORIZONTAL
+        r.addView(przycisk("Powtórz ✗") { ocen(l, w, false); zapisz(); odswiezListy(); fiszka(); naglowek() }, LinearLayout.LayoutParams(0, dp(66), 1f))
+        r.addView(przycisk("Umiem ✓") { ocen(l, w, true); zapisz(); odswiezListy(); fiszka(); naglowek() }, LinearLayout.LayoutParams(0, dp(66), 1f))
+        dol.addView(r)
+    }
+
+    // ---------------- quizy i słuchanie ----------------
+    private fun opcje(l: Lek, w: Wp, pole: (Wp) -> String): List<String> {
+        val poprawna = pole(w)
+        val wynik = LinkedHashSet<String>()
+        fun dodaj(lista: List<Wp>) {
+            for (x in lista.shuffled(rnd)) {
+                val v = pole(x)
+                if (v.isNotBlank() && !v.equals(poprawna, true) && wynik.none { it.equals(v, true) }) wynik.add(v)
+                if (wynik.size >= 3) return
             }
-            "pl_en" -> if (sercaOk()) quiz(true)
-            "en_pl" -> if (sercaOk()) quiz(false)
         }
-    }
-
-    private fun sercaOk(): Boolean {
-        if (serca > 0) return true
-        val min = 15 - ((System.currentTimeMillis() - sercaCzas) / 60000L).toInt().coerceIn(0, 14)
-        tresc.addView(tekst("💔 Brak serc.\nKolejne za ok. $min min.\nW tym czasie możesz ćwiczyć w trybach Lekcja (karty), Fiszki i Powtórka.", 20f).apply { gravity = Gravity.CENTER; setPadding(0, dp(50), 0, 0) })
-        return false
-    }
-
-    private fun karta(i: Int, ocena: Boolean) {
-        val s = lekcja().zd[i]
-        val flaga = tekst("🇬🇧  " + s.en, 28f)
-        flaga.gravity = Gravity.CENTER
-        flaga.setPadding(0, dp(40), 0, dp(24))
-        tresc.addView(flaga)
-        val tlum = tekst("", 24f, "#4FC3F7")
-        tlum.gravity = Gravity.CENTER
-        tlum.setPadding(0, dp(16), 0, 0)
-        tresc.addView(przycisk("🔊 Posłuchaj") { Mowa.powiedz(this, s.en, Locale.US) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60)))
-        tresc.addView(przycisk("Pokaż tłumaczenie") { tlum.text = s.pl }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60)))
-        tresc.addView(tlum)
-        Mowa.powiedz(this, s.en, Locale.US)
-        if (ocena) {
-            val r = LinearLayout(this)
-            r.orientation = LinearLayout.HORIZONTAL
-            r.addView(przycisk("Nie wiem") { seria = 0; zapisz(); odswiez() }, LinearLayout.LayoutParams(0, dp(64), 1f))
-            r.addView(przycisk("Wiem ✓") {
-                opanowane.add(klucz(p, l, i))
-                seria++
-                xp += 5
-                zapisz()
-                odswiezLekcje()
-                odswiez()
-            }, LinearLayout.LayoutParams(0, dp(64), 1f))
-            dol.addView(r)
-        } else {
-            val ost = i >= lekcja().zd.size - 1
-            dol.addView(przycisk(if (ost) "Ćwiczenia ➤" else "Dalej ➤") {
-                xp += 2
-                zapisz()
-                if (ost) {
-                    faza = "luki"
-                    kolejkaLuk = lekcja().zd.indices.shuffled(rnd).toMutableList()
-                } else poz = i + 1
-                odswiez()
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)))
-        }
-    }
-
-    private val rzadkie = setOf("the", "and", "you", "are", "was", "for", "this", "that", "with", "have", "from", "what", "your")
-
-    /** Ćwiczenie „Uzupełnij lukę”: brakujące słowo z zdania, cztery odpowiedzi ze słów lekcji. */
-    private fun luka() {
-        if (!sercaOk()) return
-        if (kolejkaLuk.isEmpty()) {
-            tresc.addView(tekst("Lekcja ukończona! 🎉", 26f).apply { gravity = Gravity.CENTER; setPadding(0, dp(50), 0, dp(10)) })
-            tresc.addView(tekst("Opanowane: " + opanowaneWLekcji(p, l) + " / " + lekcja().zd.size, 20f, "#C9CDD4").apply { gravity = Gravity.CENTER })
-            dol.addView(przycisk("Zrób quiz ➤") { tryb = "pl_en"; odswiez() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)))
-            return
-        }
-        val i = kolejkaLuk[0]
-        val s = lekcja().zd[i]
-        val slowa = Regex("[A-Za-z']+").findAll(s.en).map { it.value }.toList()
-        val kandydaci = slowa.withIndex().filter { it.index > 0 && it.value.length >= 3 && it.value.lowercase() !in rzadkie }
-        val cel = (if (kandydaci.isNotEmpty()) kandydaci.maxByOrNull { it.value.length }!!.value else slowa.maxByOrNull { it.length } ?: s.en)
-        val zdanieZLuka = Regex("\\b" + Regex.escape(cel) + "\\b").replaceFirst(s.en, "____")
-        val inne = lekcja().zd.flatMap { z -> Regex("[A-Za-z']+").findAll(z.en).map { it.value }.toList() }
-            .filter { it.length >= 3 && !it.equals(cel, true) }.distinctBy { it.lowercase() }
-        val zle = inne.sortedBy { Math.abs(it.length - cel.length) * 10 + rnd.nextInt(10) }.take(6).shuffled(rnd).take(3)
-        val opcje = (zle + cel).shuffled(rnd)
-
-        tresc.addView(tekst(lekcja().nazwa + " – ćwiczenie", 14f, "#8A8F98").apply { gravity = Gravity.CENTER })
-        tresc.addView(tekst("Uzupełnij lukę", 17f, "#4FC3F7").apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(10)) })
-        tresc.addView(tekst("🇬🇧  $zdanieZLuka", 26f).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10)) })
-        tresc.addView(tekst("Znaczenie: " + s.pl, 16f, "#8A8F98").apply { gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(10)) })
-        val wynik = tekst("", 20f).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(8)) }
-        val przyciski = ArrayList<Pair<Button, String>>()
-        for (o in opcje) {
-            val b = Button(this)
-            b.text = o
-            b.textSize = 22f
-            b.isAllCaps = false
-            przyciski.add(Pair(b, o))
-            b.setOnClickListener {
-                if (zablokowane) return@setOnClickListener
-                zablokowane = true
-                if (o.equals(cel, true)) {
-                    kolor(b, "#2E7D32")
-                    opanowane.add(klucz(p, l, i))
-                    kolejkaLuk.removeAt(0)
-                    seria++
-                    xp += 10
-                    wynik.text = "Dobrze! 🎉"
-                } else {
-                    kolor(b, "#C62828")
-                    przyciski.first { it.second.equals(cel, true) }.first.let { kolor(it, "#2E7D32") }
-                    seria = 0
-                    stracSerce()
-                    kolejkaLuk.removeAt(0)
-                    kolejkaLuk.add(i)
-                    wynik.text = "Poprawnie: $cel"
-                }
-                zapisz()
-                gora()
-                Mowa.powiedz(this, s.en, Locale.US)
-                dol.removeAllViews()
-                dol.addView(przycisk("Dalej ➤") { odswiezLekcje(); odswiez() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)))
-            }
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64))
-            lp.topMargin = dp(8)
-            tresc.addView(b, lp)
-        }
-        tresc.addView(wynik)
+        dodaj(l.wpisy)
+        if (wynik.size < 3) dodaj(poziomy[pi].lek.flatMap { it.wpisy })
+        if (wynik.size < 3) dodaj(poziomy.flatMap { p -> p.lek.flatMap { it.wpisy } })
+        return (wynik.toList() + poprawna).shuffled(rnd)
     }
 
     private fun quiz(plEn: Boolean) {
-        val lis = lekcja().zd
-        val i = rnd.nextInt(lis.size)
-        val s = lis[i]
-        val pyt = tekst(if (plEn) s.pl else s.en, 28f)
-        pyt.setTypeface(null, Typeface.BOLD)
-        pyt.gravity = Gravity.CENTER
-        pyt.setPadding(dp(8), dp(24), dp(8), dp(24))
-        tresc.addView(pyt)
-        val zle = lis.filter { it !== s }.shuffled(rnd).take(3)
-        val opcje = (zle + s).shuffled(rnd)
-        val przyciski = ArrayList<Pair<Button, Zd>>()
-        for (o in opcje) {
+        czysc()
+        val l = lek()
+        val w = losujWazony(l, null)
+        tresc.addView(srodek(if (plEn) w.pl else w.en, 30f).apply { setTypeface(null, Typeface.BOLD) })
+        if (!plEn) mow(w.en)
+        val op = opcje(l, w) { if (plEn) it.en else it.pl }
+        val poprawna = if (plEn) w.en else w.pl
+        val przyciski = ArrayList<Button>()
+        for (o in op) {
+            val b = przycisk(o, 66) {}
+            przyciski.add(b)
+            b.setOnClickListener {
+                if (blokada) return@setOnClickListener
+                blokada = true
+                val ok = o.equals(poprawna, true)
+                kolor(b, if (ok) "#2E7D32" else "#C62828")
+                if (!ok) przyciski.first { it.text.toString().equals(poprawna, true) }.let { kolor(it, "#2E7D32") }
+                ocen(l, w, ok); zapisz(); odswiezListy(); naglowek()
+                mow(w.en)
+                tresc.addView(srodek(if (ok) "Dobrze! 🎉" else "Poprawnie: $poprawna", 20f))
+                dol.removeAllViews()
+                dol.addView(przycisk("Dalej ➤", 64) { quiz(plEn); naglowek() })
+            }
+            tresc.addView(b)
+        }
+    }
+
+    private fun sluchanie() {
+        czysc()
+        val l = lek()
+        val w = losujWazony(l, null)
+        tresc.addView(srodek("🇬🇧  " + (if (w.e.isNotEmpty()) w.e + " " else "") + w.en, 30f))
+        tresc.addView(srodek(w.pl, 24f, "#4FC3F7"))
+        if (w.z.isNotEmpty()) tresc.addView(srodek(w.z, 20f, "#C9CDD4"))
+        tresc.addView(przycisk("🔊 Słowo") { mow(w.en) })
+        if (w.z.isNotEmpty()) tresc.addView(przycisk("🔊 Zdanie") { mow(w.z) })
+        mow(w.en)
+        dol.addView(przycisk("Dalej ➤", 64) { sluchanie() })
+    }
+
+    // ---------------- lekcja i powtórka ----------------
+    private fun startLekcji(powtorka: Boolean) {
+        val l = lek()
+        sesjaPowtorka = powtorka
+        serca = 3
+        sesjaPoz = 0
+        sesjaDobre = 0
+        sesjaBezBledu = true
+        sesjaXp = 0
+        poprzedniTyp = ""
+        val pary = ArrayList<Pair<Wp, Lek>>()
+        if (powtorka) {
+            val wszystkie = poziomy.flatMap { p -> p.lek }.filter { ukonczona(it) }
+            if (wszystkie.isEmpty()) {
+                czysc(); sesja = ArrayList()
+                tresc.addView(srodek("Powtórka zbiera najsłabsze słówka z ukończonych lekcji. Przejdź najpierw jedną lekcję.", 20f))
+                return
+            }
+            val kand = wszystkie.flatMap { lk -> lk.wpisy.map { Pair(it, lk) } }
+                .filter { !(opanowany(it.second, it.first) && zle(it.second, it.first) == 0) }
+                .sortedWith(compareBy({ opanowany(it.second, it.first) }, { -zle(it.second, it.first) }, { dobrze(it.second, it.first) }))
+                .take(10)
+            if (kand.isEmpty()) {
+                czysc(); sesja = ArrayList()
+                tresc.addView(srodek("Wszystko opanowane. Nie ma czego powtarzać 🎉", 22f))
+                return
+            }
+            pary.addAll(kand)
+            sesjaLek = null
+        } else {
+            if (!odblokowana(li)) {
+                czysc(); sesja = ArrayList()
+                tresc.addView(srodek("Zalicz poprzednią lekcję poziomu (min. 70% poprawnych) albo zaznacz „Pomiń blokadę”.", 20f))
+                return
+            }
+            sesjaLek = l
+            val st = stanLekcji(l)
+            st.put("razy", st.optInt("razy", 0) + 1)
+            gra.getJSONObject("lekcje").put(l.id, st)
+            postep.put("ostatnia_lekcja_id", l.id)
+            var ostatni: Wp? = null
+            val kolej = ArrayList<Wp>()
+            while (kolej.size < 10) {
+                val runda = l.wpisy.shuffled(rnd).toMutableList()
+                // waga: częściej słabe; sortuj losowo z wagą
+                runda.sortBy { -(rnd.nextDouble() * (1 + 3 * zle(l, it) + (if (!opanowany(l, it)) 4 else 0))) }
+                for (w in runda) {
+                    if (kolej.size >= 10) break
+                    if (w === ostatni) continue
+                    kolej.add(w); ostatni = w
+                }
+            }
+            for (w in kolej) pary.add(Pair(w, l))
+        }
+        sesja = ArrayList()
+        for ((w, lk) in pary) sesja.add(Cw("", w, lk))
+        zapisz()
+        nastepneCw()
+    }
+
+    private val typy = listOf("sluchaj", "tlumacz", "klocki", "luka", "pary", "wpisz")
+
+    private fun slowaZdania(z: String): List<String> = z.split(" ").map { it.trim { c -> !c.isLetterOrDigit() && c != '\'' } }.filter { it.isNotEmpty() }
+
+    private fun mozna(typ: String, w: Wp, l: Lek): Boolean = when (typ) {
+        "sluchaj" -> true
+        "tlumacz" -> true
+        "klocki" -> w.z.isNotEmpty() && slowaZdania(w.z).size in 3..12
+        "luka" -> w.z.isNotEmpty() && znajdzWZdaniu(w).isNotEmpty()
+        "pary" -> l.wpisy.size >= 3
+        else -> true
+    }
+
+    private fun bezTo(s: String) = if (s.lowercase().startsWith("to ")) s.substring(3) else s
+
+    private fun znajdzWZdaniu(w: Wp): String {
+        val baza = bezTo(w.en)
+        val warianty = listOf(baza, baza + "s", baza + "es", baza + "ed", baza + "d", baza + "ing", baza.removeSuffix("e") + "ing", baza.removeSuffix("y") + "ies", baza.removeSuffix("y") + "ied")
+        for (v in warianty) {
+            val m = Regex("(?<![A-Za-z'])" + Regex.escape(v) + "(?![A-Za-z'])", RegexOption.IGNORE_CASE).find(w.z)
+            if (m != null) return m.value
+        }
+        return ""
+    }
+
+    private fun nastepneCw() {
+        czysc()
+        if (sesjaPoz >= sesja.size) { koniecSesji(false); return }
+        val cw = sesja[sesjaPoz]
+        val moze = typy.filter { mozna(it, cw.wp, cw.lek) }
+        var wybor = moze.filter { it != poprzedniTyp }.ifEmpty { moze }
+        if (mow0()) wybor = wybor.filter { true }
+        val typ = if (wybor.isEmpty()) "wpisz" else wybor[rnd.nextInt(wybor.size)]
+        poprzedniTyp = typ
+        naglowek()
+        pokazCw(typ, cw)
+    }
+    private fun mow0() = false
+
+    private fun wynikCw(cw: Cw, ok: Boolean, poprawna: String, czytaj: Boolean, liczOcena: Boolean = true) {
+        if (liczOcena) ocen(cw.lek, cw.wp, ok)
+        notujNauke()
+        if (ok) { sesjaDobre++; sesjaXp += 10; dodajXp(10) } else { sesjaBezBledu = false; serca = maxOf(0, serca - 1) }
+        zapisz()
+        if (czytaj) mow(if (cw.wp.z.isNotEmpty()) cw.wp.z else cw.wp.en)
+        tresc.addView(srodek(if (ok) komunikat("dobrze") else komunikat("zle", poprawna), 20f, if (ok) "#7CE38B" else "#FF8A80"))
+        dol.removeAllViews()
+        if (serca == 0) {
+            dol.addView(przycisk("Dalej ➤", 64) { koniecSesji(true) })
+        } else {
+            sesjaPoz++
+            dol.addView(przycisk("Dalej ➤", 64) { nastepneCw() })
+        }
+        naglowek()
+    }
+
+    private fun pokazCw(typ: String, cw: Cw) {
+        val w = cw.wp
+        val l = cw.lek
+        when (typ) {
+            "sluchaj" -> {
+                tresc.addView(srodek("Słuchaj i wybierz znaczenie", 17f, "#4FC3F7"))
+                tresc.addView(przycisk("🔊 Posłuchaj") { mow(w.en) })
+                mow(w.en)
+                opcjeWybor(cw, opcje(l, w) { it.pl }, w.pl, true)
+            }
+            "tlumacz" -> {
+                tresc.addView(srodek("Wybierz angielskie słowo", 17f, "#4FC3F7"))
+                tresc.addView(srodek(w.pl, 30f).apply { setTypeface(null, Typeface.BOLD) })
+                opcjeWybor(cw, opcje(l, w) { it.en }, w.en, true)
+            }
+            "luka" -> {
+                val znal = znajdzWZdaniu(w)
+                val zl = Regex("(?<![A-Za-z'])" + Regex.escape(znal) + "(?![A-Za-z'])", RegexOption.IGNORE_CASE).replaceFirst(w.z, "_____")
+                tresc.addView(srodek("Uzupełnij lukę", 17f, "#4FC3F7"))
+                tresc.addView(srodek("🇬🇧  $zl", 26f))
+                tresc.addView(srodek("(" + w.pl + ")", 16f, "#8A8F98"))
+                val op = opcje(l, w) { bezTo(it.en) }.map { it }
+                // poprawna odpowiedź w formie ze zdania
+                val poprawna = znal
+                val lista = (op.filter { !it.equals(bezTo(w.en), true) }.take(3) + poprawna).shuffled(rnd)
+                opcjeWybor(cw, lista, poprawna, false)
+            }
+            "klocki" -> klocki(cw)
+            "pary" -> pary(cw)
+            else -> wpisz(cw)
+        }
+    }
+
+    private fun opcjeWybor(cw: Cw, op: List<String>, poprawna: String, czytaj: Boolean) {
+        val przyciski = ArrayList<Button>()
+        for (o in op) {
+            val b = przycisk(o, 64) {}
+            przyciski.add(b)
+            b.setOnClickListener {
+                if (blokada) return@setOnClickListener
+                blokada = true
+                val ok = o.equals(poprawna, true)
+                kolor(b, if (ok) "#2E7D32" else "#C62828")
+                if (!ok) przyciski.first { it.text.toString().equals(poprawna, true) }.let { kolor(it, "#2E7D32") }
+                wynikCw(cw, ok, poprawna, czytaj)
+            }
+            tresc.addView(b)
+        }
+    }
+
+    private fun wpisz(cw: Cw) {
+        tresc.addView(srodek("Wpisz po angielsku", 17f, "#4FC3F7"))
+        tresc.addView(srodek(cw.wp.pl, 30f).apply { setTypeface(null, Typeface.BOLD) })
+        val pole = EditText(this)
+        pole.textSize = 24f
+        pole.setTextColor(Color.WHITE)
+        pole.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        pole.gravity = Gravity.CENTER
+        tresc.addView(pole)
+        tresc.addView(przycisk("Sprawdź", 64) {
+            if (blokada) return@przycisk
+            blokada = true
+            val odp = pole.text.toString().trim().replace(Regex("\\s+"), " ")
+            val ok = odp.equals(cw.wp.en.trim().replace(Regex("\\s+"), " "), true)
+            wynikCw(cw, ok, cw.wp.en, true)
+        })
+    }
+
+    private fun klocki(cw: Cw) {
+        val slowa = slowaZdania(cw.wp.z)
+        tresc.addView(srodek("Ułóż zdanie z klocków", 17f, "#4FC3F7"))
+        tresc.addView(srodek("(" + cw.wp.pl + ")", 16f, "#8A8F98"))
+        val ulozone = ArrayList<String>()
+        val liniaOdp = srodek("", 24f, "#7CE38B")
+        tresc.addView(liniaOdp)
+        val rzad = LinearLayout(this)
+        rzad.orientation = LinearLayout.VERTICAL
+        val klocki = slowa.shuffled(rnd)
+        val przyciski = ArrayList<Button>()
+        val wiersz = android.widget.GridLayout(this)
+        wiersz.columnCount = 2
+        for (k in klocki) {
             val b = Button(this)
-            b.text = if (plEn) o.en else o.pl
+            b.text = k
             b.textSize = 20f
             b.isAllCaps = false
-            przyciski.add(Pair(b, o))
+            przyciski.add(b)
             b.setOnClickListener {
-                if (zablokowane) return@setOnClickListener
-                zablokowane = true
-                if (o === s) {
-                    kolor(b, "#2E7D32")
-                    opanowane.add(klucz(p, l, i))
-                    seria++
-                    xp += 10
-                    info("Dobrze! 🎉")
-                } else {
-                    kolor(b, "#C62828")
-                    seria = 0
-                    stracSerce()
-                    przyciski.first { it.second === s }.first.let { kolor(it, "#2E7D32") }
-                    info("Poprawnie: " + (if (plEn) s.en else s.pl))
-                }
-                zapisz()
-                gora()
-                Mowa.powiedz(this, s.en, Locale.US)
+                if (blokada) return@setOnClickListener
+                ulozone.add(k)
+                b.isEnabled = false
+                liniaOdp.text = ulozone.joinToString(" ")
             }
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(68))
-            lp.topMargin = dp(8)
-            tresc.addView(b, lp)
+            wiersz.addView(b, android.widget.GridLayout.LayoutParams().apply { width = 0; height = dp(58); columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f); setMargins(dp(3), dp(3), dp(3), dp(3)) })
         }
-        dol.addView(przycisk("Dalej ➤") { odswiezLekcje(); odswiez() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)))
+        tresc.addView(wiersz)
+        tresc.addView(przycisk("Cofnij", 56) {
+            if (blokada || ulozone.isEmpty()) return@przycisk
+            val ost = ulozone.removeAt(ulozone.size - 1)
+            przyciski.firstOrNull { !it.isEnabled && it.text.toString() == ost }?.isEnabled = true
+            liniaOdp.text = ulozone.joinToString(" ")
+        })
+        tresc.addView(przycisk("Sprawdź", 64) {
+            if (blokada || ulozone.size < slowa.size) return@przycisk
+            blokada = true
+            val ok = ulozone == slowa
+            wynikCw(cw, ok, slowa.joinToString(" "), false)
+        })
     }
 
-    private fun info(t: String) {
-        val v = tekst(t, 20f)
-        v.gravity = Gravity.CENTER
-        v.setPadding(0, dp(16), 0, dp(8))
-        tresc.addView(v)
+    private fun pary(cw: Cw) {
+        val l = cw.lek
+        val grupa = (listOf(cw.wp) + l.wpisy.filter { it !== cw.wp }.shuffled(rnd)).take(6)
+        tresc.addView(srodek("Dobierz pary", 17f, "#4FC3F7"))
+        val lewe = grupa.shuffled(rnd)
+        val prawe = grupa.shuffled(rnd)
+        var wybL: Int? = null
+        var wybP: Int? = null
+        var bledy = 0
+        var zrobione = 0
+        val bL = ArrayList<Button>()
+        val bP = ArrayList<Button>()
+        val rzad = LinearLayout(this)
+        rzad.orientation = LinearLayout.HORIZONTAL
+        val kolL = LinearLayout(this); kolL.orientation = LinearLayout.VERTICAL
+        val kolP = LinearLayout(this); kolP.orientation = LinearLayout.VERTICAL
+        fun sprawdz() {
+            val a = wybL ?: return
+            val b = wybP ?: return
+            val ok = lewe[a] === prawe[b]
+            if (ok) {
+                kolor(bL[a], "#2E7D32"); kolor(bP[b], "#2E7D32")
+                bL[a].isEnabled = false; bP[b].isEnabled = false
+                ocen(l, lewe[a], true)
+                zrobione++
+            } else {
+                bledy++
+                serca = maxOf(0, serca - 1)
+                ocen(l, lewe[a], false)
+                kolor(bL[a], "#C62828"); kolor(bP[b], "#C62828")
+                glownyOpoznij { bL[a].background = null; bP[b].background = null }
+            }
+            wybL = null; wybP = null
+            naglowek()
+            if (serca == 0 || zrobione == grupa.size) {
+                blokada = true
+                zapisz()
+                val ok2 = bledy == 0
+                notujNauke()
+                if (ok2) { sesjaDobre++; sesjaXp += 10; dodajXp(10) } else sesjaBezBledu = false
+                zapisz()
+                tresc.addView(srodek(if (ok2) komunikat("dobrze") else komunikat("zle", "pary"), 20f, if (ok2) "#7CE38B" else "#FF8A80"))
+                dol.removeAllViews()
+                if (serca == 0) dol.addView(przycisk("Dalej ➤", 64) { koniecSesji(true) })
+                else { sesjaPoz++; dol.addView(przycisk("Dalej ➤", 64) { nastepneCw() }) }
+                naglowek()
+            }
+        }
+        for ((i, w) in lewe.withIndex()) {
+            val b = Button(this); b.text = w.en; b.textSize = 18f; b.isAllCaps = false
+            bL.add(b)
+            b.setOnClickListener { if (blokada) return@setOnClickListener; wybL = i; mow(w.en); sprawdz() }
+            kolL.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        }
+        for ((i, w) in prawe.withIndex()) {
+            val b = Button(this); b.text = w.pl; b.textSize = 16f; b.isAllCaps = false
+            bP.add(b)
+            b.setOnClickListener { if (blokada) return@setOnClickListener; wybP = i; sprawdz() }
+            kolP.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        }
+        rzad.addView(kolL, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        rzad.addView(kolP, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        tresc.addView(rzad)
     }
 
-    private fun kolor(b: Button, kolor: String) {
-        val t = GradientDrawable()
-        t.cornerRadius = dp(10).toFloat()
-        t.setColor(Color.parseColor(kolor))
-        b.background = t
+    private fun glownyOpoznij(akcja: () -> Unit) {
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(akcja, 600)
+    }
+
+    private fun koniecSesji(bezSerc: Boolean) {
+        czysc()
+        val n = sesja.size
+        val proc = if (n > 0) sesjaDobre * 100 / n else 0
+        val lekcja = sesjaLek
+        var tekstKoniec: String
+        var bonus = 0
+        if (!sesjaPowtorka && lekcja != null) {
+            val st = stanLekcji(lekcja)
+            if (!bezSerc) {
+                st.put("ukonczona", true)
+                st.put("data", dzis())
+                st.put("najlepszy", maxOf(st.optInt("najlepszy", 0), proc))
+                if (proc >= 70) {
+                    st.put("zaliczona", true)
+                    tekstKoniec = komunikat("koniec_ok")
+                } else tekstKoniec = komunikat("koniec_slabo")
+                if (sesjaBezBledu) {
+                    st.put("bez_bledu", true)
+                    bonus = 20
+                    dodajXp(20)
+                    odznaka("bez_bledu")
+                }
+                odznaka("pierwsza_lekcja")
+                gra.getJSONObject("lekcje").put(lekcja.id, st)
+                val widoczne = lekcjeWidoczne(pi)
+                if (widoczne.all { zaliczona(it) }) odznaka("poziom_" + poziomy[pi].id)
+            } else {
+                gra.getJSONObject("lekcje").put(lekcja.id, st)
+                tekstKoniec = komunikat("koniec_zycia")
+            }
+        } else {
+            tekstKoniec = if (bezSerc) komunikat("koniec_zycia") else "Powtórka zakończona."
+        }
+        zapisz()
+        tresc.addView(srodek("Podsumowanie", 26f, "#4FC3F7"))
+        tresc.addView(srodek("Poprawne: $sesjaDobre / $n ($proc%)", 22f))
+        tresc.addView(srodek("XP: +" + (sesjaXp + bonus) + (if (bonus > 0) "  (w tym bonus $bonus za lekcję bez błędu)" else ""), 20f, "#FFB300"))
+        tresc.addView(srodek("🔥 seria: " + seriaPokaz() + " dni", 20f))
+        tresc.addView(srodek(tekstKoniec, 20f, "#C9CDD4"))
+        dol.addView(przycisk("Jeszcze raz", 64) { start(if (sesjaPowtorka) "powtorka" else "lekcja") })
+        dol.addView(przycisk("Fiszki", 56) { start("fiszki") })
+        odswiezListy()
+        sesja = ArrayList()
+        naglowek()
     }
 
     override fun onDestroy() {
