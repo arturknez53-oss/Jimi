@@ -30,6 +30,7 @@ class UstawieniaActivity : Activity() {
 
     private lateinit var notatkiAi: Switch
     private lateinit var mikBt: Switch
+    private val sluchawkiStatus by lazy { TextView(this) }
 
     private val TLO = Color.parseColor("#121418")
     private val KAFEL = Color.parseColor("#1E2330")
@@ -73,7 +74,7 @@ class UstawieniaActivity : Activity() {
         menuKol.addView(t)
 
         wiersz("🤖", "Dostawcy AI", dostawcyStatus()) { pokaz("ai") }
-        wiersz("🎙", "Mikrofon i głos", if (mikBt.isChecked) "mikrofon słuchawek: włączony" else "mikrofon telefonu") { pokaz("mik") }
+        wiersz("🎙", "Mikrofon i głos", Mikrofon.urzadzenie(this)?.let { "słuchawki: " + (it.productName ?: "Bluetooth") } ?: "Nie ma sparowanych słuchawek") { pokaz("mik") }
         wiersz("👂", "Czuwanie przy wyłączonym ekranie", "uprawnienia i bateria") { pokaz("czuwanie") }
         wiersz("🔒", "Prywatność notatek", if (notatkiAi.isChecked) "notatki wysyłane do AI" else "notatki tylko w telefonie") { pokaz("prywatnosc") }
         wiersz("📱", "Aplikacje na telefonie", "nawigacja, muzyka") { pokaz("apki") }
@@ -85,6 +86,12 @@ class UstawieniaActivity : Activity() {
         zam.setTextColor(TEKST2)
         zam.setPadding(dp(4), dp(14), 0, 0)
         menuKol.addView(zam)
+    }
+
+    private fun odswiezSluchawki() {
+        val d = Mikrofon.urzadzenie(this)
+        sluchawkiStatus.text = if (d != null) "🎧  Słuchawki: " + (d.productName?.toString()?.ifBlank { null } ?: "Bluetooth (bez nazwy)") + "\nPodłączone — Jimi użyje ich mikrofonu."
+        else "🎧  Nie ma sparowanych słuchawek.\nJimi używa mikrofonu i głośnika telefonu."
     }
 
     private fun dostawcyStatus(): String {
@@ -152,6 +159,12 @@ class UstawieniaActivity : Activity() {
         }
         // Mikrofon
         dzial("mik", "🎙  Mikrofon i głos") { k ->
+            sluchawkiStatus.textSize = 20f
+            sluchawkiStatus.setTextColor(Color.WHITE)
+            sluchawkiStatus.setPadding(dp(16), dp(16), dp(16), dp(16))
+            sluchawkiStatus.background = tlo(KAFEL)
+            odswiezSluchawki()
+            k.addView(sluchawkiStatus)
             mikBt.text = "Gdy słuchawki Bluetooth są podłączone, słuchaj przez ich mikrofon i mów do nich"
             styl(mikBt)
             mikBt.isChecked = Ustawienia.mikrofonSluchawek(this)
@@ -200,6 +213,18 @@ class UstawieniaActivity : Activity() {
         val k = LinearLayout(this)
         k.orientation = LinearLayout.VERTICAL
         k.setPadding(dp(16), dp(12), dp(16), dp(24))
+        val wroc = TextView(this)
+        wroc.text = "←  Wróć"
+        wroc.textSize = 20f
+        wroc.setTypeface(null, Typeface.BOLD)
+        wroc.setTextColor(Color.WHITE)
+        wroc.gravity = Gravity.CENTER_VERTICAL
+        wroc.setPadding(dp(16), dp(14), dp(16), dp(14))
+        wroc.background = tlo(Color.parseColor("#2A6FA8"))
+        wroc.setOnClickListener { pokaz(null) }
+        val lpw = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lpw.bottomMargin = dp(12)
+        k.addView(wroc, lpw)
         val t = TextView(this)
         t.text = tytul
         t.textSize = 26f
@@ -221,6 +246,7 @@ class UstawieniaActivity : Activity() {
             odswiezMenu()
             kontener.addView(dzialy["__menu"]!!.widok)
         } else {
+            if (id == "mik") odswiezSluchawki()
             val w = dzialy[id]!!.widok
             (w.parent as? ViewGroup)?.removeView(w)
             kontener.addView(w)
@@ -230,6 +256,11 @@ class UstawieniaActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (otwarty != null) pokaz(null) else { zapisz(); super.onBackPressed() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (otwarty == "mik") odswiezSluchawki()
     }
 
     override fun onPause() {
