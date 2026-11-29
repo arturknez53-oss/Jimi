@@ -125,6 +125,14 @@ class ObdActivity : Activity() {
         return b
     }
 
+    /** Pojedynczy kafelek o szerokości połowy ekranu. */
+    private fun polowaSama(b: Button): LinearLayout {
+        b.layoutParams = polowa()
+        val sp = View(this)
+        sp.layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+        return rzad(b, sp)
+    }
+
     private fun rzad(vararg v: View): LinearLayout {
         val r = LinearLayout(this)
         r.orientation = LinearLayout.HORIZONTAL
@@ -692,7 +700,7 @@ class ObdActivity : Activity() {
                 v.dystansKm = dystansM / 1000.0
                 licznik = v
                 zawartosc.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(480)))
-                zawartosc.addView(przycisk("Zeruj dystans i spalanie") {
+                zawartosc.addView(polowaSama(przycisk("Zeruj dystans i spalanie") {
                     AlertDialog.Builder(this).setTitle("Wyzerować dystans i średnie spalanie?")
                         .setPositiveButton("Zeruj") { _, _ ->
                             dystansM = 0.0
@@ -700,7 +708,7 @@ class ObdActivity : Activity() {
                             Ustawienia.zapisz(this, "licznik_m", "0")
                             Ustawienia.zapisz(this, "licznik_ml", "0")
                         }.setNegativeButton("Anuluj", null).show()
-                })
+                }))
                 if (Obd.polaczony) zacznijOdswiezanie()
             }
             "wykres" -> {
@@ -708,7 +716,7 @@ class ObdActivity : Activity() {
                     zawartosc.addView(tekstWiersz("Połącz się z adapterem."))
                     return
                 }
-                zawartosc.addView(przycisk("Wybierz parametr") { wybierzPid() })
+                zawartosc.addView(polowaSama(przycisk("Wybierz parametr") { wybierzPid() }))
                 val w = WykresView(this)
                 wykres = w
                 zawartosc.addView(w, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(300)))
