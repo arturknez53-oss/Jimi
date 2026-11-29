@@ -67,6 +67,27 @@ object Garmin {
         return sb.toString()
     }
 
+    /** Podsumowanie kilku aktywności z jednego dnia (jak w CM5). */
+    fun opisDnia(l: List<GarminKlient.Aktywnosc>): String {
+        val km = l.sumOf { it.km }
+        val s = l.sumOf { it.czasS }
+        val ruch = l.sumOf { it.ruchS }
+        val v = if (ruch > 0) km * 1000.0 / ruch else 0.0
+        val tetno = l.filter { it.tetnoSr > 0 }
+        val waga = tetno.sumOf { it.czasS }
+        val sr = if (waga > 0) tetno.sumOf { it.tetnoSr * it.czasS } / waga else 0.0
+        val sb = StringBuilder()
+        sb.append("AKTYWNOŚCI: ").append(l.size).append("\n")
+        sb.append("DYSTANS: ").append(String.format(Locale.US, "%.2f", km)).append(" km\n")
+        sb.append("CZAS: ").append(czas(s)).append("\n")
+        sb.append("TEMPO: ").append(tempo(v)).append("\n")
+        sb.append("PRĘDKOŚĆ: ").append(f1(v * 3.6)).append(" km/h\n")
+        if (sr > 0) sb.append("TĘTNO: ").append(Math.round(sr)).append(" bpm (max ").append(Math.round(l.maxOf { it.tetnoMaks })).append(")\n")
+        sb.append("PRZEWYŻSZENIE: ").append(Math.round(l.sumOf { it.przewyzszenieM })).append(" m\n")
+        sb.append("KALORIE: ").append(Math.round(l.sumOf { it.kalorie })).append(" kcal")
+        return sb.toString()
+    }
+
     fun tytulAktywnosci(a: GarminKlient.Aktywnosc): String =
         (if (a.miejsce.isNotBlank()) a.miejsce + " " else "") + a.typPl() + " – " + a.start
 

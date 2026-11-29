@@ -25,6 +25,8 @@ class MapaView(c: Context) : View(c) {
     private var srodekY = 0.0
     private var trasy: List<List<Pair<Double, Double>>> = emptyList()
 
+    fun kolor(nr: Int): Int = paleta[nr % paleta.size]
+
     private val pamiec = object : LruCache<String, Bitmap>(120) {}
     private val pobierane = HashSet<String>()
     private val watki = Executors.newFixedThreadPool(4)
@@ -34,6 +36,7 @@ class MapaView(c: Context) : View(c) {
         strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND
     }
     private val kropka = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paleta = intArrayOf(Color.parseColor("#D32F2F"), Color.parseColor("#1E4FBF"), Color.parseColor("#2E7D32"), Color.parseColor("#F57C00"), Color.parseColor("#7B1FA2"), Color.parseColor("#00838F"))
     private val podpis = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#444444"); textSize = 10f * gestosc }
 
     private val szczypanie = ScaleGestureDetector(c, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -151,7 +154,9 @@ class MapaView(c: Context) : View(c) {
                 c.drawBitmap(b, null, android.graphics.RectF(px, py, px + bok, py + bok), null)
             }
         }
-        for (t in trasy) {
+        for ((nr, t) in trasy.withIndex()) {
+            val kol = paleta[nr % paleta.size]
+            linia.color = kol
             val sciezka = Path()
             var pierwszy = true
             for ((la, lo) in t) {
@@ -161,10 +166,15 @@ class MapaView(c: Context) : View(c) {
             }
             c.drawPath(sciezka, linia)
             val a = t.first(); val z = t.last()
-            kropka.color = Color.parseColor("#2E7D32")
-            c.drawCircle(((sx(a.second) - lewy) * skala).toFloat(), ((sy(a.first) - gorny) * skala).toFloat(), 6f * gestosc, kropka)
-            kropka.color = Color.parseColor("#C62828")
-            c.drawCircle(((sx(z.second) - lewy) * skala).toFloat(), ((sy(z.first) - gorny) * skala).toFloat(), 6f * gestosc, kropka)
+            kropka.color = Color.WHITE
+            val ax = ((sx(a.second) - lewy) * skala).toFloat(); val ay = ((sy(a.first) - gorny) * skala).toFloat()
+            val zx = ((sx(z.second) - lewy) * skala).toFloat(); val zy = ((sy(z.first) - gorny) * skala).toFloat()
+            val r = 7f * gestosc
+            c.drawRect(ax - r - 2, ay - r - 2, ax + r + 2, ay + r + 2, kropka)
+            c.drawCircle(zx, zy, r + 2, kropka)
+            kropka.color = kol
+            c.drawRect(ax - r, ay - r, ax + r, ay + r, kropka)
+            c.drawCircle(zx, zy, r, kropka)
         }
         c.drawText("© OpenStreetMap", 6f * gestosc, height - 6f * gestosc, podpis)
     }

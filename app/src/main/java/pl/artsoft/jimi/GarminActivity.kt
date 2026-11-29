@@ -47,6 +47,8 @@ class GarminActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var tytulAkt: TextView
     private lateinit var ramka: LinearLayout
+    private lateinit var tabelaDnia: LinearLayout
+    private lateinit var legenda: TextView
     private lateinit var ramkaL: TextView
     private lateinit var ramkaP: TextView
 
@@ -215,7 +217,24 @@ class GarminActivity : Activity() {
         val lpRamki = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START)
         lpRamki.setMargins(dp(6), 0, 0, dp(22))
         ramaMapy.addView(ramka, lpRamki)
+        legenda = TextView(this)
+        legenda.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f)
+        legenda.setTextColor(Color.WHITE)
+        legenda.setPadding(dp(8), dp(4), dp(8), dp(4))
+        val tloLeg = GradientDrawable()
+        tloLeg.setColor(Color.parseColor("#B0000000"))
+        tloLeg.cornerRadius = dp(6).toFloat()
+        legenda.background = tloLeg
+        legenda.visibility = View.GONE
+        val lpLeg = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START)
+        lpLeg.setMargins(dp(6), dp(6), 0, 0)
+        ramaMapy.addView(legenda, lpLeg)
         trescAkt.addView(ramaMapy, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        tabelaDnia = LinearLayout(this)
+        tabelaDnia.orientation = LinearLayout.VERTICAL
+        tabelaDnia.setBackgroundColor(Color.parseColor("#0E1014"))
+        tabelaDnia.visibility = View.GONE
+        trescAkt.addView(tabelaDnia, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val dol = rzad(kafel("+", false) { mapa.zmien(1) }, kafel("−", false) { mapa.zmien(-1) },
             kafel("Dopasuj do trasy", false) { mapa.dopasuj() })
         dol.setPadding(0, dp(6), 0, 0)
@@ -363,12 +382,47 @@ class GarminActivity : Activity() {
             ustawRamke(Garmin.opisAktywnosci(a))
             kafelAktywnosc.text = "Aktywność ▾"
         } else {
-            tytulAkt.text = lista[0].dzien + " – " + lista.size + " aktywności"
-            val km = lista.sumOf { it.km }
-            val s = lista.sumOf { it.czasS }
-            val kal = lista.sumOf { it.kalorie }
-            ustawRamke("DYSTANS: " + Garmin.f1(km) + " km\nCZAS: " + Math.round(s / 60.0) + " min\nKALORIE: " + Math.round(kal) + " kcal")
+            tytulAkt.text = lista[0].dzien + " (" + mnoga(lista.size) + ")"
+            ustawRamke(Garmin.opisDnia(lista))
             kafelAktywnosc.text = "Aktywność ▾"
+        }
+        legenda.visibility = View.GONE
+        tabelaDnia.removeAllViews()
+        tabelaDnia.visibility = View.GONE
+        if (lista.size > 1) {
+            val sp = android.text.SpannableStringBuilder()
+            for ((i, x) in lista.withIndex()) {
+                if (i > 0) sp.append("\n")
+                val p = sp.length
+                sp.append("■ ")
+                sp.setSpan(android.text.style.ForegroundColorSpan(mapa.kolor(i)), p, p + 1, 0)
+                sp.append(x.start.substring(11, 16) + " " + (if (x.miejsce.isNotBlank()) x.miejsce + " " else "") + x.typPl())
+            }
+            legenda.text = sp
+            legenda.visibility = View.VISIBLE
+            for ((i, x) in lista.withIndex()) {
+                val w = LinearLayout(this)
+                w.orientation = LinearLayout.HORIZONTAL
+                w.setPadding(dp(6), dp(4), dp(6), dp(4))
+                fun kom(t: CharSequence, waga: Float): TextView {
+                    val v = TextView(this)
+                    v.text = t
+                    v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f)
+                    v.setTextColor(Color.WHITE)
+                    v.maxLines = 1
+                    v.ellipsize = TextUtils.TruncateAt.END
+                    v.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, waga)
+                    return v
+                }
+                val g = android.text.SpannableStringBuilder("■ " + x.start.substring(11, 16))
+                g.setSpan(android.text.style.ForegroundColorSpan(mapa.kolor(i)), 0, 1, 0)
+                w.addView(kom(g, 1.3f))
+                w.addView(kom(x.typPl().let { (if (x.miejsce.isNotBlank()) x.miejsce + " " else "") + it + " (" + Garmin.typStat(x.typ) + ")" }, 3.2f))
+                w.addView(kom(Garmin.f1(x.km) + " km", 1.2f))
+                w.addView(kom(Garmin.czas(x.czasS), 1.5f))
+                tabelaDnia.addView(w)
+            }
+            tabelaDnia.visibility = View.VISIBLE
         }
         status.text = "Pobieram trasę…"
         mapa.ustawTrasy(emptyList())
