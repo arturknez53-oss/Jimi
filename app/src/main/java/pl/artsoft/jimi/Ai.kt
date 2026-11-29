@@ -136,8 +136,52 @@ object Ai {
         return sb.toString()
     }
 
-    /** Gemini natywnie, z wyszukiwaniem Google (podaje źródła). Gdy wyszukiwanie zostanie odrzucone (400), próbuje bez niego. */
-    private fun zapytajGemini(d: Dostawca, historia: List<Wiad>): Pair<String, List<String>> {
+    /** Model znaleziony automatycznie, gdy ustawiony (lub domyślny) nie istnieje (błąd 404). */
+    @Volatile
+    private var modelGeminiAuto: String? = null
+
+    /** Pyta Google o listę modeli i wybiera najnowszy stabilny „flash” obsługujący generateContent. */
+    private fun znajdzModelGemini(d: Dostawca): String? {
+        val p = URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200").openConnection() as HttpURLConnection
+        try {
+            p.connectTimeout = 15000
+            p.readTimeout = 20000
+            p.setRequestProperty("x-goog-api-key", d.klucz)
+            if (p.responseCode !in 200..299) return null
+            val lista = JSONObject(p.inputStream.bufferedReader().readText()).optJSONArray("models") ?: return null
+            var najlepszy: String? = null
+            var wersja = -1.0
+            for (i in 0 until lista.length()) {
+                val m = lista.getJSONObject(i)
+                val nazwa = m.optString("name").removePrefix("models/")
+                val metody = m.optJSONArray("supportedGenerationMethods")?.toString() ?: ""
+                if (!metody.contains("generateContent")) continue
+                if (!nazwa.startsWith("gemini-") || !nazwa.contains("flash")) continue
+                if (listOf("lite", "image", "tts", "audio", "live", "embedding", "exp", "preview", "thinking", "latest").any { nazwa.contains(it) }) continue
+                val w = Regex("gemini-(\\d+(?:\\.\\d+)?)").find(nazwa)?.groupValues?.get(1)?.toDoubleOrNull() ?: continue
+                if (w > wersja || (w == wersja && nazwa.length < (najlepszy?.length ?: 999))) { wersja = w; najlepszy = nazwa }
+            }
+            return najlepszy
+        } finally {
+            p.disconnect()
+        }
+    }
+
+    /** Gemini natywnie, z wyszukiwaniem Google (podaje źródła). Przy 400/429 ponawia bez wyszukiwania, przy 404 szuka istniejącego modelu. */
+    private fun zapytajGemini(d0: Dostawca, historia: List<Wiad>): Pair<String, List<String>> {
+        var d = d0
+        modelGeminiAuto?.let { d = Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, it) }
+        return try {
+            zapytajGeminiPoBledach(d, historia)
+        } catch (e: BladAi) {
+            if (e.kod != 404) throw e
+            val nowy = znajdzModelGemini(d0) ?: throw e
+            modelGeminiAuto = nowy
+            zapytajGeminiPoBledach(Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, nowy), historia)
+        }
+    }
+
+    private fun zapytajGeminiPoBledach(d: Dostawca, historia: List<Wiad>): Pair<String, List<String>> {
         return try {
             zapytajGeminiRaz(d, historia, true)
         } catch (e: BladAi) {
