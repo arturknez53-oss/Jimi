@@ -95,7 +95,7 @@ class ObdActivity : Activity() {
     }
 
     private fun polowa(): LinearLayout.LayoutParams {
-        val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        val lp = LinearLayout.LayoutParams(0, dp(62), 1f)
         lp.rightMargin = dp(8)
         lp.bottomMargin = dp(8)
         return lp
