@@ -228,8 +228,33 @@ class MainActivity : Activity() {
         wyslij(tekst)
     }
 
+    @Volatile private var generacja = 0
+
+    /** „Stop”: przerywa czytanie, trwające pytanie do AI, radio, TV i muzykę. */
+    private fun stopWszystko() {
+        generacja++
+        tts?.stop()
+        try { Odtwarzacz.stop() } catch (e: Exception) { }
+        try {
+            val a = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+            if (a.isMusicActive) {
+                a.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE))
+                a.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE))
+            }
+        } catch (e: Exception) { }
+        if (zajety && historia.isNotEmpty() && historia.last().rola == "user") historia.removeAt(historia.size - 1)
+        zajety = false
+        nasluch?.wznow()
+    }
+
     private fun wyslij(tekst: String) {
         if (tekst.isBlank()) return
+        if (Regex("^(?:jimi )?(?:stop|przerwij|anuluj|przestan|cisza)$").matches(Tekst.norm(tekst).trim())) {
+            dodajBabelek(tekst, true)
+            dodajBabelek("Przerwano.", false)
+            stopWszystko()
+            return
+        }
         if (zajety) {
             Toast.makeText(this, "Chwileczkę, jeszcze odpowiadam…", Toast.LENGTH_SHORT).show()
             return
@@ -250,12 +275,14 @@ class MainActivity : Activity() {
         Ai.dodatek = if (Ustawienia.notatkiDlaAi(this)) Pamiec.kontekst(this) else ""
 
         val app = applicationContext
+        val g = ++generacja
         Thread {
             try {
                 // najpierw programy lokalne (radio, muzyka, TV, dowcipy, tłumacz, dane…), bez AI i bez limitów
                 val lokalna = Moduly.sprobuj(app, tekst)
                 if (lokalna != null) {
                     runOnUiThread {
+                        if (g != generacja) { czekaj.text = "Przerwano."; return@runOnUiThread }
                         czekaj.text = lokalna
                         historia.add(Wiad("assistant", lokalna))
                         dodajPodpis("Wykonano w telefonie (bez AI)")
@@ -268,6 +295,7 @@ class MainActivity : Activity() {
                 val w = Akcje.wyodrebnij(o.tekst)
                 val pokaz = if (w.tekst.isBlank() && w.akcje.isNotEmpty()) "Dobrze." else w.tekst
                 runOnUiThread {
+                    if (g != generacja) { czekaj.text = "Przerwano."; return@runOnUiThread }
                     czekaj.text = pokaz
                     historia.add(Wiad("assistant", pokaz))
                     var podpis = "Odpowiedział: " + o.dostawca
@@ -280,6 +308,7 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
+                    if (g != generacja) { czekaj.text = "Przerwano."; return@runOnUiThread }
                     czekaj.text = e.message ?: "Nie udało się uzyskać odpowiedzi."
                     if (historia.isNotEmpty() && historia.last().rola == "user") historia.removeAt(historia.size - 1)
                     zajety = false
