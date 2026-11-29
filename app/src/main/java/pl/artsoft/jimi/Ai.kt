@@ -145,52 +145,54 @@ object Ai {
 
     fun modelAuto(): String? = modelGeminiAuto
 
-    /** Pyta Google o listę modeli i wybiera najnowszy stabilny „flash” obsługujący generateContent. */
-    private fun znajdzModelGemini(d: Dostawca, wyklucz: String? = null, zLite: Boolean = false): String? {
+    /** Pyta Google o listę modeli „flash” obsługujących generateContent: od najnowszych, zwykłe przed lekkimi. */
+    private fun modeleGemini(d: Dostawca): List<String> {
         val p = URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200").openConnection() as HttpURLConnection
         try {
-            p.connectTimeout = 15000
-            p.readTimeout = 20000
+            p.connectTimeout = 10000
+            p.readTimeout = 15000
             p.setRequestProperty("x-goog-api-key", d.klucz)
-            if (p.responseCode !in 200..299) return null
-            val lista = JSONObject(p.inputStream.bufferedReader().readText()).optJSONArray("models") ?: return null
-            var najlepszy: String? = null
-            var wersja = -1.0
+            if (p.responseCode !in 200..299) return emptyList()
+            val lista = JSONObject(p.inputStream.bufferedReader().readText()).optJSONArray("models") ?: return emptyList()
+            val wynik = ArrayList<Triple<String, Double, Boolean>>()
             for (i in 0 until lista.length()) {
                 val m = lista.getJSONObject(i)
                 val nazwa = m.optString("name").removePrefix("models/")
                 val metody = m.optJSONArray("supportedGenerationMethods")?.toString() ?: ""
                 if (!metody.contains("generateContent")) continue
                 if (!nazwa.startsWith("gemini-") || !nazwa.contains("flash")) continue
-                if (nazwa == wyklucz) continue
                 if (listOf("image", "tts", "audio", "live", "embedding", "exp", "preview", "thinking", "latest").any { nazwa.contains(it) }) continue
-                if (!zLite && nazwa.contains("lite")) continue
                 val w = Regex("gemini-(\\d+(?:\\.\\d+)?)").find(nazwa)?.groupValues?.get(1)?.toDoubleOrNull() ?: continue
-                if (w > wersja || (w == wersja && nazwa.length < (najlepszy?.length ?: 999))) { wersja = w; najlepszy = nazwa }
+                wynik.add(Triple(nazwa, w, nazwa.contains("lite")))
             }
-            return najlepszy
+            return wynik.sortedWith(compareBy<Triple<String, Double, Boolean>> { it.third }.thenByDescending { it.second }).map { it.first }
         } finally {
             p.disconnect()
         }
     }
 
-    /** Gemini natywnie, z wyszukiwaniem Google (podaje źródła). Przy 400/429 ponawia bez wyszukiwania, przy 404 szuka istniejącego modelu. */
+    /** Gemini z wyszukiwaniem Google. Gdy model zawodzi (404, 429, 5xx, timeout), próbuje do trzech innych modeli i zapamiętuje działający. */
     private fun zapytajGemini(d0: Dostawca, historia: List<Wiad>): Pair<String, List<String>> {
         var d = d0
         modelGeminiAuto?.let { d = Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, it) }
-        return try {
-            zapytajGeminiPoBledach(d, historia)
+        val blad: Exception = try {
+            return zapytajGeminiPoBledach(d, historia)
         } catch (e: BladAi) {
-            if (e.kod in 500..599 || e.kod == 429) {
-                // model przeciążony: spróbuj innego modelu Gemini (też lekkiego)
-                val inny = znajdzModelGemini(d0, d.model, true) ?: throw e
-                return try { zapytajGeminiPoBledach(Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, inny), historia) } catch (e2: BladAi) { throw e }
-            }
-            if (e.kod != 404) throw e
-            val nowy = znajdzModelGemini(d0) ?: throw e
-            modelGeminiAuto = nowy
-            zapytajGeminiPoBledach(Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, nowy), historia)
+            if (e.kod == 401 || e.kod == 403) throw e
+            e
+        } catch (e: IOException) {
+            e
         }
+        val inne = try { modeleGemini(d0).filter { it != d.model } } catch (e: Exception) { emptyList() }
+        for (m in inne.take(3)) {
+            try {
+                val r = zapytajGeminiRaz(Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, m), historia, false)
+                if (r.first.isNotBlank()) { modelGeminiAuto = m; return r }
+            } catch (e: BladAi) {
+            } catch (e: IOException) {
+            }
+        }
+        throw blad
     }
 
     private fun zapytajGeminiPoBledach(d: Dostawca, historia: List<Wiad>): Pair<String, List<String>> {
