@@ -69,7 +69,7 @@ class Nasluch(
         val strumienie = ArrayList<Int>()
         strumienie.add(AudioManager.STREAM_SYSTEM)
         strumienie.add(AudioManager.STREAM_NOTIFICATION)
-        if (!dzwiek.isMusicActive) strumienie.add(AudioManager.STREAM_MUSIC)
+        if (!dzwiek.isMusicActive && Odtwarzacz.stan == "stop") strumienie.add(AudioManager.STREAM_MUSIC)
         for (st in strumienie) {
             try {
                 if (!dzwiek.isStreamMute(st)) {

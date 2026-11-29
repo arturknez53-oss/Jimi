@@ -105,6 +105,12 @@ object Odtwarzacz {
             } catch (e: Exception) {
                 // bez usługi gra dalej, tylko bez powiadomienia
             }
+            // nasłuch mógł wyciszyć strumień muzyki (żeby nie piszczał) - radio musi go odblokować
+            try {
+                val am = app.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                if (am.isStreamMute(android.media.AudioManager.STREAM_MUSIC))
+                    am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, 0)
+            } catch (e: Exception) { }
             val p = gracz(app)
             stacja = nazwa
             teraz = ""
