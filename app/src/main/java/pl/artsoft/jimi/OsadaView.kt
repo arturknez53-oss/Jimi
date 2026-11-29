@@ -230,11 +230,11 @@ class OsadaView(c: Context) : View(c) {
             path.reset(); romb(sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 32f * z + 0.7f, 16f * z + 0.4f); cv.drawPath(path, pt)
         }
         // las wokol mapy (dekoracja) - ciemna trawa
-        val rx0 = Math.floor(xs.min().toDouble()).toInt() - 1; val rx1 = Math.ceil(xs.max().toDouble()).toInt() + 1
-        val ry0 = Math.floor(ys.min().toDouble()).toInt() - 1; val ry1 = Math.ceil(ys.max().toDouble()).toInt() + 1
+        val qx0 = Math.floor(xs.min().toDouble()).toInt() - 1; val qx1 = Math.ceil(xs.max().toDouble()).toInt() + 1
+        val qy0 = Math.floor(ys.min().toDouble()).toInt() - 1; val qy1 = Math.ceil(ys.max().toDouble()).toInt() + 1
         pt.style = Paint.Style.FILL
         val poza = ArrayList<Int>()
-        for (y in ry0..ry1) for (x in rx0..rx1) {
+        for (y in qy0..qy1) for (x in qx0..qx1) {
             if (x in 0..47 && y in 0..47) continue
             if (x < -14 || x > 61 || y < -14 || y > 61) continue
             val h = hasz(x, y) % 7 - 3
