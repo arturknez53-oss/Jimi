@@ -225,25 +225,36 @@ class ObdActivity : Activity() {
         pasekMenu.addView(rzadMenu)
         korzen.addView(pasekMenu)
 
-        val baner = LinearLayout(this)
-        baner.orientation = LinearLayout.VERTICAL
-        baner.setPadding(dp(12), dp(8), dp(12), dp(8))
-        baner.background = android.graphics.drawable.GradientDrawable(
+        val baner = android.widget.FrameLayout(this)
+        val foto = android.widget.ImageView(this)
+        foto.setImageResource(R.drawable.baner_obd)
+        foto.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+        baner.addView(foto, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val cien = View(this)
+        cien.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.parseColor("#1F3A2E"), Color.parseColor("#2A3B3F"), Color.parseColor("#16202A"))
+            intArrayOf(Color.parseColor("#B0000000"), Color.parseColor("#00000000"))
         )
+        baner.addView(cien, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val napisy = LinearLayout(this)
+        napisy.orientation = LinearLayout.VERTICAL
+        napisy.setPadding(dp(12), dp(10), dp(12), dp(10))
         val bt = TextView(this)
         bt.text = "OBDscan 1.1"
         bt.textSize = 22f
         bt.setTypeface(null, Typeface.BOLD)
         bt.setTextColor(Color.WHITE)
-        baner.addView(bt)
+        bt.setShadowLayer(6f, 0f, 0f, Color.BLACK)
+        napisy.addView(bt)
         val bp = TextView(this)
         bp.text = "Suzuki Grand Vitara II (2005–2015)"
         bp.textSize = 12f
         bp.setTextColor(Color.WHITE)
-        baner.addView(bp)
-        korzen.addView(baner)
+        bp.setShadowLayer(6f, 0f, 0f, Color.BLACK)
+        napisy.addView(bp)
+        baner.addView(napisy, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        baner.minimumHeight = dp(76)
+        korzen.addView(baner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(76)))
 
         stan = TextView(this)
         stan.textSize = 15f
