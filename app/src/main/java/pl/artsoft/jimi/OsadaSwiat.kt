@@ -72,7 +72,7 @@ object Osada {
         "strzelnica" to OTB("Strzelnica", 3, 3, 300, 1f, 6, 30, mapOf("drewno" to 150, "kamien" to 30), emptyList(), false, "badania: łucznicy")
     )
     val MENU_BUDOWY = listOf("dom", "spichlerz", "farma", "koszary", "wieza", "kuznia", "strzelnica")
-    val SZYB = mapOf("jedzenie" to 1.0f, "drewno" to 0.9f, "kamien" to 0.7f, "zloto" to 0.6f, "farma" to 0.5f)
+    val SZYB = mapOf("jedzenie" to 1.0f, "drewno" to 0.9f, "kamien" to 0.7f, "zloto" to 0.6f, "farma" to 0.5f, "zwierzyna" to 1.2f, "ryby" to 1.0f)
     val ILE = mapOf("drewno" to 100f, "jedzenie" to 100f, "kamien" to 200f, "zloto" to 300f)
 
     class Poziom(val nazwa: String, val wies: Int, val koszaryWies: Int, val koszary: Int, val farmy: Int, val wieze: Int,
@@ -82,6 +82,8 @@ object Osada {
         "sredni" to Poziom("Średni", 14, 8, 1, 3, 1, 330, 120, 6, 2, 1.0f, 180),
         "trudny" to Poziom("Trudny", 20, 7, 2, 4, 2, 240, 90, 8, 3, 1.25f, 90)
     )
+
+    fun nosiTyp(t: String) = if (t == "zwierzyna" || t == "ryby") "jedzenie" else t
 
     fun odlProst(x: Float, y: Float, bx: Int, by: Int, w: Int, h: Int): Float {
         val dx = Math.max(Math.max(bx - x, 0f), x - (bx + w))
@@ -188,6 +190,17 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         for (k in 0 until 9) plama(r, 4 + r.nextInt(40), 3 + r.nextInt(30), 14 + r.nextInt(14), "drewno", 100f)
         plama(r, 13, 4, 12, "drewno", 100f)
         plama(r, 4, 14, 10, "drewno", 100f)
+        // zwierzyna na lace i ryby w wodzie
+        var k = 0; var g = 0
+        while (k < 14 && g < 400) { g++; val a = 2 + r.nextInt(44); val b = 2 + r.nextInt(44); if (!przyBazie(a, b, 2) && wolne(a, b)) { poloz(a, b, "zwierzyna", 150f); k++ } }
+        k = 0; g = 0
+        while (k < 10 && g < 800) {
+            g++; val a = r.nextInt(48); val b = r.nextInt(48)
+            if (ter[i(a, b)].toInt() == 1 && zasId[i(a, b)] == 0 && !przyBazie(a, b, 1)) {
+                for ((p, q) in listOf(Pair(a, b), odb(a, b))) if (ter[i(p, q)].toInt() == 1 && zasId[i(p, q)] == 0) { val id = nastId++; zasoby[id] = OZas(id, "ryby", p, q, 200f); zasId[i(p, q)] = id }
+                k++
+            }
+        }
         // czysta przestrzen wokol baz
         for (c in 0 until Osada.N) { val x = c % Osada.SZER; val y = c / Osada.SZER; if (przyBazie(x, y, 0)) { ter[c] = 0 } }
     }
@@ -282,7 +295,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
 
     fun rozkazZbieraj(ids: List<Int>, idZas: Int) {
         val z = zasoby[idZas] ?: return
-        for (id in ids) { val u = jedn[id] ?: continue; if (u.typ != "wiesniak") continue; u.rozkaz = 2; u.cel = idZas; u.typZ = z.typ; u.faza = if (u.ile > 0 && u.nosi == z.typ && u.ile >= Osada.POJ) 1 else 0; u.sciezka.clear(); if (u.nosi != z.typ) { u.nosi = ""; u.ile = 0f } }
+        for (id in ids) { val u = jedn[id] ?: continue; if (u.typ != "wiesniak") continue; u.rozkaz = 2; u.cel = idZas; u.typZ = z.typ; val nt = Osada.nosiTyp(z.typ); u.faza = if (u.ile > 0 && u.nosi == nt && u.ile >= Osada.POJ) 1 else 0; u.sciezka.clear(); if (u.nosi != nt) { u.nosi = ""; u.ile = 0f } }
     }
 
     fun robotnicyFarmy(idB: Int) = jedn.values.count { it.rozkaz == 6 && it.cel == idB }
@@ -515,9 +528,9 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
             val w = if (farma) fb!!.w else 1; val h = if (farma) fb!!.h else 1
             if (Osada.odlProst(u.x, u.y, bx, by, w, h) <= 1.0f) {
                 u.sciezka.clear()
-                val rate = (if (farma) Osada.SZYB["farma"]!! else Osada.SZYB[zr!!.typ]!!) * Osada.DT * (mod[u.dr].zbior[if (farma) "farma" else zr!!.typ] ?: 1f) * (if (u.dr == 1) Osada.POZIOMY[poziom]!!.premia else 1f)
+                val rate = (if (farma) Osada.SZYB["farma"]!! else Osada.SZYB[zr!!.typ]!!) * Osada.DT * (mod[u.dr].zbior[if (farma) "farma" else Osada.nosiTyp(zr!!.typ)] ?: 1f) * (if (u.dr == 1) Osada.POZIOMY[poziom]!!.premia else 1f)
                 val ile = if (farma) rate else Math.min(rate, zr!!.ile)
-                u.ile += ile; u.nosi = u.typZ
+                u.ile += ile; u.nosi = Osada.nosiTyp(u.typZ)
                 if (!farma) { zr!!.ile -= ile; if (zr.ile <= 0f) usunZasob(zr) }
                 if (u.ile >= Osada.POJ) u.faza = 1
             } else if (u.sciezka.isEmpty()) { if (!idzObok(u, bx, by, w, h)) idleNaCel(u) }
