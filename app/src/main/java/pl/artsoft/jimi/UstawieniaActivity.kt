@@ -152,11 +152,11 @@ class UstawieniaActivity : Activity() {
         }
         // Mikrofon
         dzial("mik", "🎙  Mikrofon i głos") { k ->
-            mikBt.text = "Słuchaj przez mikrofon słuchawek Bluetooth, gdy są podłączone"
+            mikBt.text = "Gdy słuchawki Bluetooth są podłączone, słuchaj przez ich mikrofon i mów do nich"
             styl(mikBt)
             mikBt.isChecked = Ustawienia.mikrofonSluchawek(this)
             k.addView(mikBt)
-            opis(k, "Po wyłączeniu Jimi słucha mikrofonem telefonu. W czasie słuchania słuchawki grają jakością rozmowy telefonicznej. Test: napisz w czacie „test mikrofonu”.")
+            opis(k, "Słuchawki podłączone: Jimi słucha przez ich mikrofon i odpowiada w słuchawkach, więc telefon może leżeć na stole. Słuchawek brak: używa mikrofonu i głośnika telefonu. Wymaga Androida 13 lub nowszego. W czasie słuchania słuchawki grają jakością rozmowy. Test: napisz w czacie „test mikrofonu”.")
         }
         // Czuwanie
         dzial("czuwanie", "👂  Czuwanie") { k ->

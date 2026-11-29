@@ -41,6 +41,23 @@ object Mikrofon {
         ui.postDelayed(zrob, 3000)
     }
 
+    /** Mikrofon podłączonych słuchawek Bluetooth (jest na liście tylko wtedy, gdy słuchawki są połączone w trybie rozmów). */
+    fun urzadzenie(c: Context): AudioDeviceInfo? {
+        val a = c.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        return a.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+        }
+    }
+
+    fun aktywny(): Boolean = wlaczony
+
+    /** Wołane przed każdym słuchaniem: włącza słuchawki, gdy się podłączyły, i wyłącza, gdy ich nie ma. */
+    fun zadbaj(c: Context) {
+        if (!Ustawienia.mikrofonSluchawek(c)) { if (wlaczony) uzyj(c, false); return }
+        val jest = urzadzenie(c) != null
+        if (jest && !wlaczony) uzyj(c, true) else if (!jest && wlaczony) uzyj(c, false)
+    }
+
     fun uzyj(c: Context, wlacz: Boolean) {
         if (!Ustawienia.mikrofonSluchawek(c)) return
         val a = c.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -48,6 +65,7 @@ object Mikrofon {
             if (wlacz) {
                 if (wlaczony) return
                 var ok = false
+                if (urzadzenie(c) == null) return
                 if (Build.VERSION.SDK_INT >= 31) {
                     val d = a.availableCommunicationDevices.firstOrNull {
                         it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET

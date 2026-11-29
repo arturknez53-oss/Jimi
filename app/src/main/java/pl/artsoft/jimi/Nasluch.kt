@@ -34,6 +34,7 @@ class Nasluch(
     private val ui = Handler(Looper.getMainLooper())
     private var rozpoznawacz: SpeechRecognizer? = null
     private var dziala = false
+    private var strumienBt: MikrofonBt? = null
     private var pauza = false
     var czuwa = false
         private set
@@ -103,6 +104,7 @@ class Nasluch(
 
     fun pauzuj() {
         pauza = true
+        zamknijStrumien()
         odcisz()
         ui.removeCallbacks(ponow)
         try { rozpoznawacz?.cancel() } catch (e: Exception) { }
@@ -154,6 +156,7 @@ class Nasluch(
             override fun onEvent(eventType: Int, params: Bundle?) {}
 
             override fun onResults(wyniki: Bundle?) {
+                zamknijStrumien()
                 val tekst = wyniki?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (!tekst.isNullOrBlank()) przetworz(tekst)
                 if (dziala && !pauza) {
@@ -163,6 +166,7 @@ class Nasluch(
             }
 
             override fun onError(blad: Int) {
+                zamknijStrumien()
                 if (!dziala || pauza) return
                 ui.removeCallbacks(ponow)
                 when (blad) {
@@ -184,7 +188,13 @@ class Nasluch(
         rozpoznawacz = r
     }
 
+    private fun zamknijStrumien() {
+        strumienBt?.zamknij()
+        strumienBt = null
+    }
+
     private fun zniszcz() {
+        zamknijStrumien()
         try { rozpoznawacz?.cancel() } catch (e: Exception) { }
         try { rozpoznawacz?.destroy() } catch (e: Exception) { }
         rozpoznawacz = null
@@ -207,6 +217,19 @@ class Nasluch(
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, akt.packageName)
         wycisz()
+        zamknijStrumien()
+        Mikrofon.zadbaj(akt)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && Mikrofon.aktywny()) {
+            // słuchawki Bluetooth: dźwięk z ich mikrofonu podajemy rozpoznawaniu sami
+            val s = MikrofonBt.otworz(akt)
+            if (s != null) {
+                strumienBt = s
+                i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, s.odczyt)
+                i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
+                i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, MikrofonBt.PROBKI)
+            }
+        }
         try {
             r.startListening(i)
         } catch (e: Exception) {
