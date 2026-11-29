@@ -61,7 +61,8 @@ object Moduly {
         KalendarzModul,
         WiedzaModul,
         DiagnozaModul,
-        ObdModul
+        ObdModul,
+        GarminModul
     )
 
     /** Próbuje wykonać polecenie lokalnie (bez AI). Zwraca odpowiedź albo null, gdy nic nie pasuje. Wątek tła. */

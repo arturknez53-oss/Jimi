@@ -76,6 +76,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".GarminActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".KomendyActivity"
             android:exported="false" />
 
