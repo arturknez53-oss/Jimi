@@ -55,7 +55,15 @@ class BiblioteczkaActivity : Activity() {
         Ksiazka("hrabia-monte-christo", "Hrabia Monte Christo", "Aleksander Dumas (ojciec)"),
         Ksiazka("kapitanowie-zuchy", "Kapitanowie zuchy", "Rudyard Kipling"),
         Ksiazka("sabatini-sokol-morski", "Sokół morski", "Rafael Sabatini"),
-        Ksiazka("salgari-czarny-korsarz", "Czarny Korsarz", "Emilio Salgari")
+        Ksiazka("salgari-czarny-korsarz", "Czarny Korsarz", "Emilio Salgari"),
+        Ksiazka("robinson-crusoe", "Robinson Crusoe", "Daniel Defoe"),
+        Ksiazka("przygody-tomka-sawyera", "Przygody Tomka Sawyera", "Mark Twain")
+    )
+
+    /** Książki dołączone do aplikacji (z półki na CM5): pierwszy akapit właściwego tekstu, żeby pominąć stronę tytułową. */
+    private val wbudowane = mapOf(
+        "w-80-dni-dookola-swiata" to 15, "20-000-mil-podmorskiej-zeglugi" to 883, "wyspa-skarbow" to 15,
+        "robinson-crusoe" to 14, "przygody-tomka-sawyera" to 15
     )
 
     private val glowny = Handler(Looper.getMainLooper())
@@ -87,6 +95,7 @@ class BiblioteczkaActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         wczytajWlasne()
+        kopiujWbudowane()
         tts = TextToSpeech(this) { st ->
             ttsGotowy = st == TextToSpeech.SUCCESS
             if (ttsGotowy) {
@@ -105,6 +114,16 @@ class BiblioteczkaActivity : Activity() {
         korzen.fitsSystemWindows = true
         setContentView(korzen)
         lista()
+    }
+
+    private fun kopiujWbudowane() {
+        for (slug in wbudowane.keys) {
+            val f = plik(slug)
+            if (f.exists()) continue
+            try {
+                assets.open("ksiazki/$slug.txt").use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+            } catch (e: Exception) { }
+        }
     }
 
     override fun onPause() {
@@ -341,7 +360,9 @@ class BiblioteczkaActivity : Activity() {
         if (!ttsGotowy) { Toast.makeText(this, "Mowa niegotowa.", Toast.LENGTH_SHORT).show(); return }
         val akapity = tresc.split(Regex("\n\\s*\n")).map { it.replace(Regex("\\s+"), " ").trim() }.filter { it.isNotEmpty() }
         val ch = ArrayList<String>()
+        val poczatkiAkapitow = ArrayList<Int>()
         for (a in akapity) {
+            poczatkiAkapitow.add(ch.size)
             var reszta = a
             while (reszta.length > 1500) {
                 var ciecie = reszta.lastIndexOf(". ", 1500)
@@ -353,7 +374,9 @@ class BiblioteczkaActivity : Activity() {
             if (reszta.isNotEmpty()) ch.add(reszta)
         }
         kawalki = ch
-        kawalekPoz = (Ustawienia.pobierz(this, "bib_poz_$slug").toIntOrNull() ?: 0).coerceIn(0, maxOf(0, ch.size - 1))
+        val zapisana = Ustawienia.pobierz(this, "bib_poz_$slug").toIntOrNull()
+        val start = zapisana ?: (wbudowane[slug]?.let { poczatkiAkapitow.getOrNull(it) } ?: 0)
+        kawalekPoz = start.coerceIn(0, maxOf(0, ch.size - 1))
         czytaj = true
         idSesji++
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

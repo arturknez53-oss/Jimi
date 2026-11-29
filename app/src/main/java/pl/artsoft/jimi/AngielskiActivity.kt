@@ -380,7 +380,6 @@ class AngielskiActivity : Activity() {
 
     private fun start(t: String) {
         tryb = t
-        com.let { }
         czysc()
         when (t) {
             "lekcja" -> startLekcji(false)
@@ -392,7 +391,6 @@ class AngielskiActivity : Activity() {
         }
         naglowek()
     }
-    private val com = Unit
 
     // ---------------- losowanie wpisów ----------------
     private fun losujWazony(l: Lek, wykluczony: Wp?): Wp {
@@ -569,14 +567,12 @@ class AngielskiActivity : Activity() {
         if (sesjaPoz >= sesja.size) { koniecSesji(false); return }
         val cw = sesja[sesjaPoz]
         val moze = typy.filter { mozna(it, cw.wp, cw.lek) }
-        var wybor = moze.filter { it != poprzedniTyp }.ifEmpty { moze }
-        if (mow0()) wybor = wybor.filter { true }
+        val wybor = moze.filter { it != poprzedniTyp }.ifEmpty { moze }
         val typ = if (wybor.isEmpty()) "wpisz" else wybor[rnd.nextInt(wybor.size)]
         poprzedniTyp = typ
         naglowek()
         pokazCw(typ, cw)
     }
-    private fun mow0() = false
 
     private fun wynikCw(cw: Cw, ok: Boolean, poprawna: String, czytaj: Boolean, liczOcena: Boolean = true) {
         if (liczOcena) ocen(cw.lek, cw.wp, ok)
@@ -746,7 +742,7 @@ class AngielskiActivity : Activity() {
                 notujNauke()
                 if (ok2) { sesjaDobre++; sesjaXp += 10; dodajXp(10) } else sesjaBezBledu = false
                 zapisz()
-                tresc.addView(srodek(if (ok2) komunikat("dobrze") else komunikat("zle", "pary"), 20f, if (ok2) "#7CE38B" else "#FF8A80"))
+                tresc.addView(srodek(if (ok2) komunikat("dobrze") else "Nie wszystkie pary były dobrze.", 20f, if (ok2) "#7CE38B" else "#FF8A80"))
                 dol.removeAllViews()
                 if (serca == 0) dol.addView(przycisk("Dalej ➤", 64) { koniecSesji(true) })
                 else { sesjaPoz++; dol.addView(przycisk("Dalej ➤", 64) { nastepneCw() }) }
