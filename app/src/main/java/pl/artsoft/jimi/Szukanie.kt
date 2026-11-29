@@ -149,6 +149,22 @@ object Szukanie {
         return sb.toString()
     }
 
+    /** Pytania, na które nie wolno zgadywać: program TV, godziny otwarcia. */
+    fun wymagaDanych(tekst: String): Boolean { val t = Tekst.norm(tekst); return tvnPytanie(t) || TELEWIZJA.containsMatchIn(t) || GODZINY.containsMatchIn(t) }
+
+    /** Test czytania programu TVN: pokazuje, co faktycznie wczytano (do diagnozy). */
+    fun testTvn(): String {
+        return try {
+            val html = pobierz("https://tvnturbo.pl/program-tv", 900_000)
+            val zAlt = html.replace(Regex("(?s)<(script|style|noscript)[^>]*>.*?</\\1>"), " ").replace(Regex("(?is)<img[^>]*alt=\"([^\"]*)\"[^>]*>"), " [$1] ")
+            val tekst = czysty(zAlt)
+            val znaczniki = Regex("\\[([^\\]]{2,30})\\]").findAll(tekst).map { it.groupValues[1] }.toList()
+            val pierwszy = Regex("\\d{2}:\\d{2}\\s*-\\s*\\d{2}:\\d{2}").find(tekst)?.range?.first ?: 0
+            "HTML: " + html.length + " znaków, tekst: " + tekst.length + ". Znaczniki [..]: " + znaczniki.distinct().take(12).joinToString(", ") +
+                ". Próbka od pierwszej godziny: " + tekst.substring(pierwszy, Math.min(tekst.length, pierwszy + 350)) + "\n---\n" + programTvn().take(600)
+        } catch (e: Exception) { "Błąd: " + (e.message ?: e.javaClass.simpleName) }
+    }
+
     /** Tekst z wynikami do dołączenia do pytania; pusty, gdy się nie udało. Wątek tła. */
     fun szukaj(pytanie: String, zwykleWyniki: Boolean = true): String {
         try {
