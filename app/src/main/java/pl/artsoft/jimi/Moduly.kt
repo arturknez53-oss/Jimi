@@ -60,6 +60,7 @@ object Moduly {
         TelefonModul,
         KalendarzModul,
         WiedzaModul,
+        DiagnozaModul,
         ObdModul
     )
 

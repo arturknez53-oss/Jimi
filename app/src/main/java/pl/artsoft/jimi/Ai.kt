@@ -143,6 +143,8 @@ object Ai {
     @Volatile
     private var modelGeminiAuto: String? = null
 
+    fun modelAuto(): String? = modelGeminiAuto
+
     /** Pyta Google o listę modeli i wybiera najnowszy stabilny „flash” obsługujący generateContent. */
     private fun znajdzModelGemini(d: Dostawca, wyklucz: String? = null, zLite: Boolean = false): String? {
         val p = URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200").openConnection() as HttpURLConnection
