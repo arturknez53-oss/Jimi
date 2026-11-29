@@ -411,6 +411,7 @@ class MainActivity : Activity() {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pl-PL")
         i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Słucham…")
+        Mikrofon.uzyj(this, true)
         try {
             startActivityForResult(i, zadanieMowy)
         } catch (e: ActivityNotFoundException) {
@@ -421,6 +422,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == zadanieMowy) Mikrofon.uzyj(this, false)
         if (requestCode == zadanieMowy && resultCode == RESULT_OK) {
             val wyniki = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             val tekst = wyniki?.firstOrNull()

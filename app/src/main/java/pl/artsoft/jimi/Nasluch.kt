@@ -82,6 +82,7 @@ class Nasluch(
         if (!dostepne(akt)) return
         dziala = true
         pauza = false
+        Mikrofon.uzyj(akt, true)
         stworz()
         sluchajZnowu()
         naStan(czuwa)
@@ -89,6 +90,7 @@ class Nasluch(
 
     fun stop() {
         dziala = false
+        Mikrofon.uzyj(akt, false)
         odcisz()
         ui.removeCallbacks(ponow)
         ui.removeCallbacks(zasnij)

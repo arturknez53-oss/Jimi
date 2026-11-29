@@ -42,6 +42,13 @@ object Ustawienia {
         p(c).edit().putBoolean("notatki_ai", v).apply()
     }
 
+    /** Czy Jimi ma słuchać przez mikrofon podłączonych słuchawek Bluetooth (domyślnie tak). */
+    fun mikrofonSluchawek(c: Context): Boolean = p(c).getBoolean("mik_bt", true)
+
+    fun ustawMikrofonSluchawek(c: Context, v: Boolean) {
+        p(c).edit().putBoolean("mik_bt", v).apply()
+    }
+
     /** Kolejność: Claude (jeśli jest klucz), Groq, Gemini, OpenRouter, Mistral. Dostawcy bez klucza są pomijani. */
     fun dostawcy(c: Context): List<Dostawca> {
         val lista = ArrayList<Dostawca>()

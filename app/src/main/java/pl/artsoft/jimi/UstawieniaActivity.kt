@@ -66,6 +66,15 @@ class UstawieniaActivity : Activity() {
                 "Treść notatki trafia do AI tylko raz, gdy każesz ją zapamiętać."
         )
 
+        naglowek(kol, "Mikrofon", 18f)
+        val mikBt = CheckBox(this)
+        mikBt.text = "Słuchaj przez mikrofon słuchawek Bluetooth, gdy są podłączone"
+        mikBt.setTextColor(Color.WHITE)
+        mikBt.textSize = 15f
+        mikBt.isChecked = Ustawienia.mikrofonSluchawek(this)
+        kol.addView(mikBt)
+        opis(kol, "Po wyłączeniu Jimi słucha mikrofonem telefonu. W czasie słuchania słuchawki grają jakością rozmowy telefonicznej.")
+
         naglowek(kol, "Czuwanie przy wyłączonym ekranie", 18f)
         opis(
             kol,
@@ -110,6 +119,7 @@ class UstawieniaActivity : Activity() {
         zapisz.setOnClickListener {
             for (p in pola) Ustawienia.zapisz(this, p.nazwa, p.pole.text.toString())
             Ustawienia.ustawNotatkiDlaAi(this, notatkiAi.isChecked)
+            Ustawienia.ustawMikrofonSluchawek(this, mikBt.isChecked)
             finish()
         }
         kol.addView(zapisz, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
