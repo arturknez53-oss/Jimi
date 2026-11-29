@@ -109,9 +109,12 @@ object Ai {
         msgs.put(JSONObject().put("role", "system").put("content", prompt()))
         for (w in historia) msgs.put(JSONObject().put("role", w.rola).put("content", w.tresc))
         val body = JSONObject().put("model", d.model).put("messages", msgs)
+        // modele „gpt-oss” zużywają limit na rozumowanie i potrafią oddać pustą treść: niski wysiłek rozumowania
+        if (d.model.contains("gpt-oss")) body.put("reasoning_effort", "low")
         val odp = post(d.url, mapOf("Authorization" to "Bearer " + d.klucz), body.toString())
         val c = JSONObject(odp).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
-        return c.optString("content", "")
+        val tresc = if (c.isNull("content")) "" else c.optString("content", "")
+        return tresc
     }
 
     private fun zapytajClaude(d: Dostawca, historia: List<Wiad>): String {
@@ -186,6 +189,8 @@ object Ai {
             zapytajGeminiRaz(d, historia, true)
         } catch (e: BladAi) {
             if (e.kod == 400 || e.kod == 429) zapytajGeminiRaz(d, historia, false) else throw e
+        } catch (e: java.net.SocketTimeoutException) {
+            zapytajGeminiRaz(d, historia, false) // wyszukiwanie trwało za długo: odpowiedz bez niego
         }
     }
 
@@ -204,7 +209,7 @@ object Ai {
         if (zWyszukiwaniem) {
             body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
         }
-        val odp = post(d.url + d.model + ":generateContent", mapOf("x-goog-api-key" to d.klucz), body.toString())
+        val odp = post(d.url + d.model + ":generateContent", mapOf("x-goog-api-key" to d.klucz), body.toString(), if (zWyszukiwaniem) 20000 else 40000)
         val kandydaci = JSONObject(odp).optJSONArray("candidates")
         if (kandydaci == null || kandydaci.length() == 0) throw BladAi(0, "pusta odpowiedź")
         val k = kandydaci.getJSONObject(0)
@@ -224,12 +229,12 @@ object Ai {
         return Pair(sb.toString(), zrodla)
     }
 
-    private fun post(url: String, naglowki: Map<String, String>, tresc: String): String {
+    private fun post(url: String, naglowki: Map<String, String>, tresc: String, odczytMs: Int = 60000): String {
         val p = URL(url).openConnection() as HttpURLConnection
         try {
             p.requestMethod = "POST"
             p.connectTimeout = 15000
-            p.readTimeout = 60000
+            p.readTimeout = odczytMs
             p.doOutput = true
             p.setRequestProperty("Content-Type", "application/json")
             for ((k, v) in naglowki) p.setRequestProperty(k, v)
