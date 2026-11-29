@@ -199,7 +199,10 @@ class RozmowkiActivity : Activity() {
         b.setTextColor(Color.WHITE)
         kolor(b, k)
         b.setOnClickListener { akcja() }
-        b.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(wys)).apply { topMargin = dp(6) }
+        b.minHeight = dp(wys)
+        b.minimumHeight = dp(wys)
+        b.setPadding(dp(12), dp(8), dp(12), dp(8))
+        b.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
         return b
     }
 
@@ -256,8 +259,8 @@ class RozmowkiActivity : Activity() {
         gora.orientation = LinearLayout.HORIZONTAL
         gora.setPadding(dp(16), 0, dp(16), 0)
         val aktualne = tekst("", 16f, "#FFB300")
-        gora.addView(przycisk("▶ Ciągłe", 52, "#2E7D32") { if (ciagle) { stop(); aktualne.text = "" } else startCiagle(lista, aktualne) }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { rightMargin = dp(6) })
-        gora.addView(przycisk("🎯 Quiz", 52, "#1565C0") { quiz(id) }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        gora.addView(przycisk("▶ Ciągłe", 52, "#2E7D32") { if (ciagle) { stop(); aktualne.text = "" } else startCiagle(lista, aktualne) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        gora.addView(przycisk("🎯 Quiz", 52, "#1565C0") { quiz(id) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         korzen.addView(gora, 1)
         korzen.addView(aktualne, 2)
         if (lista.isEmpty()) {

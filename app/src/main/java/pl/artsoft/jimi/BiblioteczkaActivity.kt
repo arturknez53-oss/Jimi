@@ -156,6 +156,8 @@ class BiblioteczkaActivity : Activity() {
         b.textSize = 17f
         b.isAllCaps = false
         b.setTextColor(Color.WHITE)
+        b.minHeight = dp(54)
+        b.minimumHeight = dp(54)
         kolor(b, k)
         b.setOnClickListener { akcja() }
         return b
@@ -164,7 +166,7 @@ class BiblioteczkaActivity : Activity() {
     private fun rzad(vararg b: Button): LinearLayout {
         val r = LinearLayout(this)
         r.orientation = LinearLayout.HORIZONTAL
-        for (x in b) r.addView(x, LinearLayout.LayoutParams(0, dp(54), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+        for (x in b) r.addView(x, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
         return r
     }
 

@@ -192,7 +192,9 @@ class AngielskiActivity : Activity() {
         b.textSize = 19f
         b.isAllCaps = false
         b.setOnClickListener { akcja() }
-        b.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(wys)).apply { topMargin = dp(6) }
+        b.minHeight = dp(wys)
+        b.minimumHeight = dp(wys)
+        b.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
         return b
     }
 
@@ -414,8 +416,8 @@ class AngielskiActivity : Activity() {
         mow(w.en)
         val r = LinearLayout(this)
         r.orientation = LinearLayout.HORIZONTAL
-        r.addView(przycisk("Powtórz ✗") { ocen(l, w, false); zapisz(); odswiezListy(); fiszka(); naglowek() }, LinearLayout.LayoutParams(0, dp(66), 1f))
-        r.addView(przycisk("Umiem ✓") { ocen(l, w, true); zapisz(); odswiezListy(); fiszka(); naglowek() }, LinearLayout.LayoutParams(0, dp(66), 1f))
+        r.addView(przycisk("Powtórz ✗") { ocen(l, w, false); zapisz(); odswiezListy(); fiszka(); naglowek() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        r.addView(przycisk("Umiem ✓") { ocen(l, w, true); zapisz(); odswiezListy(); fiszka(); naglowek() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         dol.addView(r)
     }
 
@@ -684,7 +686,7 @@ class AngielskiActivity : Activity() {
                 b.isEnabled = false
                 liniaOdp.text = ulozone.joinToString(" ")
             }
-            wiersz.addView(b, android.widget.GridLayout.LayoutParams().apply { width = 0; height = dp(58); columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f); setMargins(dp(3), dp(3), dp(3), dp(3)) })
+            wiersz.addView(b, android.widget.GridLayout.LayoutParams().apply { width = 0; height = ViewGroup.LayoutParams.WRAP_CONTENT; columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f); setMargins(dp(3), dp(3), dp(3), dp(3)) })
         }
         tresc.addView(wiersz)
         tresc.addView(przycisk("Cofnij", 56) {
@@ -753,13 +755,13 @@ class AngielskiActivity : Activity() {
             val b = Button(this); b.text = w.en; b.textSize = 18f; b.isAllCaps = false
             bL.add(b)
             b.setOnClickListener { if (blokada) return@setOnClickListener; wybL = i; mow(w.en); sprawdz() }
-            kolL.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+            kolL.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
         }
         for ((i, w) in prawe.withIndex()) {
             val b = Button(this); b.text = w.pl; b.textSize = 16f; b.isAllCaps = false
             bP.add(b)
             b.setOnClickListener { if (blokada) return@setOnClickListener; wybP = i; sprawdz() }
-            kolP.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+            kolP.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
         }
         rzad.addView(kolL, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         rzad.addView(kolP, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
