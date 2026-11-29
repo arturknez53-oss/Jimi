@@ -64,7 +64,7 @@ object Szukanie {
     fun potrzebne(tekst: String): Boolean {
         val t = Tekst.norm(tekst)
         if (NIE_SZUKAJ.containsMatchIn(t)) return false
-        return WZORZEC.containsMatchIn(t) || tvnPytanie(t) || PYTANIE.containsMatchIn(t) || tekst.trim().endsWith("?")
+        return WZORZEC.containsMatchIn(t) || tvnPytanie(t) || kanalTv(t) != null || PYTANIE.containsMatchIn(t) || tekst.trim().endsWith("?")
     }
 
     private fun pobierz(adres: String, maxZnakow: Int = 400_000): String {
@@ -149,8 +149,60 @@ object Szukanie {
         return sb.toString()
     }
 
+    // ---------- program TV z teleman.pl (wszystkie popularne kanały) ----------
+
+    private val KANALY_TV: List<Pair<String, String>> = listOf(
+        "tvp 1" to "TVP-1", "tvp1" to "TVP-1", "jedynk" to "TVP-1", "tvp 2" to "TVP-2", "tvp2" to "TVP-2", "dwojk" to "TVP-2",
+        "tvp info" to "TVP-Info", "tvp kultura" to "TVP-Kultura", "tvp sport" to "TVP-Sport", "tvp seriale" to "TVP-Seriale",
+        "polsat news" to "Polsat-News", "polsat" to "Polsat",
+        "tvn turbo" to "TVN-Turbo", "turbo" to "TVN-Turbo", "tvn 7" to "TVN-Siedem", "tvn7" to "TVN-Siedem", "tvn siedem" to "TVN-Siedem",
+        "tvn style" to "TVN-Style", "tvn fabula" to "TVN-Fabula", "fabula" to "TVN-Fabula", "tvn 24" to "TVN-24", "tvn24" to "TVN-24", "tvn" to "TVN",
+        "ttv" to "TTV", "puls 2" to "Puls-2", "tv puls" to "Puls", "puls" to "Puls", "tv 4" to "TV-4", "tv4" to "TV-4",
+        "eurosport 1" to "Eurosport-1", "eurosport 2" to "Eurosport-2"
+    ).sortedByDescending { it.first.length }
+
+    private val TV_SLOWO2 = Regex("program|co jest|co leci|nastepn|teraz|dzis|wieczor|o ktorej|ramowk|po tym|po nim|leci|grane|puszcza|nadaje")
+
+    /** Nazwa kanału z pytania i jego identyfikator na teleman.pl, np. „pokaż następny program dla tvn turbo”. */
+    private fun kanalTv(t: String): Pair<String, String>? {
+        if (!TV_SLOWO2.containsMatchIn(t)) return null
+        for ((k, slug) in KANALY_TV) if (Regex("(?:^|\\s)" + Regex.escape(k) + "(?:\\s|$)").containsMatchIn(t)) return Pair(k, slug)
+        return null
+    }
+
+    /** Teraz i dalej na kanale (teleman.pl): do czterech pozycji od trwającej. Pusty tekst, gdy się nie udało. */
+    private fun programTeleman(slug: String): String {
+        val html = pobierz("https://www.teleman.pl/program-tv/stacje/" + slug, 900_000)
+        val tekst = czysty(html.replace(Regex("(?s)<(script|style|noscript|nav|header|footer)[^>]*>.*?</\\1>"), " "))
+        val re = Regex("(?<![\\d:])(\\d{1,2}):(\\d{2})\\s+(.+?)(?=\\s(?<![\\d:])\\d{1,2}:\\d{2}\\s|$)")
+        class P(val abs: Int, val t: String)
+        val l = ArrayList<P>()
+        var poprz = -1
+        var przesuniecie = 0
+        for (m in re.findAll(tekst)) {
+            val tytul = m.groupValues[3].trim()
+            if (tytul.length < 3 || tytul.matches(Regex("^\\d{1,2}:\\d{2}.*"))) continue
+            val min = minuty(m.groupValues[1], m.groupValues[2])
+            if (min > 24 * 60) continue
+            if (poprz >= 0 && min < poprz - 120) przesuniecie += 24 * 60
+            poprz = min
+            l.add(P(min + przesuniecie, tytul.take(80)))
+        }
+        if (l.size < 3) return ""
+        val c = java.util.Calendar.getInstance()
+        var teraz = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        if (teraz < l.first().abs - 120) teraz += 24 * 60
+        var idx = l.indexOfLast { it.abs <= teraz }
+        if (idx < 0) idx = 0
+        val sb = StringBuilder("Program z teleman.pl (kanał ").append(slug).append(", teraz jest ").append(String.format("%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))).append("). Trwa od ")
+        for ((i, p) in l.subList(idx, Math.min(l.size, idx + 4)).withIndex()) {
+            sb.append(if (i == 0) "" else "; potem ").append(String.format("%02d:%02d", p.abs / 60 % 24, p.abs % 60)).append(" ").append(p.t)
+        }
+        return sb.toString()
+    }
+
     /** Pytania, na które nie wolno zgadywać: program TV, godziny otwarcia. */
-    fun wymagaDanych(tekst: String): Boolean { val t = Tekst.norm(tekst); return tvnPytanie(t) || TELEWIZJA.containsMatchIn(t) || GODZINY.containsMatchIn(t) }
+    fun wymagaDanych(tekst: String): Boolean { val t = Tekst.norm(tekst); return tvnPytanie(t) || kanalTv(t) != null || TELEWIZJA.containsMatchIn(t) || GODZINY.containsMatchIn(t) }
 
     /** Test czytania programu TVN: pokazuje, co faktycznie wczytano (do diagnozy). */
     fun testTvn(): String {
@@ -160,7 +212,8 @@ object Szukanie {
             val tekst = czysty(zAlt)
             val znaczniki = Regex("\\[([^\\]]{2,30})\\]").findAll(tekst).map { it.groupValues[1] }.toList()
             val pierwszy = Regex("\\d{2}:\\d{2}\\s*-\\s*\\d{2}:\\d{2}").find(tekst)?.range?.first ?: 0
-            "HTML: " + html.length + " znaków, tekst: " + tekst.length + ". Znaczniki [..]: " + znaczniki.distinct().take(12).joinToString(", ") +
+            val tele = try { programTeleman("TVN-Turbo").ifBlank { "teleman: pusto" } } catch (e: Exception) { "teleman błąd: " + (e.message ?: "") }
+            "teleman TVN Turbo: " + tele + "\n---\nHTML: " + html.length + " znaków, tekst: " + tekst.length + ". Znaczniki [..]: " + znaczniki.distinct().take(12).joinToString(", ") +
                 ". Próbka od pierwszej godziny: " + tekst.substring(pierwszy, Math.min(tekst.length, pierwszy + 350)) + "\n---\n" + programTvn().take(600)
         } catch (e: Exception) { "Błąd: " + (e.message ?: e.javaClass.simpleName) }
     }
@@ -171,6 +224,12 @@ object Szukanie {
             val g = godzinyOtwarcia(pytanie)
             if (g.isNotBlank()) return g
         } catch (e: Exception) { }
+        kanalTv(Tekst.norm(pytanie))?.let { (_, slug) ->
+            try {
+                val p = programTeleman(slug)
+                if (p.isNotBlank()) return p
+            } catch (e: Exception) { }
+        }
         if (tvnPytanie(Tekst.norm(pytanie))) {
             try {
                 val p = programTvn()
