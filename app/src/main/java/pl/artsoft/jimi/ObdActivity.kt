@@ -90,14 +90,14 @@ class ObdActivity : Activity() {
     private fun kafelek(): LinearLayout.LayoutParams {
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.rightMargin = dp(8)
-        lp.bottomMargin = dp(8)
+        lp.bottomMargin = dp(6)
         return lp
     }
 
     private fun polowa(): LinearLayout.LayoutParams {
-        val lp = LinearLayout.LayoutParams(0, dp(62), 1f)
+        val lp = LinearLayout.LayoutParams(0, dp(40), 1f)
         lp.rightMargin = dp(8)
-        lp.bottomMargin = dp(8)
+        lp.bottomMargin = dp(6)
         return lp
     }
 
@@ -106,13 +106,13 @@ class ObdActivity : Activity() {
         b.text = tekst
         b.textSize = 13f
         b.isAllCaps = false
-        b.maxLines = 2
+        b.maxLines = 1
         b.setTypeface(null, Typeface.NORMAL)
         b.setTextColor(Color.parseColor("#EDEDED"))
         b.stateListAnimator = null
-        b.setPadding(dp(8), dp(4), dp(8), dp(4))
-        b.minHeight = dp(44)
-        b.minimumHeight = dp(44)
+        b.setPadding(dp(8), 0, dp(8), 0)
+        b.minHeight = dp(36)
+        b.minimumHeight = dp(36)
         b.minWidth = 0
         b.minimumWidth = 0
         val tlo = android.graphics.drawable.GradientDrawable()
@@ -961,7 +961,7 @@ class ObdActivity : Activity() {
         val rz2 = LinearLayout(this)
         rz2.orientation = LinearLayout.HORIZONTAL
         rz2.isBaselineAligned = false
-        rz2.addView(przycisk("Punkt odniesienia", kompakt = true) {
+        rz2.addView(przycisk("Punkt odn.", kompakt = true) {
             if (odniesienie != null) {
                 odniesienie = null
                 opisModulu?.text = "Punkt odniesienia usunięty."
