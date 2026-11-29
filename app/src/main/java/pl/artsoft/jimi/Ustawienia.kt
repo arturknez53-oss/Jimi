@@ -43,7 +43,7 @@ object Ustawienia {
     }
 
     /** Czy Jimi ma słuchać przez mikrofon podłączonych słuchawek Bluetooth (domyślnie tak). */
-    fun mikrofonSluchawek(c: Context): Boolean = p(c).getBoolean("mik_bt", true)
+    fun mikrofonSluchawek(c: Context): Boolean = p(c).getBoolean("mik_bt", false)
 
     fun ustawMikrofonSluchawek(c: Context, v: Boolean) {
         p(c).edit().putBoolean("mik_bt", v).apply()
