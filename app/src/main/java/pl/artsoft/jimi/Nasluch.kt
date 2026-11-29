@@ -83,10 +83,13 @@ class Nasluch(
         if (!dostepne(akt)) return
         dziala = true
         pauza = false
-        Mikrofon.uzyj(akt, true)
-        stworz()
-        sluchajZnowu()
         naStan(czuwa)
+        Mikrofon.uzyjPoczekaj(akt) {
+            if (dziala) {
+                stworz()
+                sluchajZnowu()
+            }
+        }
     }
 
     fun stop() {
