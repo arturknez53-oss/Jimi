@@ -34,6 +34,9 @@ interface Modul {
     val przyklady: List<String>
     val polecenia: List<Polecenie>
 
+    /** Grupa na ekranie „Programy” (np. "Gry"). Pusta = osobny przycisk na liście. */
+    val grupa: String get() = ""
+
     /** Co się dzieje po dotknięciu modułu na ekranie „Programy”. Domyślnie lista poleceń. */
     fun otworz(a: Activity) {
         Moduly.pokazPrzyklady(a, this)

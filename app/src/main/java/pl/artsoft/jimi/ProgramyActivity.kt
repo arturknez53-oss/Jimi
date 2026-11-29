@@ -57,7 +57,20 @@ class ProgramyActivity : Activity() {
         lpk.topMargin = dp(8)
         kol.addView(komendy, lpk)
 
-        for (m in Moduly.wszystkie) {
+        if (Moduly.wszystkie.any { it.grupa == "Gry" }) {
+            val g = Button(this)
+            g.text = "🎮  Gry"
+            g.textSize = 22f
+            g.isAllCaps = false
+            g.minHeight = dp(72)
+            g.minimumHeight = dp(72)
+            g.setOnClickListener { startActivity(android.content.Intent(this, GryActivity::class.java)) }
+            val lpg = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lpg.topMargin = dp(8)
+            kol.addView(g, lpg)
+        }
+
+        for (m in Moduly.wszystkie.filter { it.grupa.isEmpty() }) {
             val b = Button(this)
             b.text = m.ikona + "  " + m.nazwa
             b.textSize = 22f

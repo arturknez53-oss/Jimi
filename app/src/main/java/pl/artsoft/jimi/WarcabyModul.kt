@@ -6,6 +6,7 @@ import android.content.Intent
 /** Gry: warcaby polskie z komputerem (port z CM5-Jimi). © Artur Knez */
 object WarcabyModul : Modul {
     override val id = "warcaby"
+    override val grupa = "Gry"
     override val nazwa = "Warcaby"
     override val ikona = "⛀"
     override val przyklady = listOf(
