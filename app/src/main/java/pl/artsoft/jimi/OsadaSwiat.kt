@@ -42,6 +42,8 @@ class OBud(val id: Int, val typ: String, val dr: Int, val x: Int, val y: Int, go
     var zyje = true
 }
 
+class OSmierc(val typ: String, val dr: Int, val x: Float, val y: Float, val n: Int)
+
 class OZas(val id: Int, val typ: String, val x: Int, val y: Int, var ile: Float)
 
 object Osada {
@@ -103,6 +105,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     val kasa = Array(2) { floatArrayOf(200f, 200f, 0f, 0f) }
     val odk = Array(2) { BooleanArray(Osada.N) }
     val wid = Array(2) { BooleanArray(Osada.N) }
+    val smierci = ArrayList<OSmierc>()
     val strzaly = ArrayList<FloatArray>()      // x1,y1,x2,y2,tik
     val komunikaty = ArrayList<String>()
     var n = 0
@@ -419,7 +422,8 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         for (b in bud.values.toList()) krokBud(b)
         krokBadan()
         // usun martwych
-        for (u in jedn.values.filter { !it.zyje }) jedn.remove(u.id)
+        for (u in jedn.values.filter { !it.zyje }) { jedn.remove(u.id); smierci.add(OSmierc(u.typ, u.dr, u.x, u.y, n)) }
+        smierci.removeAll { n - it.n > 45 }
         for (b in bud.values.filter { !it.zyje }) { bud.remove(b.id); for (a in b.x until b.x + b.w) for (c in b.y until b.y + b.h) if (budId[i(a, c)] == b.id) budId[i(a, c)] = 0 }
         strzaly.removeAll { n - it[4] > 3 }
         if (n % 3 == 0) widocznosc()

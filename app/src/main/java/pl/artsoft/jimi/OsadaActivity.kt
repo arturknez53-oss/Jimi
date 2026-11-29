@@ -43,6 +43,7 @@ class OsadaActivity : Activity() {
             }
             ostatni = now
             odswiez()
+            widok.invalidate()
             h.postDelayed(this, 50)
         }
     }

@@ -4,15 +4,22 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 
-/** Mapa Osady: rysowanie (plaskie ksztalty), przesuwanie, zoom, zaznaczanie, rozkazy. © Artur Knez */
+/** Mapa Osady w rzucie izometrycznym (2:1) ze spritami 3D, przesuwanie, zoom, zaznaczanie, rozkazy. © Artur Knez */
 class OsadaView(c: Context) : View(c) {
     var sw: OSwiat? = null
-    var cs = 0f
+    var zoom = 1.3f
     var ox = 0f
     var oy = 0f
     val ids = HashSet<Int>()
@@ -25,182 +32,390 @@ class OsadaView(c: Context) : View(c) {
     var naZmiana: () -> Unit = {}
     var naKomunikat: (String) -> Unit = {}
 
+    private val spr = OSprity(c)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pt = Paint()
+    private val pb = Paint(Paint.FILTER_BITMAP_FLAG)
     private val d = resources.displayMetrics.density
-    private var mini: Bitmap? = null
-    private var miniSeed = -1L
+    private val path = Path()
+    private val rr = RectF()
+    private val src = Rect()
     private var gotowaKamera = false
+    private val SEKT = arrayOf("E", "SE", "S", "SW", "W", "NW", "N", "NE")
+    private val kier = HashMap<Int, Int>()
+    private val ost = HashMap<Int, FloatArray>()
+
+    class HU(val id: Int, val r: RectF, val dr: Int)
+    class HB(val id: Int, val r: RectF, val bmp: Bitmap?, val dr: Int, val px: FloatArray)
+    class It(val d: Float, val k: Int, val o: Any?)
+    private val hitU = ArrayList<HU>()
+    private val hitB = ArrayList<HB>()
+
+    // minimapa
+    private var mini: Bitmap? = null
+    private var miniT = 0L
+    private val miniM = Matrix()
 
     // dotyk
+    private val uchwyt = Handler(Looper.getMainLooper())
     private var dx0 = 0f; private var dy0 = 0f
     private var ruszono = false
-    private var rx0 = 0f; private var ry0 = 0f; private var rx1 = 0f; private var ry1 = 0f
-    private var dystans0 = 0f; private var cs0 = 0f
+    private var rx1 = 0f; private var ry1 = 0f; private var rx0 = 0f; private var ry0 = 0f
+    private var dystans0 = 0f; private var z0 = 1f
     private var dwa = false
+    private var dlugi = false
     private var markX = -1f; private var markY = -1f; private var markT = 0L
+    private val dlugiAkcja = Runnable { dlugoNacisniety() }
 
-    private fun mw(x: Float) = (x - ox) / cs
-    private fun mh(y: Float) = (y - oy) / cs
-    private val miniR get() = RectF(8 * d, height - 8 * d - 96 * d, 8 * d + 96 * d, height - 8 * d)
+    private fun sxw(x: Float, y: Float) = ox + (x - y) * 32f * zoom
+    private fun syw(x: Float, y: Float) = oy + (x + y) * 16f * zoom
+    private fun wx(sx: Float, sy: Float): Float { val a = (sx - ox) / (32f * zoom); val b = (sy - oy) / (16f * zoom); return (a + b) / 2f }
+    private fun wy(sx: Float, sy: Float): Float { val a = (sx - ox) / (32f * zoom); val b = (sy - oy) / (16f * zoom); return (b - a) / 2f }
 
-    fun centruj(x: Float, y: Float) { ox = width / 2f - x * cs; oy = height / 2f - y * cs; ogranicz() }
+    fun centruj(x: Float, y: Float) { ox = width / 2f - (x - y) * 32f * zoom; oy = height / 2f - (x + y) * 16f * zoom; ogranicz() }
 
     private fun ogranicz() {
-        val s = Osada.SZER * cs
-        ox = if (s <= width) (width - s) / 2 else ox.coerceIn(width - s, 0f)
-        oy = if (s <= height) (height - s) / 2 else oy.coerceIn(height - s, 0f)
+        if (width == 0) return
+        val cx = wx(width / 2f, height / 2f).coerceIn(0f, 48f); val cy = wy(width / 2f, height / 2f).coerceIn(0f, 48f)
+        ox = width / 2f - (cx - cy) * 32f * zoom; oy = height / 2f - (cx + cy) * 16f * zoom
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        if (!gotowaKamera && w > 0) { cs = w / 13f; centruj(6.5f, 8f); gotowaKamera = true } else ogranicz()
+        if (!gotowaKamera && w > 0) { centruj(6.5f, 8f); gotowaKamera = true } else ogranicz()
     }
 
-    fun wyczysc() { ids.clear(); budWybr = 0; budowa = null; duchX = -1; trybRamka = false; invalidate() }
+    fun wyczysc() { ids.clear(); budWybr = 0; budowa = null; duchX = -1; trybRamka = false; kier.clear(); ost.clear(); invalidate() }
 
-    private fun tlo(): Bitmap {
-        val s = sw!!
-        if (mini == null || miniSeed != s.seed) {
-            val b = Bitmap.createBitmap(Osada.SZER, Osada.WYS, Bitmap.Config.ARGB_8888)
-            for (y in 0 until Osada.WYS) for (x in 0 until Osada.SZER) {
-                val t = s.ter[s.i(x, y)].toInt()
-                b.setPixel(x, y, when (t) { 1 -> Color.rgb(34, 82, 150); 2 -> Color.rgb(118, 118, 126); else -> if ((x + y) % 2 == 0) Color.rgb(70, 126, 54) else Color.rgb(64, 120, 50) })
-            }
-            mini = b; miniSeed = s.seed
-        }
-        return mini!!
+    // ------------------------------------------------------------ rysowanie
+    private fun hasz(x: Int, y: Int): Int { var h = x * 73856093 xor y * 19349663; h = h xor (h ushr 13); return h and 0x7fffffff }
+
+    private fun romb(cx: Float, cy: Float, hw: Float, hh: Float) {
+        path.moveTo(cx, cy - hh); path.lineTo(cx + hw, cy); path.lineTo(cx, cy + hh); path.lineTo(cx - hw, cy); path.close()
     }
+
+    private fun pryzma(cv: Canvas, cx: Float, cy: Float, sk: Float, wys: Float, gora: Int, lewa: Int, prawa: Int) {
+        val z = zoom; val hw = 32f * z * sk; val hh = 16f * z * sk; val h = wys * z
+        p.style = Paint.Style.FILL
+        p.color = lewa; path.reset(); path.moveTo(cx - hw, cy); path.lineTo(cx, cy + hh); path.lineTo(cx, cy + hh - h); path.lineTo(cx - hw, cy - h); path.close(); cv.drawPath(path, p)
+        p.color = prawa; path.reset(); path.moveTo(cx + hw, cy); path.lineTo(cx, cy + hh); path.lineTo(cx, cy + hh - h); path.lineTo(cx + hw, cy - h); path.close(); cv.drawPath(path, p)
+        p.color = gora; path.reset(); romb(cx, cy - h, hw, hh); cv.drawPath(path, p)
+    }
+
+    private fun kierunek(dx: Float, dy: Float): Int {
+        val kat = Math.toDegrees(Math.atan2((dx + dy).toDouble(), (dx - dy).toDouble()))
+        return ((Math.round(kat / 45.0).toInt() % 8) + 8) % 8
+    }
+
+    private fun pasek(cv: Canvas, x: Float, y: Float, w: Float, f: Float) {
+        p.style = Paint.Style.FILL; p.color = Color.argb(200, 0, 0, 0); cv.drawRect(x, y, x + w, y + 4 * d, p)
+        p.color = if (f > 0.5f) Color.rgb(80, 200, 90) else if (f > 0.25f) Color.rgb(240, 200, 60) else Color.rgb(230, 70, 60)
+        cv.drawRect(x, y, x + w * f.coerceIn(0f, 1f), y + 4 * d, p)
+    }
+
+    private fun klatka(anim: Int, id: Int, ms: Int = 110): Int = (((SystemClock.uptimeMillis() / ms) + id * 3) % anim).toInt()
 
     override fun onDraw(cv: Canvas) {
         val s = sw ?: return
         cv.drawColor(Color.BLACK)
-        cv.save(); cv.translate(ox, oy)
+        hitU.clear(); hitB.clear()
+        val z = zoom
+        // zakres kafli
+        val xs = floatArrayOf(wx(0f, 0f), wx(width.toFloat(), 0f), wx(0f, height.toFloat()), wx(width.toFloat(), height.toFloat()))
+        val ys = floatArrayOf(wy(0f, 0f), wy(width.toFloat(), 0f), wy(0f, height.toFloat()), wy(width.toFloat(), height.toFloat()))
+        val x0 = Math.max(0, Math.floor(xs.min().toDouble()).toInt() - 1); val x1 = Math.min(47, Math.ceil(xs.max().toDouble()).toInt() + 1)
+        val y0 = Math.max(0, Math.floor(ys.min().toDouble()).toInt() - 1); val y1 = Math.min(47, Math.ceil(ys.max().toDouble()).toInt() + 1)
         // teren
-        p.isFilterBitmap = false
-        cv.drawBitmap(tlo(), null, RectF(0f, 0f, Osada.SZER * cs, Osada.WYS * cs), p)
-        val x0 = Math.max(0, (-ox / cs).toInt()); val y0 = Math.max(0, (-oy / cs).toInt())
-        val x1 = Math.min(Osada.SZER - 1, ((width - ox) / cs).toInt()); val y1 = Math.min(Osada.WYS - 1, ((height - oy) / cs).toInt())
-        // zasoby
+        pt.style = Paint.Style.FILL
         for (y in y0..y1) for (x in x0..x1) {
-            val z = s.zasoby[s.zasId[s.i(x, y)]] ?: continue
-            if (!s.odk[0][s.i(x, y)]) continue
-            val cx = (x + 0.5f) * cs; val cy = (y + 0.5f) * cs
-            p.style = Paint.Style.FILL
-            when (z.typ) {
-                "drewno" -> { p.color = Color.rgb(24, 80, 34); cv.drawCircle(cx, cy, cs * 0.42f, p); p.color = Color.rgb(36, 110, 46); cv.drawCircle(cx - cs * 0.08f, cy - cs * 0.08f, cs * 0.26f, p) }
-                "jedzenie" -> { p.color = Color.rgb(40, 100, 40); cv.drawCircle(cx, cy, cs * 0.36f, p); p.color = Color.rgb(200, 40, 70); cv.drawCircle(cx - cs * 0.1f, cy, cs * 0.1f, p); cv.drawCircle(cx + cs * 0.12f, cy + cs * 0.08f, cs * 0.1f, p); cv.drawCircle(cx, cy - cs * 0.14f, cs * 0.1f, p) }
-                "kamien" -> { p.color = Color.rgb(170, 170, 178); cv.drawRoundRect(RectF(cx - cs * 0.4f, cy - cs * 0.35f, cx + cs * 0.4f, cy + cs * 0.38f), cs * 0.12f, cs * 0.12f, p) }
-                "zwierzyna" -> { p.color = Color.rgb(196, 150, 96); cv.drawOval(RectF(cx - cs * 0.36f, cy - cs * 0.2f, cx + cs * 0.3f, cy + cs * 0.2f), p); cv.drawCircle(cx + cs * 0.34f, cy - cs * 0.2f, cs * 0.12f, p); p.color = Color.rgb(120, 84, 50); cv.drawRect(cx - cs * 0.28f, cy + cs * 0.12f, cx - cs * 0.2f, cy + cs * 0.4f, p); cv.drawRect(cx + cs * 0.14f, cy + cs * 0.12f, cx + cs * 0.22f, cy + cs * 0.4f, p) }
-                "ryby" -> { p.color = Color.rgb(210, 225, 240); cv.drawOval(RectF(cx - cs * 0.3f, cy - cs * 0.14f, cx + cs * 0.22f, cy + cs * 0.14f), p); val tr = android.graphics.Path(); tr.moveTo(cx + cs * 0.2f, cy); tr.lineTo(cx + cs * 0.4f, cy - cs * 0.16f); tr.lineTo(cx + cs * 0.4f, cy + cs * 0.16f); tr.close(); cv.drawPath(tr, p) }
-                "zloto" -> { p.color = Color.rgb(120, 100, 30); cv.drawRoundRect(RectF(cx - cs * 0.4f, cy - cs * 0.35f, cx + cs * 0.4f, cy + cs * 0.38f), cs * 0.12f, cs * 0.12f, p); p.color = Color.rgb(250, 204, 48); cv.drawRect(cx - cs * 0.22f, cy - cs * 0.2f, cx + cs * 0.18f, cy + cs * 0.15f, p) }
-            }
+            val c = s.i(x, y)
+            if (!s.odk[0][c]) continue
+            val t = s.ter[c].toInt(); val h = hasz(x, y) % 9 - 4
+            pt.color = when (t) { 1 -> Color.rgb(34 + h, 84 + h, 152 + h); 2 -> Color.rgb(112 + h, 112 + h, 118 + h); else -> Color.rgb(70 + h, 128 + h * 2, 54 + h) }
+            path.reset(); romb(sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 32f * z + 0.7f, 16f * z + 0.4f); cv.drawPath(path, pt)
         }
-        // budynki
+        // elementy do sortowania
+        val items = ArrayList<It>()
+        for (y in y0..y1) for (x in x0..x1) {
+            val c = s.i(x, y); if (!s.odk[0][c]) continue
+            val zz = s.zasoby[s.zasId[c]]
+            if (zz != null) items.add(It(x + y + 1f, 1, zz))
+            else if (s.ter[c].toInt() == 2) items.add(It(x + y + 1f, 2, c))
+        }
         for (b in s.bud.values) {
             var widac = false
-            loop@ for (a in b.x until b.x + b.w) for (c in b.y until b.y + b.h) if (s.odk[0][s.i(a, c)]) { widac = true; break@loop }
-            if (!widac) continue
-            val r = RectF(b.x * cs + 2, b.y * cs + 2, (b.x + b.w) * cs - 2, (b.y + b.h) * cs - 2)
-            val kol = if (b.dr == 0) Color.rgb(70, 120, 215) else Color.rgb(215, 80, 75)
-            p.style = Paint.Style.FILL; p.color = kol; p.alpha = if (b.gotowy) 255 else 110
-            cv.drawRoundRect(r, cs * 0.12f, cs * 0.12f, p); p.alpha = 255
-            p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = if (b.id == budWybr) Color.rgb(250, 214, 60) else Color.rgb(22, 22, 28)
-            if (b.id == budWybr) p.strokeWidth = 6f
-            cv.drawRoundRect(r, cs * 0.12f, cs * 0.12f, p)
-            p.style = Paint.Style.FILL; p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true; p.textSize = cs * 0.8f
-            val ety = when (b.typ) { "ratusz" -> "R"; "dom" -> "D"; "spichlerz" -> "S"; "farma" -> "F"; "koszary" -> "K"; "kuznia" -> "Kz"; "strzelnica" -> "St"; else -> "W" }
-            cv.drawText(ety, r.centerX(), r.centerY() + cs * 0.28f, p); p.isFakeBoldText = false
-            if (!b.gotowy) { p.color = Color.argb(200, 0, 0, 0); cv.drawRect(r.left, r.bottom - cs * 0.18f, r.right, r.bottom, p); p.color = Color.rgb(250, 214, 60); cv.drawRect(r.left, r.bottom - cs * 0.18f, r.left + (r.width()) * b.postep, r.bottom, p) }
-            else if (b.hp < b.hpmax) pasek(cv, r.left, r.top - cs * 0.14f, r.width(), b.hp / b.hpmax)
-            if (b.kolejka.isNotEmpty() && b.dr == 0) { p.color = Color.WHITE; p.textSize = cs * 0.32f; cv.drawText("+" + b.kolejka.size, r.centerX(), r.top + cs * 0.4f, p) }
+            loop@ for (a in b.x until b.x + b.w) for (cc in b.y until b.y + b.h) if (s.odk[0][s.i(a, cc)]) { widac = true; break@loop }
+            if (widac) items.add(It(b.x + b.y + (b.w + b.h) / 2f - 0.2f, 3, b))
         }
-        // jednostki
-        p.textAlign = Paint.Align.CENTER
         for (u in s.jedn.values) {
             val ci = s.i(u.x.toInt().coerceIn(0, 47), u.y.toInt().coerceIn(0, 47))
             if (u.dr != 0 && !s.wid[0][ci]) continue
-            val cx = u.x * cs; val cy = u.y * cs
-            val rad = cs * when (u.typ) { "wiesniak" -> 0.22f; "lucznik" -> 0.27f; "jezdziec" -> 0.34f; else -> 0.29f }
-            if (u.id in ids) { p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = Color.rgb(250, 214, 60); cv.drawCircle(cx, cy, rad + cs * 0.1f, p) }
-            p.style = Paint.Style.FILL; p.color = if (u.dr == 0) Color.rgb(50, 115, 235) else Color.rgb(225, 65, 60)
-            cv.drawCircle(cx, cy, rad, p)
-            p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Color.rgb(15, 15, 20); cv.drawCircle(cx, cy, rad, p)
-            val lit = when (u.typ) { "wloczink" -> "W"; "lucznik" -> "Ł"; "jezdziec" -> "J"; else -> "" }
-            if (lit.isNotEmpty()) { p.style = Paint.Style.FILL; p.color = Color.WHITE; p.isFakeBoldText = true; p.textSize = rad * 1.2f; cv.drawText(lit, cx, cy + rad * 0.42f, p); p.isFakeBoldText = false }
-            if (u.ile > 0f) { p.style = Paint.Style.FILL; p.color = when (u.nosi) { "drewno" -> Color.rgb(120, 80, 30); "jedzenie" -> Color.rgb(230, 60, 90); "kamien" -> Color.LTGRAY; else -> Color.YELLOW }; cv.drawCircle(cx + rad * 0.8f, cy - rad * 0.8f, rad * 0.4f, p) }
-            if (u.hp < Osada.JEDN[u.typ]!!.hp) pasek(cv, cx - rad, cy - rad - cs * 0.14f, rad * 2, u.hp / Osada.JEDN[u.typ]!!.hp)
+            items.add(It(u.x + u.y, 4, u))
+        }
+        for (m in s.smierci) if (m.typ != "wiesniak" && s.odk[0][s.i(m.x.toInt().coerceIn(0, 47), m.y.toInt().coerceIn(0, 47))]) items.add(It(m.x + m.y - 0.3f, 5, m))
+        items.sortBy { it.d }
+        val tms = SystemClock.uptimeMillis()
+        for (it in items) when (it.k) {
+            1 -> rysujZasob(cv, it.o as OZas, s)
+            2 -> { val c = it.o as Int; val x = c % 48; val y = c / 48; pryzma(cv, sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 0.9f, 10f + (hasz(x, y) % 6), Color.rgb(150, 150, 158), Color.rgb(104, 104, 112), Color.rgb(86, 86, 94)) }
+            3 -> rysujBud(cv, it.o as OBud, s)
+            4 -> rysujJedn(cv, it.o as OJedn, s)
+            5 -> {
+                val m = it.o as OSmierc; val baza = if (m.typ == "lucznik") "lucznik" else "wlocznik"
+                val mu = spr.jed[baza]; val bm = spr.pasek(baza, "die", "S", m.dr == 1)
+                if (mu != null && bm != null) {
+                    val n = mu.anims["die"] ?: 6; val age = (s.n - m.n) * Osada.DT; val f = Math.min(n - 1, (age / 0.17f).toInt())
+                    val fx = sxw(m.x, m.y); val fy = syw(m.x, m.y)
+                    src.set(f * mu.f, 0, (f + 1) * mu.f, mu.f); rr.set(fx - mu.ax * z, fy - mu.ay * z, fx - mu.ax * z + mu.f * z, fy - mu.ay * z + mu.f * z)
+                    pb.alpha = if (age > 3f) ((4.5f - age) / 1.5f * 255).toInt().coerceIn(0, 255) else 255
+                    cv.drawBitmap(bm, src, rr, pb); pb.alpha = 255
+                }
+            }
         }
         // strzaly
         p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f; p.color = Color.rgb(255, 240, 160)
-        for (a in s.strzaly) cv.drawLine(a[0] * cs, a[1] * cs, a[2] * cs, a[3] * cs, p)
+        for (a in s.strzaly) cv.drawLine(sxw(a[0], a[1]), syw(a[0], a[1]) - 22 * z, sxw(a[2], a[3]), syw(a[2], a[3]) - 18 * z, p)
         // marker celu
-        if (markX >= 0 && System.currentTimeMillis() - markT < 700) { p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = Color.WHITE; cv.drawCircle(markX * cs, markY * cs, cs * 0.35f, p) }
+        if (markX >= 0 && System.currentTimeMillis() - markT < 700) {
+            p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = Color.WHITE
+            rr.set(sxw(markX, markY) - 16 * z, syw(markX, markY) - 8 * z, sxw(markX, markY) + 16 * z, syw(markX, markY) + 8 * z); cv.drawOval(rr, p)
+        }
         // mgla
-        p.style = Paint.Style.FILL
+        val czarne = Path(); val mglawa = Path()
         for (y in y0..y1) for (x in x0..x1) {
             val c = s.i(x, y)
-            if (!s.odk[0][c]) { p.color = Color.BLACK; cv.drawRect(x * cs, y * cs, (x + 1) * cs + 1, (y + 1) * cs + 1, p) }
-            else if (!s.wid[0][c]) { p.color = Color.argb(110, 0, 0, 0); cv.drawRect(x * cs, y * cs, (x + 1) * cs + 1, (y + 1) * cs + 1, p) }
+            if (s.odk[0][c] && s.wid[0][c]) continue
+            val pp = if (!s.odk[0][c]) czarne else mglawa
+            val cx = sxw(x + 0.5f, y + 0.5f); val cy = syw(x + 0.5f, y + 0.5f); val hw = 32f * z + 1f; val hh = 16f * z + 0.6f
+            pp.moveTo(cx, cy - hh); pp.lineTo(cx + hw, cy); pp.lineTo(cx, cy + hh); pp.lineTo(cx - hw, cy); pp.close()
         }
+        p.style = Paint.Style.FILL; p.color = Color.argb(115, 0, 0, 0); cv.drawPath(mglawa, p)
+        p.color = Color.BLACK; cv.drawPath(czarne, p)
         // duch budynku
         val bt = budowa
         if (bt != null) {
             val t = Osada.BUD[bt]!!
-            val gx = if (duchX >= 0) duchX else Math.round(mw(width / 2f) - t.w / 2f); val gy = if (duchY >= 0) duchY else Math.round(mh(height / 2f) - t.h / 2f)
+            val gx = if (duchX >= 0) duchX else Math.round(wx(width / 2f, height / 2f) - t.w / 2f)
+            val gy = if (duchY >= 0) duchY else Math.round(wy(width / 2f, height / 2f) - t.h / 2f)
             val ok = s.moze(bt, gx, gy)
             p.style = Paint.Style.FILL; p.color = if (ok) Color.argb(120, 80, 220, 110) else Color.argb(120, 230, 70, 60)
-            cv.drawRect(gx * cs, gy * cs, (gx + t.w) * cs, (gy + t.h) * cs, p)
+            path.reset(); path.moveTo(sxw(gx.toFloat(), gy.toFloat()), syw(gx.toFloat(), gy.toFloat())); path.lineTo(sxw((gx + t.w).toFloat(), gy.toFloat()), syw((gx + t.w).toFloat(), gy.toFloat()))
+            path.lineTo(sxw((gx + t.w).toFloat(), (gy + t.h).toFloat()), syw((gx + t.w).toFloat(), (gy + t.h).toFloat())); path.lineTo(sxw(gx.toFloat(), (gy + t.h).toFloat()), syw(gx.toFloat(), (gy + t.h).toFloat())); path.close()
+            cv.drawPath(path, p)
+            val sk = if (bt == "kuznia" || bt == "strzelnica") "koszary" else bt
+            val mb = spr.bud[sk + "_e3"]; val bm = spr.budynek(sk + "_e3", false)
+            if (mb != null && bm != null) {
+                val l = sxw(gx.toFloat(), gy.toFloat()) - mb.ax * z; val tp = syw(gx.toFloat(), gy.toFloat()) - mb.ay * z
+                pb.alpha = 150; cv.drawBitmap(bm, null, RectF(l, tp, l + bm.width * z, tp + bm.height * z), pb); pb.alpha = 255
+            }
         }
-        cv.restore()
         // ramka zaznaczania
         if (trybRamka && ruszono) { p.style = Paint.Style.STROKE; p.strokeWidth = 3f; p.color = Color.WHITE; cv.drawRect(Math.min(rx0, rx1), Math.min(ry0, ry1), Math.max(rx0, rx1), Math.max(ry0, ry1), p) }
-        // minimapa
-        val m = miniR
-        p.style = Paint.Style.FILL; p.color = Color.argb(200, 0, 0, 0); cv.drawRect(m.left - 3, m.top - 3, m.right + 3, m.bottom + 3, p)
-        cv.drawBitmap(tlo(), null, m, p)
-        val k = m.width() / Osada.SZER
-        for (y in 0 until Osada.WYS) for (x in 0 until Osada.SZER) if (!s.odk[0][s.i(x, y)]) { p.color = Color.BLACK; cv.drawRect(m.left + x * k, m.top + y * k, m.left + (x + 1) * k + 0.6f, m.top + (y + 1) * k + 0.6f, p) }
-        for (b in s.bud.values) { if (b.dr != 0 && !s.odk[0][s.i(b.x, b.y)]) continue; p.color = if (b.dr == 0) Color.rgb(90, 150, 255) else Color.rgb(255, 90, 80); cv.drawRect(m.left + b.x * k, m.top + b.y * k, m.left + (b.x + b.w) * k, m.top + (b.y + b.h) * k, p) }
-        for (u in s.jedn.values) { if (u.dr != 0 && !s.wid[0][s.i(u.x.toInt().coerceIn(0, 47), u.y.toInt().coerceIn(0, 47))]) continue; p.color = if (u.dr == 0) Color.rgb(140, 190, 255) else Color.rgb(255, 130, 120); cv.drawRect(m.left + u.x * k - 1, m.top + u.y * k - 1, m.left + u.x * k + 1.5f, m.top + u.y * k + 1.5f, p) }
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Color.WHITE
-        cv.drawRect(m.left + mw(0f) * k, m.top + mh(0f) * k, m.left + mw(width.toFloat()) * k, m.top + mh(height.toFloat()) * k, p)
+        rysujMinimape(cv, s)
     }
 
-    private fun pasek(cv: Canvas, x: Float, y: Float, w: Float, f: Float) {
-        p.style = Paint.Style.FILL; p.color = Color.argb(200, 0, 0, 0); cv.drawRect(x, y, x + w, y + cs * 0.09f, p)
-        p.color = if (f > 0.5f) Color.rgb(80, 200, 90) else if (f > 0.25f) Color.rgb(240, 200, 60) else Color.rgb(230, 70, 60)
-        cv.drawRect(x, y, x + w * f.coerceIn(0f, 1f), y + cs * 0.09f, p)
+    private fun rysujZasob(cv: Canvas, zz: OZas, s: OSwiat) {
+        val z = zoom; val cx = sxw(zz.x + 0.5f, zz.y + 0.5f); val cy = syw(zz.x + 0.5f, zz.y + 0.5f)
+        when (zz.typ) {
+            "drewno" -> {
+                val h = hasz(zz.x, zz.y)
+                val nazwa = if (zz.ile < 34f) "swierk_mlody_1" else arrayOf("swierk_niski_1", "swierk_sredni_1", "swierk_sredni_2", "swierk_wysoki_1", "swierk_wysoki_2", "swierk_mlody_1")[h % 6]
+                val bm = spr.drzewo(nazwa); val an = spr.drz[nazwa]
+                if (bm != null && an != null) { val l = cx - an.first * z; val t = cy - an.second * z; cv.drawBitmap(bm, null, RectF(l, t, l + bm.width * z, t + bm.height * z), pb) }
+                else { p.style = Paint.Style.FILL; p.color = Color.rgb(24, 80, 34); cv.drawCircle(cx, cy - 14 * z, 14 * z, p) }
+            }
+            "kamien" -> { pryzma(cv, cx - 8 * z, cy, 0.5f, 10f, Color.rgb(190, 190, 198), Color.rgb(130, 130, 138), Color.rgb(104, 104, 112)); pryzma(cv, cx + 9 * z, cy + 3 * z, 0.4f, 7f, Color.rgb(176, 176, 184), Color.rgb(120, 120, 128), Color.rgb(96, 96, 104)) }
+            "zloto" -> pryzma(cv, cx, cy, 0.55f, 9f, Color.rgb(252, 214, 60), Color.rgb(170, 128, 20), Color.rgb(130, 96, 14))
+            "jedzenie" -> {
+                p.style = Paint.Style.FILL; p.color = Color.rgb(38, 104, 40); rr.set(cx - 14 * z, cy - 14 * z, cx + 14 * z, cy + 4 * z); cv.drawOval(rr, p)
+                p.color = Color.rgb(210, 40, 70); cv.drawCircle(cx - 6 * z, cy - 8 * z, 3 * z, p); cv.drawCircle(cx + 5 * z, cy - 5 * z, 3 * z, p); cv.drawCircle(cx, cy - 11 * z, 3 * z, p)
+            }
+            "zwierzyna" -> {
+                val h = hasz(zz.x, zz.y); val baza = if (h % 5 < 3) "sarna" else "owca"
+                val mu = spr.jed[baza]; val anim = if ((h / 7) % 2 == 0) "graze" else "idle"
+                val bm = spr.pasek(baza, anim, SEKT[(h / 13) % 8], false)
+                if (mu != null && bm != null) {
+                    val n = mu.anims[anim] ?: 4; val f = klatka(n, h % 17, 180)
+                    src.set(f * mu.f, 0, (f + 1) * mu.f, mu.f); rr.set(cx - mu.ax * z, cy - mu.ay * z, cx - mu.ax * z + mu.f * z, cy - mu.ay * z + mu.f * z); cv.drawBitmap(bm, src, rr, pb)
+                } else { p.style = Paint.Style.FILL; p.color = Color.rgb(196, 150, 96); rr.set(cx - 12 * z, cy - 10 * z, cx + 10 * z, cy); cv.drawOval(rr, p) }
+            }
+            "ryby" -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Color.argb(150, 255, 255, 255); rr.set(cx - 12 * z, cy - 5 * z, cx + 12 * z, cy + 5 * z); cv.drawOval(rr, p)
+                p.style = Paint.Style.FILL; p.color = Color.rgb(215, 228, 242); rr.set(cx - 7 * z, cy - 3 * z, cx + 5 * z, cy + 3 * z); cv.drawOval(rr, p)
+                path.reset(); path.moveTo(cx + 4 * z, cy); path.lineTo(cx + 10 * z, cy - 4 * z); path.lineTo(cx + 10 * z, cy + 4 * z); path.close(); cv.drawPath(path, p)
+            }
+        }
+    }
+
+    private fun rysujBud(cv: Canvas, b: OBud, s: OSwiat) {
+        val z = zoom
+        val typ = if (b.typ == "kuznia" || b.typ == "strzelnica") "koszary" else b.typ
+        val nazwa = if (!b.gotowy) { if (b.postep < 0.33f) "fundament_${b.w}x${b.h}" else if (b.postep < 0.66f) (if (b.typ == "farma") "farma_e1" else typ + "_e1") else (if (b.typ == "farma") "farma_e2" else typ + "_e2") }
+                    else typ + "_e3"
+        val nz = if (!b.gotowy && b.postep < 0.33f && b.typ == "farma") "farma_e0" else nazwa
+        val mb = spr.bud[nz]; val bm = spr.budynek(nz, b.dr == 1)
+        val tx = sxw(b.x.toFloat(), b.y.toFloat()); val ty = syw(b.x.toFloat(), b.y.toFloat())
+        val pts = floatArrayOf(tx, ty, sxw((b.x + b.w).toFloat(), b.y.toFloat()), syw((b.x + b.w).toFloat(), b.y.toFloat()), sxw((b.x + b.w).toFloat(), (b.y + b.h).toFloat()), syw((b.x + b.w).toFloat(), (b.y + b.h).toFloat()), sxw(b.x.toFloat(), (b.y + b.h).toFloat()), syw(b.x.toFloat(), (b.y + b.h).toFloat()))
+        var gora = ty
+        if (mb != null && bm != null) {
+            val l = tx - mb.ax * z; val t = ty - mb.ay * z
+            rr.set(l, t, l + bm.width * z, t + bm.height * z); cv.drawBitmap(bm, null, rr, pb); gora = t
+            hitB.add(HB(b.id, RectF(rr), bm, b.dr, pts))
+        } else {
+            p.style = Paint.Style.FILL; p.color = if (b.dr == 0) Color.rgb(70, 120, 215) else Color.rgb(215, 80, 75)
+            path.reset(); path.moveTo(pts[0], pts[1]); path.lineTo(pts[2], pts[3]); path.lineTo(pts[4], pts[5]); path.lineTo(pts[6], pts[7]); path.close(); cv.drawPath(path, p)
+            hitB.add(HB(b.id, RectF(pts[6], pts[1], pts[2], pts[5]), null, b.dr, pts))
+        }
+        if (b.typ == "kuznia" || b.typ == "strzelnica") {
+            p.style = Paint.Style.FILL; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true; p.textSize = 13 * d * z.coerceIn(0.8f, 1.3f)
+            p.color = Color.BLACK; cv.drawText(b.t.nazwa, (pts[0] + pts[4]) / 2f + 1, (pts[1] + pts[5]) / 2f + 1, p)
+            p.color = Color.WHITE; cv.drawText(b.t.nazwa, (pts[0] + pts[4]) / 2f, (pts[1] + pts[5]) / 2f, p); p.isFakeBoldText = false
+        }
+        if (b.id == budWybr) {
+            p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.color = Color.rgb(250, 214, 60)
+            path.reset(); path.moveTo(pts[0], pts[1]); path.lineTo(pts[2], pts[3]); path.lineTo(pts[4], pts[5]); path.lineTo(pts[6], pts[7]); path.close(); cv.drawPath(path, p)
+        }
+        val cxm = (pts[6] + pts[2]) / 2f
+        if (!b.gotowy) { pasekPostepu(cv, cxm - 30 * z, gora + 6 * z, 60 * z, b.postep) }
+        else if (b.hp < b.hpmax) pasek(cv, cxm - 25 * z, gora - 2 * z, 50 * z, b.hp / b.hpmax)
+        if (b.kolejka.isNotEmpty() && b.dr == 0) { p.style = Paint.Style.FILL; p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER; p.textSize = 14 * d; p.isFakeBoldText = true; cv.drawText("+" + b.kolejka.size, cxm, gora + 14 * d, p); p.isFakeBoldText = false }
+    }
+
+    private fun pasekPostepu(cv: Canvas, x: Float, y: Float, w: Float, f: Float) {
+        p.style = Paint.Style.FILL; p.color = Color.argb(200, 0, 0, 0); cv.drawRect(x, y, x + w, y + 5 * d, p)
+        p.color = Color.rgb(250, 214, 60); cv.drawRect(x, y, x + w * f.coerceIn(0f, 1f), y + 5 * d, p)
+    }
+
+    private fun rysujJedn(cv: Canvas, u: OJedn, s: OSwiat) {
+        val z = zoom; val fx = sxw(u.x, u.y); val fy = syw(u.x, u.y)
+        // kierunek
+        val o = ost[u.id]
+        var kd = kier[u.id] ?: (if (u.dr == 0) 2 else 6)
+        if (o != null) { val dx = u.x - o[0]; val dy = u.y - o[1]; if (dx * dx + dy * dy > 1e-5f) kd = kierunek(dx, dy) }
+        if (u.rozkaz == 4 && u.sciezka.isEmpty()) {
+            val tx: Float; val ty: Float
+            if (u.celBud) { val b = s.bud[u.cel]; tx = (b?.x ?: 0) + (b?.w ?: 0) / 2f; ty = (b?.y ?: 0) + (b?.h ?: 0) / 2f } else { val w = s.jedn[u.cel]; tx = w?.x ?: u.x; ty = w?.y ?: u.y }
+            if ((tx - u.x) * (tx - u.x) + (ty - u.y) * (ty - u.y) > 0.01f) kd = kierunek(tx - u.x, ty - u.y)
+        }
+        kier[u.id] = kd; ost[u.id] = floatArrayOf(u.x, u.y)
+        val wojsko = u.typ != "wiesniak"
+        val baza = if (!wojsko) "rolnik" else if (u.typ == "lucznik") "lucznik" else "wlocznik"
+        val rusza = u.sciezka.isNotEmpty() || (o != null && ((u.x - o[0]) * (u.x - o[0]) + (u.y - o[1]) * (u.y - o[1]) > 1e-5f))
+        var anim = "idle"; var f = 0
+        val mu = spr.jed[baza]
+        if (mu != null) {
+            if (!wojsko) {
+                anim = if (rusza) (if (u.ile > 0f) "walk_berry" else "walk") else if (u.rozkaz == 6) "farm" else if (u.rozkaz == 2 || u.rozkaz == 3) "gather_berry" else "idle"
+            } else {
+                anim = if (u.rozkaz == 4 && !rusza && u.cd > 0f) (if (u.typ == "lucznik") "shoot" else "attack") else if (rusza) "walk" else "idle"
+            }
+            val n = mu.anims[anim] ?: 1
+            f = if (anim == "attack" || anim == "shoot") { val t = Osada.JEDN[u.typ]!!.tempo; ((1f - u.cd / t).coerceIn(0f, 0.999f) * n).toInt() } else klatka(n, u.id, if (anim == "idle") 220 else 100)
+        }
+        val jezdziec = u.typ == "jezdziec"
+        val skala = if (jezdziec) 1.15f else 1f
+        val uy = if (jezdziec) fy - 9 * z else fy
+        if (jezdziec) {
+            p.style = Paint.Style.FILL; p.color = Color.rgb(112, 78, 46); rr.set(fx - 20 * z, fy - 12 * z, fx + 20 * z, fy + 4 * z); cv.drawOval(rr, p)
+            p.color = Color.rgb(90, 62, 36); cv.drawCircle(fx + (if (kd in 0..2 || kd == 7) 18 else -18) * z, fy - 10 * z, 5 * z, p)
+        }
+        // pierscien zaznaczenia
+        if (u.id in ids) { p.style = Paint.Style.STROKE; p.strokeWidth = 3f * d / 2.6f + 1.5f; p.color = Color.rgb(250, 214, 60); rr.set(fx - 15 * z, fy - 7 * z, fx + 15 * z, fy + 7 * z); cv.drawOval(rr, p) }
+        val bm = if (mu != null) spr.pasek(baza, anim, SEKT[kd], u.dr == 1) else null
+        var gora = fy - 40 * z
+        if (mu != null && bm != null) {
+            src.set(f * mu.f, 0, (f + 1) * mu.f, mu.f)
+            val l = fx - mu.ax * z * skala; val t = uy - mu.ay * z * skala
+            rr.set(l, t, l + mu.f * z * skala, t + mu.f * z * skala); cv.drawBitmap(bm, src, rr, pb); gora = uy - (mu.ay - 22) * z * skala
+        } else {
+            p.style = Paint.Style.FILL; p.color = if (u.dr == 0) Color.rgb(50, 115, 235) else Color.rgb(225, 65, 60); cv.drawCircle(fx, fy - 12 * z, 10 * z, p)
+        }
+        if (u.ile > 0f) { p.style = Paint.Style.FILL; p.color = when (u.nosi) { "drewno" -> Color.rgb(120, 80, 30); "jedzenie" -> Color.rgb(230, 60, 90); "kamien" -> Color.LTGRAY; else -> Color.YELLOW }; cv.drawCircle(fx + 12 * z, gora + 10 * z, 4 * z, p) }
+        val hpm = s.st(u.dr, u.typ, "hp")
+        if (u.hp < hpm) pasek(cv, fx - 14 * z, gora, 28 * z, u.hp / hpm)
+        hitU.add(HU(u.id, RectF(fx - 15 * z, fy - 46 * z, fx + 15 * z, fy + 8 * z), u.dr))
+    }
+
+    // ------------------------------------------------------------ minimapa
+    private val mw get() = 112f * d
+    private val mk get() = mw / 96f
+    private val mLewo get() = 6f * d
+    private val mGora get() = height - 6f * d - mk * 48f
+
+    private fun rysujMinimape(cv: Canvas, s: OSwiat) {
+        val now = SystemClock.uptimeMillis()
+        if (mini == null) mini = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+        if (now - miniT > 350) {
+            miniT = now; val b = mini!!
+            for (y in 0 until 48) for (x in 0 until 48) {
+                val c = s.i(x, y)
+                b.setPixel(x, y, if (!s.odk[0][c]) Color.BLACK else when (s.ter[c].toInt()) { 1 -> Color.rgb(34, 82, 150); 2 -> Color.rgb(118, 118, 126); else -> if (s.zasId[c] != 0 && s.zasoby[s.zasId[c]]?.typ == "drewno") Color.rgb(30, 84, 40) else Color.rgb(66, 122, 52) })
+            }
+            for (bb in s.bud.values) { if (bb.dr != 0 && !s.odk[0][s.i(bb.x, bb.y)]) continue; for (a in bb.x until bb.x + bb.w) for (cc in bb.y until bb.y + bb.h) b.setPixel(a, cc, if (bb.dr == 0) Color.rgb(90, 150, 255) else Color.rgb(255, 90, 80)) }
+            for (u in s.jedn.values) { val ux = u.x.toInt().coerceIn(0, 47); val uy = u.y.toInt().coerceIn(0, 47); if (u.dr != 0 && !s.wid[0][s.i(ux, uy)]) continue; b.setPixel(ux, uy, if (u.dr == 0) Color.rgb(170, 210, 255) else Color.rgb(255, 160, 150)) }
+        }
+        val k = mk; val cxm = mLewo + 48f * k; val top = mGora
+        p.style = Paint.Style.FILL; p.color = Color.argb(160, 0, 0, 0)
+        path.reset(); path.moveTo(cxm, top - 3); path.lineTo(cxm + 48f * k + 4, top + 24f * k); path.lineTo(cxm, top + 48f * k + 3); path.lineTo(cxm - 48f * k - 4, top + 24f * k); path.close(); cv.drawPath(path, p)
+        miniM.setValues(floatArrayOf(k, -k, cxm, k / 2f, k / 2f, top, 0f, 0f, 1f)); pb.isFilterBitmap = false; cv.drawBitmap(mini!!, miniM, pb); pb.isFilterBitmap = true
+        // pole widzenia
+        val xs = floatArrayOf(0f, width.toFloat(), width.toFloat(), 0f); val ys = floatArrayOf(0f, 0f, height.toFloat(), height.toFloat())
+        path.reset()
+        for (i in 0..3) { val a = wx(xs[i], ys[i]).coerceIn(0f, 48f); val b = wy(xs[i], ys[i]).coerceIn(0f, 48f); val mx = cxm + (a - b) * k; val my = top + (a + b) * k / 2f; if (i == 0) path.moveTo(mx, my) else path.lineTo(mx, my) }
+        path.close(); p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Color.WHITE; cv.drawPath(path, p)
+    }
+
+    private fun wMinimapie(sx: Float, sy: Float): Boolean {
+        val k = mk; val cxm = mLewo + 48f * k; val top = mGora
+        val a = (sx - cxm) / k; val b = (sy - top) / (k / 2f)
+        val x = (a + b) / 2f; val y = (b - a) / 2f
+        return x in 0f..48f && y in 0f..48f
     }
 
     // ------------------------------------------------------------ dotyk
+    private fun dlugoNacisniety() {
+        val s = sw ?: return
+        if (ruszono || dwa || ids.isEmpty() || budowa != null) return
+        dlugi = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        val x = wx(dx0, dy0).coerceIn(0.5f, 47.5f); val y = wy(dx0, dy0).coerceIn(0.5f, 47.5f)
+        s.rozkazIdz(ids.toList(), x, y, true); markX = x; markY = y; markT = System.currentTimeMillis()
+        naKomunikat("Atak-idź."); invalidate(); naZmiana()
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        val s = sw ?: return true
+        sw ?: return true
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { dx0 = e.x; dy0 = e.y; ruszono = false; dwa = false; rx0 = e.x; ry0 = e.y; rx1 = e.x; ry1 = e.y }
-            MotionEvent.ACTION_POINTER_DOWN -> { if (e.pointerCount == 2) { dwa = true; dystans0 = rozstaw(e); cs0 = cs } }
+            MotionEvent.ACTION_DOWN -> {
+                dx0 = e.x; dy0 = e.y; ruszono = false; dwa = false; dlugi = false; rx0 = e.x; ry0 = e.y; rx1 = e.x; ry1 = e.y
+                uchwyt.postDelayed(dlugiAkcja, 480)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> { uchwyt.removeCallbacks(dlugiAkcja); if (e.pointerCount == 2) { dwa = true; dystans0 = rozstaw(e); z0 = zoom } }
             MotionEvent.ACTION_MOVE -> {
                 if (e.pointerCount >= 2) {
                     val ds = rozstaw(e)
                     if (dystans0 > 10f) {
                         val mx = (e.getX(0) + e.getX(1)) / 2; val my = (e.getY(0) + e.getY(1)) / 2
-                        val wx = mw(mx); val wy = mh(my)
-                        cs = (cs0 * ds / dystans0).coerceIn(14f * d, 70f * d)
-                        ox = mx - wx * cs; oy = my - wy * cs; ogranicz(); invalidate()
+                        val wxx = wx(mx, my); val wyy = wy(mx, my)
+                        zoom = (z0 * ds / dystans0).coerceIn(0.6f, 2.6f)
+                        ox = mx - (wxx - wyy) * 32f * zoom; oy = my - (wxx + wyy) * 16f * zoom; ogranicz(); invalidate()
                     }
                 } else if (!dwa) {
                     val dx = e.x - dx0; val dy = e.y - dy0
-                    if (!ruszono && Math.hypot(dx.toDouble(), dy.toDouble()) > 14 * d) ruszono = true
-                    if (ruszono) {
+                    if (!ruszono && Math.hypot(dx.toDouble(), dy.toDouble()) > 14 * d) { ruszono = true; uchwyt.removeCallbacks(dlugiAkcja) }
+                    if (ruszono && !dlugi) {
                         if (trybRamka) { rx1 = e.x; ry1 = e.y }
                         else { ox += e.x - rx1; oy += e.y - ry1; rx1 = e.x; ry1 = e.y; ogranicz() }
                         invalidate()
-                    } else { rx1 = e.x; ry1 = e.y }
+                    } else if (!ruszono) { rx1 = e.x; ry1 = e.y }
                 }
             }
             MotionEvent.ACTION_UP -> {
+                uchwyt.removeCallbacks(dlugiAkcja)
                 if (dwa) { dwa = false; return true }
+                if (dlugi) return true
                 if (!ruszono) tap(e.x, e.y)
                 else if (trybRamka) { ramka(); trybRamka = false; invalidate(); naZmiana() }
             }
+            MotionEvent.ACTION_CANCEL -> uchwyt.removeCallbacks(dlugiAkcja)
         }
         return true
     }
@@ -209,42 +424,114 @@ class OsadaView(c: Context) : View(c) {
 
     private fun ramka() {
         val s = sw ?: return
-        val ax = mw(Math.min(rx0, rx1)); val bx = mw(Math.max(rx0, rx1)); val ay = mh(Math.min(ry0, ry1)); val by = mh(Math.max(ry0, ry1))
+        val l = Math.min(rx0, rx1); val r = Math.max(rx0, rx1); val t = Math.min(ry0, ry1); val b = Math.max(ry0, ry1)
         ids.clear(); budWybr = 0
-        for (u in s.jedn.values) if (u.dr == 0 && u.x in ax..bx && u.y in ay..by) ids.add(u.id)
+        for (u in s.jedn.values) if (u.dr == 0) { val fx = sxw(u.x, u.y); val fy = syw(u.x, u.y) - 14 * zoom; if (fx in l..r && fy in t..b) ids.add(u.id) }
     }
+
+    private fun trafJedn(sx: Float, sy: Float, wrog: Boolean): HU? {
+        val m = 10f * d
+        var naj: HU? = null; var nd = 1e9f
+        for (h in hitU) {
+            if ((h.dr != 0) != wrog) continue
+            val r = h.r
+            if (sx >= r.left - m && sx <= r.right + m && sy >= r.top - m && sy <= r.bottom + m) {
+                val dd = Math.hypot((sx - (r.left + r.right) / 2f).toDouble(), (sy - (r.top + r.bottom * 0.6f + r.top * 0.4f)).toDouble()).toFloat()
+                if (dd < nd) { nd = dd; naj = h }
+            }
+        }
+        return naj
+    }
+
+    private fun trafBud(sx: Float, sy: Float): HB? {
+        for (i in hitB.indices.reversed()) {
+            val h = hitB[i]
+            if (h.bmp != null && h.r.contains(sx, sy)) {
+                val px = ((sx - h.r.left) / zoom).toInt(); val py = ((sy - h.r.top) / zoom).toInt()
+                if (px in 0 until h.bmp.width && py in 0 until h.bmp.height && (h.bmp.getPixel(px, py) ushr 24) > 40) return h
+            }
+            // podstawa (romb)
+            val p0 = h.px
+            val a = (sx - p0[0]); val bb = (sy - p0[1])
+            // punkt wewnatrz rombu: sprawdz przez wspolrzedne swiata
+            val wxp = wx(sx, sy); val wyp = wy(sx, sy)
+            val bx = ((wx(p0[0], p0[1]) + 0.01f)); val by = ((wy(p0[0], p0[1]) + 0.01f))
+            val bw = Math.round(wx(p0[2], p0[3]) - bx + (wy(p0[4], p0[5]) - wy(p0[2], p0[3])) * 0f)
+            if (a.isNaN() || bb.isNaN()) continue
+            val s = sw ?: continue
+            val bud = s.bud[h.id] ?: continue
+            if (wxp >= bud.x && wxp < bud.x + bud.w && wyp >= bud.y && wyp < bud.y + bud.h) return h
+        }
+        return null
+    }
+
+    private fun zasobPod(sx: Float, sy: Float): OZas? {
+        val s = sw ?: return null
+        for (dy in floatArrayOf(0f, 12f * zoom, 24f * zoom, -8f * zoom)) {
+            val x = wx(sx, sy + dy).toInt(); val y = wy(sx, sy + dy).toInt()
+            if (!s.inBounds(x, y)) continue
+            val z = s.zasoby[s.zasId[s.i(x, y)]] ?: continue
+            if (s.odk[0][s.i(x, y)]) return z
+        }
+        return null
+    }
+
+    private fun potwierdz() { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
 
     private fun tap(sx: Float, sy: Float) {
         val s = sw ?: return
-        val m = miniR
-        if (m.contains(sx, sy)) { val k = Osada.SZER / m.width(); centruj((sx - m.left) * k, (sy - m.top) * k); invalidate(); return }
-        val x = mw(sx); val y = mh(sy)
-        if (x < 0 || y < 0 || x >= Osada.SZER || y >= Osada.WYS) return
+        if (wMinimapie(sx, sy)) {
+            val k = mk; val a = (sx - (mLewo + 48f * k)) / k; val b = (sy - mGora) / (k / 2f)
+            centruj(((a + b) / 2f).coerceIn(0f, 48f), ((b - a) / 2f).coerceIn(0f, 48f)); invalidate(); return
+        }
+        val x = wx(sx, sy); val y = wy(sx, sy)
         val bt = budowa
         if (bt != null) {
             val t = Osada.BUD[bt]!!
             val gx = Math.round(x - t.w / 2f); val gy = Math.round(y - t.h / 2f)
             if (duchX >= 0 && x >= duchX && x < duchX + t.w && y >= duchY && y < duchY + t.h) {
                 val blad = s.postaw(0, bt, duchX, duchY, ids.toList())
-                if (blad != null) naKomunikat(blad) else { budowa = null; duchX = -1; naKomunikat(t.nazwa + ": budowa rozpoczęta.") }
+                if (blad != null) naKomunikat(blad) else { budowa = null; duchX = -1; naKomunikat(t.nazwa + ": budowa rozpoczęta."); potwierdz() }
             } else { duchX = gx; duchY = gy; naKomunikat("Dotknij zielonego pola, aby postawić (" + t.nazwa + ").") }
             invalidate(); naZmiana(); return
         }
-        val u = s.jednostkaW(x, y, 0, 0.75f)
-        if (u != null) {
-            if (ids.size == 1 && u.id in ids) {            // drugie dotkniecie: wszystkie takie same na ekranie
-                ids.clear()
-                for (w in s.jedn.values) if (w.dr == 0 && w.typ == u.typ && w.x * cs + ox in 0f..width.toFloat() && w.y * cs + oy in 0f..height.toFloat()) ids.add(w.id)
-            } else { ids.clear(); ids.add(u.id) }
-            budWybr = 0; invalidate(); naZmiana(); return
+        // wlasna jednostka
+        val mine = trafJedn(sx, sy, false)
+        if (mine != null) {
+            val u = s.jedn[mine.id]
+            if (u != null) {
+                if (ids.size == 1 && u.id in ids) {
+                    ids.clear()
+                    for (w in s.jedn.values) if (w.dr == 0 && w.typ == u.typ && sxw(w.x, w.y) in 0f..width.toFloat() && syw(w.x, w.y) in 0f..height.toFloat()) ids.add(w.id)
+                } else { ids.clear(); ids.add(u.id) }
+                budWybr = 0; invalidate(); naZmiana(); return
+            }
         }
-        val b = s.bud[s.budId[s.i(x.toInt(), y.toInt())]]
-        if (b != null && b.dr == 0 && !(b.typ == "farma" && ids.isNotEmpty() && ids.any { s.jedn[it]?.typ == "wiesniak" }) && !(!b.gotowy && ids.isNotEmpty())) {
-            ids.clear(); budWybr = b.id; invalidate(); naZmiana(); return
+        val l = ids.toList()
+        // wrog
+        if (l.isNotEmpty()) {
+            val wr = trafJedn(sx, sy, true)
+            if (wr != null) { val w = s.jedn[wr.id]; if (w != null && s.wid[0][s.i(w.x.toInt().coerceIn(0, 47), w.y.toInt().coerceIn(0, 47))]) { s.rozkazAtak(l, w.id, false); markX = w.x; markY = w.y; markT = System.currentTimeMillis(); potwierdz(); invalidate(); naZmiana(); return } }
         }
-        if (ids.isNotEmpty()) {
-            s.rozkazKontekst(0, ids.toList(), x, y, trybAtak)
-            markX = x; markY = y; markT = System.currentTimeMillis()
+        val hb = trafBud(sx, sy)
+        if (hb != null) {
+            val b = s.bud[hb.id]
+            if (b != null) {
+                if (b.dr != 0) { if (l.isNotEmpty()) { s.rozkazAtak(l, b.id, true); markX = b.x + b.w / 2f; markY = b.y + b.h / 2f; markT = System.currentTimeMillis(); potwierdz() }; invalidate(); naZmiana(); return }
+                val wies = l.any { s.jedn[it]?.typ == "wiesniak" }
+                if (wies && !b.gotowy) { s.rozkazBuduj(l, b.id); potwierdz(); invalidate(); naZmiana(); return }
+                if (wies && b.typ == "farma") { s.rozkazFarma(l, b.id); potwierdz(); invalidate(); naZmiana(); return }
+                ids.clear(); budWybr = b.id; invalidate(); naZmiana(); return
+            }
+        }
+        if (l.isNotEmpty()) {
+            val z = zasobPod(sx, sy)
+            if (z != null) {
+                val wies = l.filter { s.jedn[it]?.typ == "wiesniak" }
+                if (wies.isNotEmpty()) { s.rozkazZbieraj(wies, z.id); val inni = l.filter { it !in wies }; if (inni.isNotEmpty()) s.rozkazIdz(inni, z.x + 0.5f, z.y + 1.5f, false); markX = z.x + 0.5f; markY = z.y + 0.5f; markT = System.currentTimeMillis(); potwierdz(); invalidate(); naZmiana(); return }
+            }
+            val gx = x.coerceIn(0.5f, 47.5f); val gy = y.coerceIn(0.5f, 47.5f)
+            s.rozkazIdz(l, gx, gy, trybAtak); markX = gx; markY = gy; markT = System.currentTimeMillis(); potwierdz()
         } else if (budWybr != 0) { budWybr = 0 }
         invalidate(); naZmiana()
     }
