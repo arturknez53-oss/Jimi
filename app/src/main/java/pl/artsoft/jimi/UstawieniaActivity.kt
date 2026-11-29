@@ -9,7 +9,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.CheckBox
+import android.widget.Switch
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -28,8 +28,8 @@ class UstawieniaActivity : Activity() {
     private lateinit var menuKol: LinearLayout
     private var otwarty: String? = null
 
-    private lateinit var notatkiAi: CheckBox
-    private lateinit var mikBt: CheckBox
+    private lateinit var notatkiAi: Switch
+    private lateinit var mikBt: Switch
 
     private val TLO = Color.parseColor("#121418")
     private val KAFEL = Color.parseColor("#1E2330")
@@ -44,8 +44,8 @@ class UstawieniaActivity : Activity() {
         kontener.setBackgroundColor(TLO)
         kontener.fitsSystemWindows = true
 
-        notatkiAi = CheckBox(this)
-        mikBt = CheckBox(this)
+        notatkiAi = Switch(this)
+        mikBt = Switch(this)
 
         budujDzialy()
         menuKol = LinearLayout(this)
@@ -246,10 +246,19 @@ class UstawieniaActivity : Activity() {
 
     // ---------- elementy ----------
 
-    private fun styl(c: CheckBox) {
+    private fun styl(c: Switch) {
         c.setTextColor(Color.WHITE)
         c.textSize = 18f
-        c.setPadding(dp(8), dp(12), dp(8), dp(12))
+        c.setPadding(dp(16), dp(16), dp(16), dp(16))
+        c.background = tlo(KAFEL)
+        c.thumbTintList = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(Color.parseColor("#4FC3F7"), Color.parseColor("#9AA0A6"))
+        )
+        c.trackTintList = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(Color.parseColor("#2A6FA8"), Color.parseColor("#3A3F4A"))
+        )
     }
 
     private fun przycisk(kol: LinearLayout, tekst: String, klik: () -> Unit) {
