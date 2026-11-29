@@ -450,16 +450,9 @@ class OsadaView(c: Context) : View(c) {
                 val px = ((sx - h.r.left) / zoom).toInt(); val py = ((sy - h.r.top) / zoom).toInt()
                 if (px in 0 until h.bmp.width && py in 0 until h.bmp.height && (h.bmp.getPixel(px, py) ushr 24) > 40) return h
             }
-            // podstawa (romb)
-            val p0 = h.px
-            val a = (sx - p0[0]); val bb = (sy - p0[1])
-            // punkt wewnatrz rombu: sprawdz przez wspolrzedne swiata
+            // podstawa (romb) - po wspolrzednych swiata
+            val bud = sw?.bud?.get(h.id) ?: continue
             val wxp = wx(sx, sy); val wyp = wy(sx, sy)
-            val bx = ((wx(p0[0], p0[1]) + 0.01f)); val by = ((wy(p0[0], p0[1]) + 0.01f))
-            val bw = Math.round(wx(p0[2], p0[3]) - bx + (wy(p0[4], p0[5]) - wy(p0[2], p0[3])) * 0f)
-            if (a.isNaN() || bb.isNaN()) continue
-            val s = sw ?: continue
-            val bud = s.bud[h.id] ?: continue
             if (wxp >= bud.x && wxp < bud.x + bud.w && wyp >= bud.y && wyp < bud.y + bud.h) return h
         }
         return null
