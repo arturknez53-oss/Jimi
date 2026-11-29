@@ -55,12 +55,22 @@ object Szukanie {
     )
     private val TELEWIZJA = Regex("program tv|program telewizyjn|co jest w tv|co leci|w telewizji|repertuar|seans|rozklad jazdy|odjazd")
 
-    fun potrzebne(tekst: String): Boolean { val t = Tekst.norm(tekst); return WZORZEC.containsMatchIn(t) || tvnPytanie(t) }
+    private val PYTANIE = Regex("^(?:jimi )?(?:co|kto|ile|jak|jaki|jaka|jakie|jakiej|jakiego|kiedy|gdzie|dlaczego|czemu|czy|ktory|ktora|ktore|skad|dokad|po co|podaj|powiedz|sprawdz|znajdz|wyszukaj|poszukaj|wytlumacz|opowiedz)\\b")
+    private val NIE_SZUKAJ = Regex("zapamietaj|zapomnij|przypomnij|przypomnienie|budzik|minutnik|timer|zagraj|wlacz|wylacz|zadzwon|zatelefonuj|napisz|zart|dowcip|czesc|dzien dobry|dziekuje|jak sie masz|co slychac|kim jestes|jak masz na imie|co umiesz|moje notatki|co zapamietales")
+    private val CHWILOWO = 10 * 60 * 1000L
+    @Volatile private var wylaczoneDo = 0L
+
+    /** Czy pytanie o informacje: wtedy Jimi najpierw szuka w internecie i odpowiada w czacie. */
+    fun potrzebne(tekst: String): Boolean {
+        val t = Tekst.norm(tekst)
+        if (NIE_SZUKAJ.containsMatchIn(t)) return false
+        return WZORZEC.containsMatchIn(t) || tvnPytanie(t) || PYTANIE.containsMatchIn(t) || tekst.trim().endsWith("?")
+    }
 
     private fun pobierz(adres: String, maxZnakow: Int = 400_000): String {
         val u = URL(adres).openConnection() as HttpURLConnection
-        u.connectTimeout = 6000
-        u.readTimeout = 7000
+        u.connectTimeout = 4000
+        u.readTimeout = 5000
         u.setRequestProperty("User-Agent", "Mozilla/5.0 (Android 14; Mobile) Jimi")
         u.setRequestProperty("Accept-Language", "pl,en;q=0.7")
         return u.inputStream.bufferedReader(Charsets.UTF_8).use { r ->
@@ -151,9 +161,10 @@ object Szukanie {
                 if (p.isNotBlank()) return p
             } catch (e: Exception) { }
         }
+        if (System.currentTimeMillis() < wylaczoneDo) return ""
         return try {
             val w = wyniki(pytanie)
-            if (w.isEmpty()) return ""
+            if (w.isEmpty()) { wylaczoneDo = System.currentTimeMillis() + CHWILOWO; return "" }
             val sb = StringBuilder()
             for ((i, x) in w.withIndex()) {
                 sb.append(i + 1).append(". ").append(x.tytul).append(" (").append(x.adres.substringAfter("//").substringBefore("/")).append("): ").append(x.opis).append("\n")
@@ -168,6 +179,6 @@ object Szukanie {
                 }
             }
             sb.toString()
-        } catch (e: Exception) { "" }
+        } catch (e: Exception) { wylaczoneDo = System.currentTimeMillis() + CHWILOWO; "" }
     }
 }
