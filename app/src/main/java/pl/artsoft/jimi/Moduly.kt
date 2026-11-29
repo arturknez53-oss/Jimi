@@ -62,7 +62,8 @@ object Moduly {
         WiedzaModul,
         DiagnozaModul,
         ObdModul,
-        GarminModul
+        GarminModul,
+        WarcabyModul
     )
 
     /** Próbuje wykonać polecenie lokalnie (bez AI). Zwraca odpowiedź albo null, gdy nic nie pasuje. Wątek tła. */

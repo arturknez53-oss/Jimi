@@ -81,6 +81,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".WarcabyActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".KomendyActivity"
             android:exported="false" />
 
