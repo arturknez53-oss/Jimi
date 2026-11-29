@@ -181,6 +181,7 @@ class BiblioteczkaActivity : Activity() {
     // ---------- ekran listy ----------
     private fun lista() {
         korzen.removeAllViews()
+        korzen.addView(przyciskWroc(this))
         val karty = LinearLayout(this)
         karty.orientation = LinearLayout.HORIZONTAL
         for ((id, n) in listOf("ksiazki" to "Książki", "filmy" to "Filmy")) {

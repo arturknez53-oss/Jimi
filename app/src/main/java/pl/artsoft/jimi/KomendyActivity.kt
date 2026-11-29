@@ -52,6 +52,7 @@ class KomendyActivity : Activity() {
         kol.setPadding(dp(16), dp(12), dp(16), dp(24))
         przewijanie.addView(kol)
 
+        kol.addView(przyciskWroc(this))
         val t = TextView(this)
         t.text = "Komendy głosowe"
         t.textSize = 26f
@@ -91,4 +92,23 @@ class KomendyActivity : Activity() {
             kol.addView(w)
         }
     }
+}
+
+/** Mały niebieski kafel „← Wróć” (jak w Programach): zamyka ekran. */
+fun przyciskWroc(a: android.app.Activity): android.widget.TextView {
+    val d = a.resources.displayMetrics.density
+    val w = android.widget.TextView(a)
+    w.text = "←  Wróć"
+    w.textSize = 17f
+    w.setTypeface(null, android.graphics.Typeface.BOLD)
+    w.setTextColor(android.graphics.Color.WHITE)
+    w.setPadding((14 * d).toInt(), (9 * d).toInt(), (14 * d).toInt(), (9 * d).toInt())
+    val tlo = android.graphics.drawable.GradientDrawable()
+    tlo.setColor(android.graphics.Color.parseColor("#2A6FA8"))
+    tlo.cornerRadius = 12 * d
+    w.background = tlo
+    w.setOnClickListener { a.finish() }
+    w.layoutParams = android.widget.LinearLayout.LayoutParams(
+        android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+    return w
 }

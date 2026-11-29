@@ -35,6 +35,7 @@ class RadioActivity : Activity() {
         korzen.fitsSystemWindows = true
         korzen.setPadding(dp(12), dp(8), dp(12), dp(8))
 
+        korzen.addView(przyciskWroc(this))
         val tytul = TextView(this)
         tytul.text = "📻 Radio"
         tytul.textSize = 26f

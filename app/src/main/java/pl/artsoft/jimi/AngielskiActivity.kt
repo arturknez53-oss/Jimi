@@ -238,6 +238,7 @@ class AngielskiActivity : Activity() {
         korzen.setBackgroundColor(Color.parseColor("#121418"))
         korzen.fitsSystemWindows = true
         korzen.setPadding(dp(10), dp(8), dp(10), dp(8))
+        korzen.addView(przyciskWroc(this))
 
         val w1 = LinearLayout(this)
         w1.orientation = LinearLayout.HORIZONTAL
