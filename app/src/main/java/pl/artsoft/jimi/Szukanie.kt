@@ -17,7 +17,7 @@ object Szukanie {
     )
     private val TELEWIZJA = Regex("program tv|program telewizyjn|co jest w tv|co leci|w telewizji|repertuar|seans|rozklad jazdy|odjazd")
 
-    fun potrzebne(tekst: String): Boolean = WZORZEC.containsMatchIn(Tekst.norm(tekst))
+    fun potrzebne(tekst: String): Boolean { val t = Tekst.norm(tekst); return WZORZEC.containsMatchIn(t) || tvnPytanie(t) }
 
     private fun pobierz(adres: String, maxZnakow: Int = 400_000): String {
         val u = URL(adres).openConnection() as HttpURLConnection
@@ -62,8 +62,53 @@ object Szukanie {
         return l
     }
 
+    private val TV_KANAL = Regex("\\b(tvn|turbo|ttv|fabula|metro|tvn ?7|tvn ?style|style|tvn ?24)\\b")
+    private val TV_SLOWO = Regex("program|co jest|co leci|nastepn|teraz|dzis|wieczor|o ktorej|ramowk|po tym|po nim")
+
+    /** Pytanie o program kanału z grupy TVN: źródłem jest tvnturbo.pl/program-tv (cała doba, tekst w HTML). */
+    private fun tvnPytanie(t: String): Boolean = TV_KANAL.containsMatchIn(t) && TV_SLOWO.containsMatchIn(t)
+
+    private class Pozycja(val od: Int, val do_: Int, val tytul: String)
+
+    private fun minuty(g: String, m: String) = g.toInt() * 60 + m.toInt()
+
+    /** Zwięzły program kanałów TVN: dla każdego kanału pozycje od chwili obecnej. Pusty tekst, gdy się nie udało. */
+    private fun programTvn(): String {
+        val html = pobierz("https://tvnturbo.pl/program-tv", 900_000)
+        val bezSkryptow = html.replace(Regex("(?s)<(script|style|noscript)[^>]*>.*?</\\1>"), " ")
+        val zAlt = bezSkryptow.replace(Regex("(?is)<img[^>]*alt=\"([^\"]*)\"[^>]*>"), " [$1] ")
+        val tekst = czysty(zAlt)
+        val kanalRe = Regex("\\[([^\\]]{2,30})\\]")
+        val pozRe = Regex("(\\d{2}):(\\d{2})\\s*-\\s*(\\d{2}):(\\d{2})\\s+(?:NA ŻYWO\\s+)?(.+?)(?=\\s\\d{2}:\\d{2}\\s*-\\s*\\d{2}:\\d{2}|\\s\\[|$)")
+        val teraz = java.util.Calendar.getInstance().let { it.get(java.util.Calendar.HOUR_OF_DAY) * 60 + it.get(java.util.Calendar.MINUTE) }
+        val znaczniki = kanalRe.findAll(tekst).filter { Regex("(?i)tvn|ttv|metro|fabu|style|turbo").containsMatchIn(it.groupValues[1]) }.toList()
+        if (znaczniki.isEmpty()) return czysty(zAlt).take(3500)
+        val sb = StringBuilder("Program z tvnturbo.pl (godziny lokalne, teraz jest ").append(String.format("%02d:%02d", teraz / 60, teraz % 60)).append("):\n")
+        for ((i, z) in znaczniki.withIndex()) {
+            val koniec = if (i + 1 < znaczniki.size) znaczniki[i + 1].range.first else tekst.length
+            val kawalek = tekst.substring(z.range.last + 1, koniec)
+            val poz = pozRe.findAll(kawalek).map {
+                val od = minuty(it.groupValues[1], it.groupValues[2])
+                var do_ = minuty(it.groupValues[3], it.groupValues[4])
+                if (do_ <= od) do_ += 24 * 60
+                Pozycja(od, do_, it.groupValues[5].trim().take(90))
+            }.filter { it.do_ >= teraz - 15 }.take(4).toList()
+            if (poz.isEmpty()) continue
+            sb.append(z.groupValues[1]).append(": ")
+            sb.append(poz.joinToString("; ") { String.format("%02d:%02d-%02d:%02d %s", it.od / 60 % 24, it.od % 60, it.do_ / 60 % 24, it.do_ % 60, it.tytul) })
+            sb.append("\n")
+        }
+        return sb.toString()
+    }
+
     /** Tekst z wynikami do dołączenia do pytania; pusty, gdy się nie udało. Wątek tła. */
     fun szukaj(pytanie: String): String {
+        if (tvnPytanie(Tekst.norm(pytanie))) {
+            try {
+                val p = programTvn()
+                if (p.isNotBlank()) return p
+            } catch (e: Exception) { }
+        }
         return try {
             val w = wyniki(pytanie)
             if (w.isEmpty()) return ""
