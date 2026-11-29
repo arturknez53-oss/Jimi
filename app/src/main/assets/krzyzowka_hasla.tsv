@@ -1,0 +1,433 @@
+KOT	Domowy mruczek	zwierzęta	1
+PIES	Najlepszy przyjaciel człowieka	zwierzęta	1
+ZEBRA	Pasiasty koń z Afryki	zwierzęta	1
+ŻUBR	Największy ssak lądowy Europy, żyje w Puszczy Białowieskiej	zwierzęta	1
+BOCIAN	Biały ptak z gniazdem na dachu	zwierzęta	2
+SOWA	Nocny ptak o dużych oczach	zwierzęta	1
+LIS	Ruda szkodnica kurnika	zwierzęta	1
+DELFIN	Mądry ssak morski	zwierzęta	2
+ŻÓŁW	Zwierzę z pancerzem na grzbiecie	zwierzęta	1
+WIEWIÓRKA	Zbiera orzechy na zimę	zwierzęta	2
+JEŻ	Kolczasty mieszkaniec lasu	zwierzęta	1
+SŁOŃ	Ma trąbę i duże uszy	zwierzęta	1
+ŻYRAFA	Zwierzę z bardzo długą szyją	zwierzęta	2
+KROWA	Daje mleko	zwierzęta	1
+PAJĄK	Snuje sieć	zwierzęta	1
+KRÓLIK	Długouchy zwierzak, lubi marchewkę	zwierzęta	2
+ORZEŁ	Ptak z godła Polski	zwierzęta	1
+WILK	Drapieżnik wyjący do księżyca	zwierzęta	1
+CHLEB	Pieczywo z piekarni	jedzenie	1
+MASŁO	Smaruje się nim kanapkę	jedzenie	1
+SER	Żółty lub biały produkt z mleka	jedzenie	1
+JABŁKO	Owoc rosnący na jabłoni	jedzenie	2
+POMIDOR	Czerwone warzywo na sałatkę	jedzenie	2
+ZUPA	Podaje się ją w głębokim talerzu	jedzenie	1
+PIEROGI	Lepione z ciasta, np. ruskie	jedzenie	2
+MAKARON	Spaghetti to jego rodzaj	jedzenie	2
+TRUSKAWKA	Czerwony owoc z pestkami na zewnątrz	jedzenie	2
+CZEKOLADA	Słodka tabliczka z kakao	jedzenie	2
+MLEKO	Biały napój od krowy	jedzenie	1
+NALEŚNIK	Cienki placek z patelni	jedzenie	2
+ŚLIWKA	Fioletowy owoc z pestką	jedzenie	2
+ARBUZ	Zielony na zewnątrz, czerwony w środku	jedzenie	1
+MARCHEWKA	Pomarańczowe warzywo, lubią ją króliki	jedzenie	2
+KANAPKA	Pieczywo z dodatkami	jedzenie	2
+LODY	Zimny deser w wafelku	jedzenie	1
+PIZZA	Włoskie danie z serem na cienkim spodzie	jedzenie	1
+STÓŁ	Mebel, przy którym jemy	dom	1
+KRZESŁO	Siedzisko z oparciem	dom	2
+OKNO	Przez nie wpada światło	dom	1
+DRZWI	Wchodzi się przez nie do domu	dom	1
+LODÓWKA	Trzyma jedzenie w chłodzie	dom	2
+DYWAN	Leży na podłodze	dom	1
+LAMPA	Daje światło	dom	1
+ŁÓŻKO	Mebel do spania	dom	1
+PODŁOGA	Chodzimy po niej	dom	2
+SCHODY	Prowadzą na piętro	dom	2
+KUCHNIA	Pomieszczenie, gdzie gotujemy	dom	2
+DACH	Przykrywa dom z góry	dom	1
+KOMIN	Wychodzi z niego dym	dom	1
+ZEGAR	Pokazuje godzinę	dom	1
+LUSTRO	Widać w nim swoje odbicie	dom	2
+SZAFA	Mebel na ubrania	dom	1
+LAS	Rosną w nim drzewa	przyroda	1
+RZEKA	Płynie od źródła do morza	przyroda	1
+JEZIORO	Woda otoczona lądem	przyroda	2
+GÓRA	Wysoka część terenu	przyroda	1
+MORZE	Słona woda, nad którą jedziemy na wakacje	przyroda	1
+WIATR	Porusza liście drzew	przyroda	1
+BURZA	Grzmoty i błyskawice	przyroda	1
+TĘCZA	Siedem kolorów na niebie po deszczu	przyroda	1
+ŚNIEG	Biały puch zimą	przyroda	1
+DESZCZ	Spada z chmur	przyroda	2
+SŁOŃCE	Gwiazda, która nas ogrzewa	przyroda	2
+KSIĘŻYC	Świeci na niebie w nocy	przyroda	2
+GWIAZDA	Świeci nocą, bardzo daleko	przyroda	2
+DĄB	Drzewo z żołędziami	przyroda	1
+GRZYB	Zbieramy go w lesie, np. borowik	przyroda	1
+KWIAT	Ma płatki i pachnie	przyroda	1
+ZESZYT	Piszemy w nim na lekcji	szkoła	2
+DŁUGOPIS	Pisze atramentem	szkoła	2
+LINIJKA	Służy do rysowania prostych linii	szkoła	2
+TABLICA	Nauczyciel pisze na niej kredą	szkoła	2
+PLECAK	Nosimy w nim książki	szkoła	2
+OCENA	Od jedynki do szóstki	szkoła	1
+LEKCJA	Trwa 45 minut	szkoła	2
+MATEMATYKA	Przedmiot z liczbami	szkoła	2
+PRZERWA	Odpoczynek między lekcjami	szkoła	2
+KLASA	Grupa uczniów lub sala	szkoła	1
+PODRĘCZNIK	Książka do nauki	szkoła	2
+KREDA	Pisze się nią po tablicy	szkoła	1
+WISŁA	Najdłuższa rzeka Polski	geografia	1
+WARSZAWA	Stolica Polski	geografia	2
+KRAKÓW	Miasto ze Smokiem Wawelskim	geografia	2
+GDAŃSK	Miasto nad Bałtykiem z Długim Targiem	geografia	2
+TATRY	Najwyższe góry w Polsce	geografia	1
+BAŁTYK	Morze na północy Polski	geografia	2
+ODRA	Rzeka płynąca przez Wrocław	geografia	1
+MAZURY	Kraina Wielkich Jezior	geografia	2
+RYSY	Najwyższy szczyt Polski	geografia	1
+POZNAŃ	Miasto z koziołkami na ratuszu	geografia	2
+WROCŁAW	Miasto krasnali	geografia	2
+LUBLIN	Miasto z Bramą Krakowską i Zamkiem na wschodzie Polski	geografia	2
+TORUŃ	Miasto Kopernika i pierników	geografia	1
+HOLANDIA	Kraj tulipanów i wiatraków	geografia	2
+ŚNIEŻKA	Najwyższy szczyt Karkonoszy	geografia	2
+PIŁKA	Gra się nią w nogę lub w siatkówkę	sport	1
+BRAMKA	Piłkarze strzelają do niej gole	sport	2
+SIATKÓWKA	Gra drużynowa z siatką	sport	2
+ROWER	Dwa koła i pedały	sport	1
+NARTY	Zjeżdżamy na nich ze stoku	sport	1
+BIEG	Szybki ruch nogami	sport	1
+PŁYWANIE	Dyscyplina w basenie	sport	2
+MECZ	Spotkanie dwóch drużyn	sport	1
+TRENER	Prowadzi drużynę na treningach	sport	2
+TENIS	Gra rakietą i piłeczką przez siatkę	sport	1
+ŁYŻWY	Zakładamy je na lodowisku	sport	1
+KOSZYKÓWKA	Rzuca się piłką do kosza	sport	2
+KOMPUTER	Maszyna do pracy i gier	technika	2
+MYSZ	Zwierzątko i urządzenie przy komputerze	technika	1
+KLAWIATURA	Mamy na niej litery do pisania	technika	2
+EKRAN	Wyświetla obraz	technika	1
+TELEFON	Służy do dzwonienia	technika	2
+ROBOT	Maszyna wykonująca polecenia	technika	1
+INTERNET	Światowa sieć	technika	2
+DRUKARKA	Drukuje na papierze	technika	2
+BATERIA	Zasila urządzenie bez kabla	technika	2
+SŁUCHAWKI	Zakładamy je na uszy	technika	2
+ŁADOWARKA	Podłączasz ją do telefonu	technika	2
+KAMERA	Nagrywa filmy	technika	2
+KOŃ	Zwierzę, na którym jeździ jeździec	zwierzęta	1
+KURA	Znosi jajka	zwierzęta	1
+KACZKA	Pływa po stawie i kwacze	zwierzęta	1
+RYBA	Pływa i oddycha skrzelami	zwierzęta	1
+ŻABA	Skacze i kumka	zwierzęta	1
+OWCA	Daje wełnę	zwierzęta	1
+KOZA	Ma rogi i brodę, daje mleko	zwierzęta	1
+ŚWINIA	Różowe zwierzę w zagrodzie	zwierzęta	1
+GĘŚ	Duży ptak wodny, gęga	zwierzęta	1
+MIÓD	Słodki produkt pszczół	zwierzęta	1
+JAJKO	Dostajemy je od kury	jedzenie	1
+CUKIER	Słodzi herbatę	jedzenie	1
+SÓL	Biała przyprawa	jedzenie	1
+HERBATA	Napój z liści, pije się ją z cytryną	jedzenie	1
+KAWA	Pobudzający napój z ziaren	jedzenie	1
+WODA	Płyn, bez którego nie da się żyć	jedzenie	1
+SOK	Napój z owoców	jedzenie	1
+BANAN	Żółty owoc w skórce	jedzenie	1
+GRUSZKA	Owoc o kształcie dzwonu	jedzenie	1
+CYTRYNA	Kwaśny żółty owoc	jedzenie	1
+CEBULA	Warzywo, od którego łzawią oczy	jedzenie	1
+ZIEMNIAK	Kopiemy go z pola, robimy z niego frytki	jedzenie	1
+SAŁATA	Zielone liście na talerzu	jedzenie	1
+TORT	Dostajesz go na urodziny	jedzenie	1
+DOM	Mieszkamy w nim	dom	1
+BRAMA	Duże wejście do posesji	dom	1
+PŁOT	Ogradza ogród	dom	1
+OGRÓD	Rosną w nim kwiaty i warzywa	dom	1
+KLUCZ	Otwiera zamek	dom	1
+SOFA	Wygodny mebel w salonie	dom	1
+FOTEL	Miękkie siedzisko z podłokietnikami	dom	1
+PÓŁKA	Stawiamy na niej książki	dom	1
+TALERZ	Podajemy na nim obiad	dom	1
+ŁYŻKA	Jemy nią zupę	dom	1
+WIDELEC	Nakłuwamy nim jedzenie	dom	1
+NÓŻ	Służy do krojenia	dom	1
+KUBEK	Pijemy z niego herbatę	dom	1
+GARNEK	Gotuje się w nim zupę	dom	1
+NIEBO	Nad nami, błękitne lub szare	przyroda	1
+CHMURA	Płynie po niebie, z niej pada deszcz	przyroda	1
+ZIEMIA	Nasza planeta	przyroda	1
+PIASEK	Sypki, jest na plaży	przyroda	1
+KAMIEŃ	Twardy i leży na drodze	przyroda	1
+TRAWA	Zielona na łące	przyroda	1
+LIŚĆ	Zielony na drzewie, jesienią opada	przyroda	1
+GAŁĄŹ	Wyrasta z pnia	przyroda	1
+ZIMA	Pora roku ze śniegiem	przyroda	1
+LATO	Najcieplejsza pora roku	przyroda	1
+WIOSNA	Pora roku, gdy kwitną kwiaty	przyroda	1
+JESIEŃ	Pora roku z opadającymi liśćmi	przyroda	1
+DZIEŃ	Jasna część doby	przyroda	1
+NOC	Ciemna część doby	przyroda	1
+SZKOŁA	Tu uczą się dzieci	szkoła	1
+KSIĄŻKA	Ma strony i okładkę	szkoła	1
+OŁÓWEK	Piszemy nim i możemy zetrzeć gumką	szkoła	1
+GUMKA	Ściera ołówek	szkoła	1
+BIURKO	Przy nim odrabiasz lekcje	szkoła	1
+FARBY	Maluje się nimi obrazy	szkoła	1
+MAMA	Rodzic, który cię urodził	rodzina	1
+TATA	Męski rodzic	rodzina	1
+BABCIA	Mama mamy lub taty	rodzina	1
+DZIADEK	Tata mamy lub taty	rodzina	1
+BRAT	Chłopiec z tej samej rodziny	rodzina	1
+SIOSTRA	Dziewczynka z tej samej rodziny	rodzina	1
+DZIECKO	Mały człowiek	rodzina	1
+AUTO	Jeździ po drodze na czterech kołach	miasto	1
+AUTOBUS	Miejski pojazd z przystankami	miasto	1
+POCIĄG	Jeździ po szynach	miasto	1
+SAMOLOT	Lata w powietrzu	miasto	1
+STATEK	Pływa po morzu	miasto	1
+DROGA	Jeździmy nią autem	miasto	1
+MOST	Przechodzimy nim nad rzeką	miasto	1
+SKLEP	Kupujemy w nim zakupy	miasto	1
+PARK	Zielony teren z ławkami	miasto	1
+RYNEK	Centralny plac w starym mieście	miasto	1
+KINO	Oglądamy w nim filmy na dużym ekranie	miasto	1
+BUT	Zakładasz go na stopę	ciało i ubranie	1
+CZAPKA	Nakrycie głowy	ciało i ubranie	1
+KURTKA	Zakładasz ją, gdy jest zimno	ciało i ubranie	1
+SPODNIE	Mają dwie nogawki	ciało i ubranie	1
+BUTY	Para, którą wkładasz na nogi	ciało i ubranie	1
+SKARPETA	Zakładasz ją pod but	ciało i ubranie	1
+RĘKA	Ma pięć palców	ciało i ubranie	1
+NOGA	Chodzimy na niej	ciało i ubranie	1
+GŁOWA	Na niej noszą czapkę	ciało i ubranie	1
+OKO	Służy do patrzenia	ciało i ubranie	1
+NOS	Służy do wąchania	ciało i ubranie	1
+UCHO	Służy do słuchania	ciało i ubranie	1
+ZĄB	Gryzie jedzenie	ciało i ubranie	1
+SERCE	Pompuje krew	ciało i ubranie	1
+NIEDŹWIEDŹ	Wielki drapieżnik zasypiający na zimę	zwierzęta	2
+PINGWIN	Ptak, który nie lata, żyje na Antarktydzie	zwierzęta	2
+KROKODYL	Gad z wielką paszczą żyjący w rzekach	zwierzęta	2
+KANGUR	Skacze i nosi młode w torbie	zwierzęta	2
+WIELBŁĄD	Zwierzę z garbami żyjące na pustyni	zwierzęta	2
+PAPUGA	Kolorowy ptak, który powtarza słowa	zwierzęta	2
+MOTYL	Owad z kolorowymi skrzydłami	zwierzęta	2
+BIEDRONKA	Czerwona w czarne kropki	zwierzęta	2
+PSZCZOŁA	Zbiera nektar i robi miód	zwierzęta	2
+MRÓWKA	Mały owad pracujący w mrowisku	zwierzęta	2
+KRET	Ryje podziemne korytarze	zwierzęta	2
+REKIN	Groźna ryba z ostrymi zębami	zwierzęta	2
+ŁOSOŚ	Ryba płynąca pod prąd na tarło	zwierzęta	2
+MALINA	Czerwony owoc krzewu o kolcach	jedzenie	2
+BORÓWKA	Granatowy owoc leśnych krzaczków	jedzenie	2
+WIŚNIA	Drzewo o czerwonych owocach z pestką	jedzenie	2
+BRZOSKWINIA	Owoc z miękką skórką i dużą pestką	jedzenie	2
+ANANAS	Tropikalny owoc z kolczastą skórką	jedzenie	2
+POMARAŃCZA	Owoc cytrusowy, jej nazwa to też kolor	jedzenie	2
+MANDARYNKA	Mała pomarańcza	jedzenie	2
+OGÓREK	Zielone warzywo, można go kisić	jedzenie	2
+PAPRYKA	Warzywo czerwone, żółte lub zielone	jedzenie	2
+KAPUSTA	Warzywo z liści zwiniętych w głąb	jedzenie	2
+KALAFIOR	Białe warzywo przypominające kwiat	jedzenie	2
+BURAK	Czerwone warzywo na barszcz	jedzenie	2
+FASOLA	Strączkowa roślina z ziarnami	jedzenie	2
+KASZA	Danie z ugotowanych ziaren	jedzenie	2
+PĄCZEK	Słodki, smażony, jemy go w tłusty czwartek	jedzenie	2
+SERNIK	Ciasto z twarogu	jedzenie	2
+KISIEL	Galaretowaty napój z owoców	jedzenie	2
+GDYNIA	Miasto portowe obok Sopotu	geografia	2
+SZCZECIN	Miasto nad Odrą, stolica Pomorza Zachodniego	geografia	2
+KATOWICE	Stolica Górnego Śląska	geografia	2
+BYDGOSZCZ	Miasto nad Brdą	geografia	2
+RZESZÓW	Stolica Podkarpacia	geografia	2
+OPOLE	Miasto festiwalu polskiej piosenki	geografia	2
+KIELCE	Stolica województwa świętokrzyskiego	geografia	2
+OLSZTYN	Stolica Warmii i Mazur	geografia	2
+ŁÓDŹ	Miasto z ulicą Piotrkowską	geografia	2
+BIAŁYSTOK	Największe miasto Podlasia	geografia	2
+ZAKOPANE	Zimowa stolica Polski	geografia	2
+SOPOT	Kurort z drewnianym molo	geografia	2
+HEL	Cypel na Bałtyku	geografia	2
+WAWEL	Wzgórze z zamkiem królewskim w Krakowie	geografia	2
+SUKIENNICE	Renesansowa hala handlowa na Rynku w Krakowie	geografia	2
+FRANCJA	Kraj z Wieżą Eiffla	geografia	2
+NIEMCY	Zachodni sąsiad Polski	geografia	2
+WŁOCHY	Kraj, którego kształt przypomina but	geografia	2
+HISZPANIA	Kraj z corridą i flamenco	geografia	2
+SZWECJA	Skandynawski kraj ze stolicą w Sztokholmie	geografia	2
+NORWEGIA	Kraj fiordów	geografia	2
+EUROPA	Kontynent, na którym leży Polska	geografia	2
+AFRYKA	Kontynent z Saharą	geografia	2
+AZJA	Największy kontynent	geografia	2
+AMERYKA	Kontynent, do którego dopłynął Kolumb	geografia	2
+MICKIEWICZ	Autor Pana Tadeusza	literatura i kultura	3
+SŁOWACKI	Poeta, autor Kordiana	literatura i kultura	3
+KOPERNIK	Astronom, który powiedział, że Ziemia krąży wokół Słońca	literatura i kultura	3
+CHOPIN	Kompozytor z Żelazowej Woli	literatura i kultura	3
+PRUS	Autor Lalki	literatura i kultura	3
+SIENKIEWICZ	Autor Quo vadis i Krzyżaków	literatura i kultura	3
+REYMONT	Autor Chłopów, noblista	literatura i kultura	3
+SZYMBORSKA	Polska poetka, noblistka z 1996	literatura i kultura	3
+TOKARCZUK	Polska pisarka, noblistka z 2018	literatura i kultura	3
+KOCHANOWSKI	Autor Trenów	literatura i kultura	3
+OBRAZ	Dzieło malarza	literatura i kultura	3
+RZEŹBA	Dzieło rzeźbiarza	literatura i kultura	3
+MALARZ	Tworzy obrazy	literatura i kultura	3
+TEATR	Miejsce, gdzie aktorzy grają na scenie	literatura i kultura	3
+OPERA	Utwór śpiewany z orkiestrą	literatura i kultura	3
+BALET	Taniec klasyczny	literatura i kultura	3
+ORKIESTRA	Duży zespół muzyków	literatura i kultura	3
+GITARA	Instrument strunowy	literatura i kultura	3
+SKRZYPCE	Instrument smyczkowy	literatura i kultura	3
+FORTEPIAN	Duży instrument z klawiaturą i młoteczkami	literatura i kultura	3
+FLET	Instrument dęty	literatura i kultura	3
+PERKUSJA	Bębny i talerze	literatura i kultura	3
+ATOM	Najmniejsza część pierwiastka	nauka	3
+CZĄSTECZKA	Zbudowana z atomów	nauka	3
+GRAWITACJA	Siła przyciągająca do Ziemi	nauka	3
+MAGNES	Przyciąga żelazo	nauka	3
+TLEN	Gaz, którym oddychamy	nauka	3
+WODÓR	Najlżejszy pierwiastek	nauka	3
+WĘGIEL	Pierwiastek C, także paliwo	nauka	3
+ŻELAZO	Metal, symbol Fe	nauka	3
+MIEDŹ	Czerwonawy metal, przewodzi prąd	nauka	3
+SREBRO	Szlachetny metal, symbol Ag	nauka	3
+ZŁOTO	Szlachetny żółty metal	nauka	3
+DIAMENT	Najtwardszy minerał	nauka	3
+WULKAN	Góra wyrzucająca lawę	nauka	3
+LAWA	Gorąca skała płynąca z wulkanu	nauka	3
+KOMETA	Ciało niebieskie z warkoczem	nauka	3
+PLANETA	Krąży wokół gwiazdy	nauka	3
+GALAKTYKA	Ogromny zbiór gwiazd, np. Droga Mleczna	nauka	3
+ORBITA	Tor ruchu planety	nauka	3
+TELESKOP	Przyrząd do obserwacji gwiazd	nauka	3
+MIKROSKOP	Pokazuje bardzo małe rzeczy	nauka	3
+TERMOMETR	Mierzy temperaturę	nauka	3
+KOMPAS	Wskazuje północ	nauka	3
+KOMÓRKA	Podstawowa jednostka życia	nauka	3
+BAKTERIA	Jednokomórkowy mikroorganizm	nauka	3
+WIRUS	Wywołuje grypę	nauka	3
+PŁUCA	Narząd do oddychania	nauka	3
+WĄTROBA	Duży narząd w jamie brzusznej	nauka	3
+MÓZG	Narząd myślenia	nauka	3
+KRĘGOSŁUP	Główna oś szkieletu	nauka	3
+MIĘSIEŃ	Dzięki niemu się poruszamy	nauka	3
+STAW	Łączy kości	nauka	3
+ZAMEK	Warowna budowla rycerzy	historia i państwo	3
+RYCERZ	Średniowieczny wojownik w zbroi	historia i państwo	3
+KRÓL	Władca w monarchii	historia i państwo	3
+KSIĄŻĘ	Tytuł szlachecki niższy od króla	historia i państwo	3
+KORONA	Symbol władzy na głowie króla	historia i państwo	3
+TRON	Siedzisko władcy	historia i państwo	3
+BITWA	Walka dwóch armii	historia i państwo	3
+GRUNWALD	Miejsce zwycięstwa nad Krzyżakami w 1410 roku	historia i państwo	3
+KONSTYTUCJA	Najważniejsza ustawa państwa	historia i państwo	3
+SEJM	Izba polskiego parlamentu	historia i państwo	3
+SENAT	Druga izba parlamentu	historia i państwo	3
+PREZYDENT	Głowa państwa	historia i państwo	3
+HERB	Godło rodu lub państwa	historia i państwo	3
+FLAGA	Biało-czerwona w Polsce	historia i państwo	3
+HYMN	Uroczysta pieśń narodowa	historia i państwo	3
+SAHARA	Największa gorąca pustynia świata	geografia świata	3
+AMAZONKA	Rzeka z największym lasem deszczowym	geografia świata	3
+NIL	Rzeka płynąca przez Egipt	geografia świata	3
+ALPY	Góry z Mont Blanc	geografia świata	3
+HIMALAJE	Najwyższe góry świata	geografia świata	3
+EVEREST	Najwyższy szczyt świata	geografia świata	3
+PACYFIK	Największy ocean	geografia świata	3
+ATLANTYK	Ocean między Europą a Ameryką	geografia świata	3
+ARKTYKA	Okolice bieguna północnego	geografia świata	3
+ANTARKTYDA	Lodowy kontynent na południu	geografia świata	3
+KONTYNENT	Wielki ląd, np. Afryka	geografia świata	3
+RÓWNIK	Linia dzieląca Ziemię na dwie półkule	geografia świata	3
+WYSPA	Ląd otoczony wodą	geografia świata	3
+PÓŁWYSEP	Ląd otoczony wodą z trzech stron	geografia świata	3
+ZATOKA	Część morza wcinająca się w ląd	geografia świata	3
+KANION	Głęboka dolina o stromych ścianach	geografia świata	3
+LODOWIEC	Wielka masa lodu	geografia świata	3
+TUNDRA	Zimny obszar bez drzew	geografia świata	3
+SAWANNA	Trawiasty step Afryki	geografia świata	3
+METAFORA	Przenośnia w poezji	język i literatura	4
+ALEGORIA	Obraz o ukrytym, przenośnym sensie	język i literatura	4
+EPOPEJA	Wielki poemat o losach narodu	język i literatura	4
+SONET	Czternastowierszowy wiersz	język i literatura	4
+ELEGIA	Utwór żałobny lub smutny	język i literatura	4
+BALLADA	Wiersz z fabułą i nastrojem grozy	język i literatura	4
+SATYRA	Utwór wyśmiewający wady	język i literatura	4
+DRAMAT	Utwór sceniczny	język i literatura	4
+TRAGEDIA	Dramat z tragicznym finałem	język i literatura	4
+KOMEDIA	Utwór sceniczny z humorem	język i literatura	4
+ANTYK	Epoka starożytnej Grecji i Rzymu	język i literatura	4
+RENESANS	Epoka odrodzenia	język i literatura	4
+BAROK	Epoka przepychu po renesansie	język i literatura	4
+OŚWIECENIE	Epoka rozumu w XVIII wieku	język i literatura	4
+ROMANTYZM	Epoka uczuć i wolności	język i literatura	4
+POZYTYWIZM	Epoka pracy organicznej	język i literatura	4
+RZECZOWNIK	Część mowy nazywająca przedmioty	język i literatura	4
+CZASOWNIK	Część mowy oznaczająca czynność	język i literatura	4
+PRZYMIOTNIK	Odpowiada na pytanie jaki	język i literatura	4
+PRZYSŁÓWEK	Opisuje czasownik, np. szybko	język i literatura	4
+SPÓJNIK	Łączy zdania, np. oraz	język i literatura	4
+PRZECINEK	Znak interpunkcyjny w zdaniu	język i literatura	4
+ŚREDNIK	Znak dłuższy niż przecinek, krótszy niż kropka	język i literatura	4
+DWUKROPEK	Dwie kropki jedna nad drugą	język i literatura	4
+WIELOKROPEK	Trzy kropki	język i literatura	4
+CUDZYSŁÓW	Obejmuje czyjeś słowa	język i literatura	4
+SYLABA	Zgłoska	język i literatura	4
+GŁOSKA	Najmniejsza cząstka mowy	język i literatura	4
+ENTROPIA	Miara nieuporządkowania w fizyce	nauka ścisła	4
+FOTON	Cząstka światła	nauka ścisła	4
+NEUTRON	Cząstka bez ładunku w jądrze	nauka ścisła	4
+ELEKTRON	Ujemna cząstka w atomie	nauka ścisła	4
+PROTON	Dodatnia cząstka w jądrze	nauka ścisła	4
+IZOTOP	Odmiana pierwiastka o innej liczbie neutronów	nauka ścisła	4
+KATALIZATOR	Przyspiesza reakcję chemiczną	nauka ścisła	4
+SYNTEZA	Łączenie w całość	nauka ścisła	4
+ANALIZA	Rozkładanie na części	nauka ścisła	4
+HIPOTEZA	Założenie wymagające sprawdzenia	nauka ścisła	4
+ALGORYTM	Sposób rozwiązania zadania krok po kroku	nauka ścisła	4
+UŁAMEK	Liczba w postaci licznika i mianownika	nauka ścisła	4
+PIERWIASTEK	Działanie odwrotne do potęgowania	nauka ścisła	4
+WIELOMIAN	Suma jednomianów w algebrze	nauka ścisła	4
+RÓWNANIE	Zapis z niewiadomą i znakiem równości	nauka ścisła	4
+TRÓJKĄT	Figura o trzech bokach	nauka ścisła	4
+PROSTOKĄT	Czworokąt o czterech kątach prostych	nauka ścisła	4
+PROMIEŃ	Odcinek od środka okręgu do jego brzegu	nauka ścisła	4
+ŚREDNICA	Najdłuższa cięciwa okręgu	nauka ścisła	4
+OBWÓD	Suma długości boków figury	nauka ścisła	4
+LOGARYTM	Odwrotność potęgowania	nauka ścisła	4
+MACIERZ	Prostokątna tablica liczb	nauka ścisła	4
+STRATOSFERA	Warstwa atmosfery z ozonem	ziemia i planeta	4
+ATMOSFERA	Powłoka gazowa wokół Ziemi	ziemia i planeta	4
+LITOSFERA	Sztywna zewnętrzna powłoka Ziemi	ziemia i planeta	4
+HYDROSFERA	Wszystkie wody na Ziemi	ziemia i planeta	4
+EROZJA	Niszczenie skał przez wodę i wiatr	ziemia i planeta	4
+SEJSMOGRAF	Mierzy trzęsienia ziemi	ziemia i planeta	4
+EPICENTRUM	Punkt na powierzchni nad ogniskiem trzęsienia ziemi	ziemia i planeta	4
+MAGMA	Roztopiona skała pod ziemią	ziemia i planeta	4
+ŁUPEK	Skała łupliwa na dachówki	ziemia i planeta	4
+WAPIEŃ	Skała osadowa, w której powstają jaskinie	ziemia i planeta	4
+GRANIT	Twarda skała magmowa	ziemia i planeta	4
+MARMUR	Skała na rzeźby i posadzki	ziemia i planeta	4
+BURSZTYN	Skamieniała żywica znad Bałtyku	ziemia i planeta	4
+INFLACJA	Wzrost cen w gospodarce	gospodarka i prawo	4
+BUDŻET	Plan wpływów i wydatków	gospodarka i prawo	4
+PODATEK	Obowiązkowa opłata na rzecz państwa	gospodarka i prawo	4
+KREDYT	Pożyczka z banku	gospodarka i prawo	4
+DEPOZYT	Pieniądze złożone w banku	gospodarka i prawo	4
+AKCJA	Udział w spółce	gospodarka i prawo	4
+GIEŁDA	Miejsce handlu papierami wartościowymi	gospodarka i prawo	4
+UMOWA	Porozumienie stron	gospodarka i prawo	4
+KODEKS	Zbiór przepisów prawa	gospodarka i prawo	4
+SĘDZIA	Wydaje wyrok	gospodarka i prawo	4
+ADWOKAT	Broni klienta w sądzie	gospodarka i prawo	4
+PROKURATOR	Oskarża w imieniu państwa	gospodarka i prawo	4
+NOTARIUSZ	Sporządza akty, np. sprzedaży mieszkania	gospodarka i prawo	4
+PROCESOR	Mózg komputera	technika	4
+PAMIĘĆ	W komputerze to RAM lub dysk	technika	4
+SERWER	Komputer udostępniający dane w sieci	technika	4
+PRZEGLĄDARKA	Program do oglądania stron WWW	technika	4
+SZYFR	Tajny kod do ukrycia treści	technika	4
+PROGRAM	Zestaw instrukcji dla komputera	technika	4

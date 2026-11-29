@@ -68,7 +68,8 @@ object Moduly {
         GarminModul,
         WarcabyModul,
         PasjansModul,
-        SzachyModul
+        SzachyModul,
+        KrzyzowkaModul
     )
 
     /** Próbuje wykonać polecenie lokalnie (bez AI). Zwraca odpowiedź albo null, gdy nic nie pasuje. Wątek tła. */
