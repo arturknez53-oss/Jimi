@@ -213,9 +213,10 @@ object Ai {
             e
         }
         val inne = try { modeleGemini(d0).filter { it != d.model } } catch (e: Exception) { emptyList() }
-        for (m in inne.take(3)) {
+        for (m in inne.take(4)) {
             try {
-                val r = zapytajGeminiRaz(Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, m), historia, false)
+                val dm = Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, m)
+                val r = try { zapytajGeminiRaz(dm, historia, true) } catch (e: Exception) { zapytajGeminiRaz(dm, historia, false) }
                 if (r.first.isNotBlank()) { modelGeminiAuto = m; try { zapamietajModel?.invoke(m) } catch (e: Exception) { }; return r }
             } catch (e: BladAi) {
             } catch (e: IOException) {

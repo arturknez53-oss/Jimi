@@ -8,7 +8,7 @@ object Ustawienia {
 
     // domyślne modele (można je zmienić w ustawieniach, bo dostawcy zmieniają nazwy)
     const val MODEL_CLAUDE = "claude-haiku-5-5"
-    const val MODEL_GEMINI = "gemini-2.5-flash"
+    const val MODEL_GEMINI = "gemini-3.8-flash"
     const val MODEL_GROQ = "openai/gpt-oss-120b"
     const val MODEL_OPENROUTER = "openrouter/free"
     const val MODEL_MISTRAL = "mistral-small-latest"
