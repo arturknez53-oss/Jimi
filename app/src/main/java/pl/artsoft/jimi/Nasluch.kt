@@ -85,7 +85,17 @@ class Nasluch(
             try { dzwiek.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) { }
         }
         wyciszone.clear()
+        odblokujMuzyke()
     }
+
+    /** Mowa i radio idą strumieniem muzyki: gdyby został wyciszony (np. przez rozpoznawanie mowy), odblokuj go bez ruszania głośności. */
+    private fun odblokujMuzyke() {
+        try {
+            if (dzwiek.isStreamMute(AudioManager.STREAM_MUSIC)) dzwiek.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
+        } catch (e: Exception) { }
+    }
+
+    private val odblokuj = Runnable { if (pauza) odblokujMuzyke() }
 
     private val zasnij = Runnable { uspij() }
     private val ponow = Runnable { sluchajZnowu() }
@@ -123,6 +133,10 @@ class Nasluch(
         pauza = true
         zamknijStrumien()
         odcisz()
+        // rozpoznawanie mowy potrafi wyciszyć strumień chwilę po anulowaniu, więc sprawdzamy jeszcze raz, zanim Jimi zacznie mówić
+        ui.removeCallbacks(odblokuj)
+        ui.postDelayed(odblokuj, 250)
+        ui.postDelayed(odblokuj, 900)
         ui.removeCallbacks(ponow)
         try { rozpoznawacz?.cancel() } catch (e: Exception) { }
     }
