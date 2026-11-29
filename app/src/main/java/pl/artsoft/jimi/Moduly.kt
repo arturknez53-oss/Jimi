@@ -67,6 +67,7 @@ object Moduly {
         ObdModul,
         GarminModul,
         WarcabyModul,
+        OsadaModul,
         PasjansModul,
         SzachyModul,
         KrzyzowkaModul

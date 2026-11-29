@@ -1,0 +1,180 @@
+package pl.artsoft.jimi
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.TypedValue
+import android.view.ViewGroup
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/** Osada - RTS na telefon. © Artur Knez */
+class OsadaActivity : Activity() {
+    private lateinit var widok: OsadaView
+    private lateinit var gora: TextView
+    private lateinit var info: TextView
+    private lateinit var wiersz1: LinearLayout
+    private lateinit var wiersz2: LinearLayout
+    private var sw: OSwiat? = null
+    private var poziom = "sredni"
+    private var predkosc = 1
+    private var pauza = false
+    private var komunikat = ""
+    private var komT = 0L
+    private val h = Handler(Looper.getMainLooper())
+    private var akum = 0f
+    private var ostatni = 0L
+    private val petla = object : Runnable {
+        override fun run() {
+            val s = sw
+            val now = System.currentTimeMillis()
+            if (s != null && !pauza && s.koniec == null) {
+                akum += (now - ostatni) / 1000f * predkosc
+                var k = 0
+                while (akum >= Osada.DT && k < 12) { s.tik(); akum -= Osada.DT; k++ }
+                if (akum > 1f) akum = 0f
+            }
+            ostatni = now
+            odswiez()
+            h.postDelayed(this, 50)
+        }
+    }
+
+    private fun dp(x: Int) = (x * resources.displayMetrics.density).toInt()
+    private val prefs get() = getSharedPreferences("osada", Context.MODE_PRIVATE)
+
+    private fun kafel(t: String, kol: String = "#2E2F33", f: () -> Unit): TextView {
+        val b = TextView(this)
+        b.text = t
+        b.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        b.setTypeface(null, Typeface.BOLD)
+        b.setTextColor(Color.WHITE)
+        b.gravity = android.view.Gravity.CENTER
+        b.maxLines = 2
+        b.setPadding(dp(8), 0, dp(8), 0)
+        val g = GradientDrawable(); g.setColor(Color.parseColor(kol)); g.setStroke(dp(1), Color.parseColor("#4B4D53")); g.cornerRadius = dp(6).toFloat()
+        b.background = g
+        b.setOnClickListener { f() }
+        return b
+    }
+
+    private fun przewijany(w: LinearLayout): HorizontalScrollView {
+        val hs = HorizontalScrollView(this); hs.isHorizontalScrollBarEnabled = false; hs.addView(w); return hs
+    }
+
+    override fun onCreate(s: Bundle?) {
+        super.onCreate(s)
+        poziom = prefs.getString("poziom", "sredni") ?: "sredni"
+        val kol = LinearLayout(this)
+        kol.orientation = LinearLayout.VERTICAL
+        kol.setBackgroundColor(Color.parseColor("#121418"))
+        kol.fitsSystemWindows = true
+        kol.setPadding(dp(6), dp(4), dp(6), dp(6))
+        val wr = przyciskWroc(this, true)
+        kol.addView(wr)
+
+        gora = TextView(this)
+        gora.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); gora.setTextColor(Color.WHITE); gora.setTypeface(null, Typeface.BOLD)
+        gora.setPadding(0, dp(4), 0, dp(4))
+        kol.addView(gora)
+
+        widok = OsadaView(this)
+        widok.naZmiana = { przebuduj() }
+        widok.naKomunikat = { komunikat = it; komT = System.currentTimeMillis() }
+        kol.addView(widok, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        info = TextView(this)
+        info.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); info.setTextColor(Color.parseColor("#C9CCD2"))
+        info.setPadding(0, dp(4), 0, dp(2)); info.minLines = 2
+        kol.addView(info)
+
+        wiersz1 = LinearLayout(this); wiersz1.orientation = LinearLayout.HORIZONTAL; wiersz1.isBaselineAligned = false
+        wiersz2 = LinearLayout(this); wiersz2.orientation = LinearLayout.HORIZONTAL; wiersz2.isBaselineAligned = false
+        kol.addView(przewijany(wiersz2), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
+        kol.addView(przewijany(wiersz1), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).also { it.topMargin = dp(4) })
+        val c = TextView(this); c.text = "© Artur Knez"; c.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); c.setTextColor(Color.parseColor("#8A8D94"))
+        kol.addView(c)
+        setContentView(kol)
+        nowa()
+    }
+
+    private fun nowa() {
+        val seed = System.currentTimeMillis() % 100000
+        sw = OSwiat(seed, poziom)
+        widok.sw = sw; widok.wyczysc(); widok.centruj(6.5f, 8f)
+        predkosc = 1; pauza = false; akum = 0f; komunikat = "Nowa gra. Poziom: " + Osada.POZIOMY[poziom]!!.nazwa + "."; komT = System.currentTimeMillis()
+        przebuduj(); widok.invalidate()
+    }
+
+    private fun przebuduj() {
+        val s = sw ?: return
+        wiersz1.removeAllViews(); wiersz2.removeAllViews()
+        fun dod(w: LinearLayout, v: TextView, szer: Int = 92) { val lp = LinearLayout.LayoutParams(dp(szer), ViewGroup.LayoutParams.MATCH_PARENT); lp.rightMargin = dp(5); w.addView(v, lp) }
+        // wiersz 1: stale
+        dod(wiersz1, kafel(if (pauza) "▶ Wznów" else "⏸ Pauza") { pauza = !pauza; przebuduj() })
+        dod(wiersz1, kafel("Tempo ×$predkosc") { predkosc = if (predkosc >= 3) 1 else predkosc + 1; przebuduj() }, 84)
+        dod(wiersz1, kafel("Ramka", if (widok.trybRamka) "#3A6A3A" else "#2E2F33") { widok.trybRamka = !widok.trybRamka; przebuduj() }, 80)
+        dod(wiersz1, kafel("Atak-idź", if (widok.trybAtak) "#7A3A3A" else "#2E2F33") { widok.trybAtak = !widok.trybAtak; przebuduj() }, 90)
+        dod(wiersz1, kafel("Wojsko") { widok.ids.clear(); for (u in s.jedn.values) if (u.dr == 0 && u.typ != "wiesniak") widok.ids.add(u.id); widok.budWybr = 0; widok.budowa = null; przebuduj(); widok.invalidate() }, 84)
+        dod(wiersz1, kafel("Bezczynni") {
+            widok.ids.clear(); widok.budWybr = 0; widok.budowa = null
+            for (u in s.jedn.values) if (u.dr == 0 && u.typ == "wiesniak" && u.rozkaz == 0) widok.ids.add(u.id)
+            przebuduj(); widok.invalidate()
+        }, 90)
+        dod(wiersz1, kafel("Ratusz") { val r = s.bud.values.firstOrNull { it.dr == 0 && it.typ == "ratusz" }; if (r != null) { widok.centruj(r.x + 1.5f, r.y + 1.5f); widok.invalidate() } }, 80)
+        dod(wiersz1, kafel("Nowa gra") { nowaZPytaniem() }, 90)
+        // wiersz 2: kontekstowe
+        val bw = s.bud[widok.budWybr]
+        val wyb = widok.ids.mapNotNull { s.jedn[it] }
+        if (widok.budowa != null) {
+            dod(wiersz2, kafel("✕ Anuluj", "#7A3A3A") { widok.budowa = null; widok.duchX = -1; przebuduj(); widok.invalidate() })
+        } else if (bw != null && bw.gotowy) {
+            for (t in bw.t.szkoli) { val j = Osada.JEDN[t]!!; val k = j.koszt.entries.joinToString(" ") { Osada.NAZWY[it.key]!!.substring(0, 1).uppercase() + it.value }
+                dod(wiersz2, kafel(j.nazwa + "\n" + k) { val e = s.szkol(0, bw.id, t); if (e != null) { komunikat = e; komT = System.currentTimeMillis() }; przebuduj() }, 104) }
+        } else if (wyb.isNotEmpty()) {
+            if (wyb.any { it.typ == "wiesniak" }) for (t in Osada.MENU_BUDOWY) {
+                val b = Osada.BUD[t]!!; val k = b.koszt.entries.joinToString(" ") { Osada.NAZWY[it.key]!!.substring(0, 1).uppercase() + it.value }
+                dod(wiersz2, kafel(b.nazwa + "\n" + k, if (s.stac(0, b.koszt)) "#2E2F33" else "#3A2A2A") { widok.budowa = t; widok.duchX = -1; komunikat = "Dotknij mapy, gdzie postawić: " + b.nazwa; komT = System.currentTimeMillis(); przebuduj(); widok.invalidate() }, 96)
+            }
+            dod(wiersz2, kafel("Stop") { s.stop(widok.ids.toList()); przebuduj() }, 70)
+        }
+    }
+
+    private fun nowaZPytaniem() {
+        val nazwy = arrayOf("Łatwy", "Średni", "Trudny"); val kl = arrayOf("latwy", "sredni", "trudny")
+        AlertDialog.Builder(this).setTitle("Nowa gra – poziom komputera").setItems(nazwy) { _, i -> poziom = kl[i]; prefs.edit().putString("poziom", poziom).apply(); nowa() }.setNegativeButton("Anuluj", null).show()
+    }
+
+    private var ostPrzeb = 0
+    private fun odswiez() {
+        val s = sw ?: return
+        val k = s.kasa[0]
+        gora.text = "🍖${k[0].toInt()}  🪵${k[1].toInt()}  🪨${k[2].toInt()}  🪙${k[3].toInt()}   👥${s.ludnosc(0)}/${s.limit(0)}   ⏱${(s.czas / 60).toInt()}:${"%02d".format((s.czas % 60).toInt())}"
+        val wyb = widok.ids.mapNotNull { s.jedn[it] }
+        widok.ids.retainAll(s.jedn.keys)
+        val bw = s.bud[widok.budWybr]
+        var t = ""
+        if (s.koniec == "wygrana") t = "🏆 WYGRAŁEŚ! Zniszczyłeś osadę komputera."
+        else if (s.koniec == "przegrana") t = "💀 Przegrałeś – stracono wszystkie budynki."
+        else if (System.currentTimeMillis() - komT < 4000 && komunikat.isNotEmpty()) t = komunikat
+        else if (s.komunikaty.isNotEmpty()) t = s.komunikaty.last()
+        else if (bw != null) t = bw.t.nazwa + " " + bw.hp.toInt() + "/" + bw.hpmax.toInt() + " – " + bw.t.opis + (if (bw.kolejka.isNotEmpty()) " (kolejka: " + bw.kolejka.size + ")" else "")
+        else if (wyb.isNotEmpty()) { val m = wyb.groupBy { it.typ }.entries.joinToString(", ") { Osada.JEDN[it.key]!!.nazwa + " ×" + it.value.size }; t = "Zaznaczono: $m" }
+        else t = "Dotknij jednostki lub budynku. Przeciągnij – mapa, szczypnij – zoom."
+        info.text = t
+        if (pauza) info.text = "⏸ PAUZA   " + t
+        // odswiez przyciski kontekstowe co chwile (koszty, selekcja)
+        val sig = widok.ids.size * 1000 + widok.budWybr + (if (widok.budowa != null) 7 else 0)
+        if (sig != ostPrzeb) { ostPrzeb = sig; przebuduj() }
+    }
+
+    override fun onResume() { super.onResume(); ostatni = System.currentTimeMillis(); h.post(petla) }
+    override fun onPause() { super.onPause(); h.removeCallbacks(petla) }
+}

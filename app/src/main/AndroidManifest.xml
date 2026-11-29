@@ -101,6 +101,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".OsadaActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".KomendyActivity"
             android:exported="false" />
 
