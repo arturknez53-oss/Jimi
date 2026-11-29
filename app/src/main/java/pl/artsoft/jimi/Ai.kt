@@ -96,7 +96,7 @@ object Ai {
     }
 
     private fun opisBledu(e: BladAi): String = when (e.kod) {
-        429 -> "limit wyczerpany"
+        429 -> "limit wyczerpany (" + (e.message ?: "").replace(Regex("\\s+"), " ").take(220) + ")"
         401, 403 -> "zły klucz lub brak dostępu"
         404 -> "nie ma takiego modelu (sprawdź nazwę w ustawieniach)"
         402 -> "brak środków"
@@ -141,7 +141,7 @@ object Ai {
         return try {
             zapytajGeminiRaz(d, historia, true)
         } catch (e: BladAi) {
-            if (e.kod == 400) zapytajGeminiRaz(d, historia, false) else throw e
+            if (e.kod == 400 || e.kod == 429) zapytajGeminiRaz(d, historia, false) else throw e
         }
     }
 
@@ -193,7 +193,7 @@ object Ai {
             val kod = p.responseCode
             val strumien = if (kod in 200..299) p.inputStream else p.errorStream
             val tekst = strumien?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            if (kod !in 200..299) throw BladAi(kod, "HTTP $kod " + tekst.take(160))
+            if (kod !in 200..299) throw BladAi(kod, "HTTP $kod " + tekst.take(300))
             return tekst
         } finally {
             p.disconnect()
