@@ -54,6 +54,9 @@ object Moduly {
         RozmowkiModul,
         BiblioteczkaModul,
         DaneModul,
+        CzasModul,
+        PogodaModul,
+        WiadomosciModul,
         ObdModul
     )
 
