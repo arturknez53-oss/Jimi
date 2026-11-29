@@ -210,7 +210,8 @@ class OsadaActivity : Activity() {
         else if (s.komunikaty.isNotEmpty()) t = s.komunikaty.last()
         else if (bw != null && s.badania[0][bw.typ] != null) { val r = s.badania[0][bw.typ]!!; t = bw.t.nazwa + ": badanie " + (if (r.uid == "era") "epoki" else Epoki.ULEP[r.uid]!!.nazwa) + " " + ((1f - r.ile / r.caly) * 100).toInt() + "%" }
         else if (bw != null) t = bw.t.nazwa + " " + bw.hp.toInt() + "/" + bw.hpmax.toInt() + " – " + bw.t.opis + (if (bw.kolejka.isNotEmpty()) " (kolejka: " + bw.kolejka.size + ")" else "")
-        else if (wyb.isNotEmpty()) { val m = wyb.groupBy { it.typ }.entries.joinToString(", ") { s.nazwaJ(0, it.key) + " ×" + it.value.size }; t = "Zaznaczono: $m" }
+        else if (wyb.isNotEmpty()) { val m = wyb.groupBy { it.typ }.entries.joinToString(", ") { s.nazwaJ(0, it.key) + " ×" + it.value.size }; t = "Zaznaczono: $m"
+            if (wyb.size == 1) { val u = wyb[0]; t = s.nazwaJ(0, u.typ) + "  HP " + u.hp.toInt() + "/" + s.st(0, u.typ, "hp").toInt() + "   ⚔" + s.st(0, u.typ, "atak").toInt() + "  🛡" + s.st(0, u.typ, "obrona").toInt() + "  🎯" + s.st(0, u.typ, "zasieg") } }
         else t = "Dotknij jednostki lub budynku. Przeciągnij – mapa, szczypnij – zoom."
         info.text = t
         if (pauza) info.text = "⏸ PAUZA   " + t
