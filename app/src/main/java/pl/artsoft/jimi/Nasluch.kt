@@ -29,7 +29,24 @@ class Nasluch(
         const val CZAS_BEZCZYNNOSCI_MS = 210_000L // 3,5 minuty
         private val HASLA = setOf("jimi", "jimmy", "jimmi", "jimy", "dzimi", "dzimmi", "gimi", "gimmy", "jimie", "jimiego")
         fun dostepne(c: Context): Boolean = SpeechRecognizer.isRecognitionAvailable(c)
+        @Volatile var biezacy: Nasluch? = null
     }
+
+    init { biezacy = this }
+
+    private var ostatniBlad = -1
+    private var bledow = 0
+    private var wynikow = 0
+    private var ostatniTekst = ""
+    private var startow = 0
+
+    /** Diagnoza słuchania: co robi rozpoznawanie mowy. */
+    fun opis(): String =
+        "Słuchanie: " + (if (dziala) "włączone" else "WYŁĄCZONE") + ", " + (if (czuwa) "czuwa" else "śpi (czeka na hasło Jimi)") +
+            ", pauza: " + pauza + ", muzyka gra: " + (dzwiek.isMusicActive || Odtwarzacz.graRadio()) +
+            "\nStartów: " + startow + ", wyników: " + wynikow + ", błędów: " + bledow + " (ostatni kod: " + ostatniBlad + ")" +
+            "\nOstatnio usłyszane: " + (if (ostatniTekst.isBlank()) "nic" else ostatniTekst) +
+            "\nSłuchawki BT: " + (Mikrofon.urzadzenie(akt)?.productName ?: "brak") + ", mikrofon BT aktywny: " + Mikrofon.aktywny()
 
     private val ui = Handler(Looper.getMainLooper())
     private var rozpoznawacz: SpeechRecognizer? = null
@@ -158,7 +175,7 @@ class Nasluch(
             override fun onResults(wyniki: Bundle?) {
                 zamknijStrumien()
                 val tekst = wyniki?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!tekst.isNullOrBlank()) przetworz(tekst)
+                if (!tekst.isNullOrBlank()) { wynikow++; ostatniTekst = tekst; przetworz(tekst) }
                 if (dziala && !pauza) {
                     ui.removeCallbacks(ponow)
                     ui.postDelayed(ponow, 250)
@@ -166,6 +183,8 @@ class Nasluch(
             }
 
             override fun onError(blad: Int) {
+                ostatniBlad = blad
+                if (blad != SpeechRecognizer.ERROR_NO_MATCH && blad != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) bledow++
                 zamknijStrumien()
                 if (!dziala || pauza) return
                 ui.removeCallbacks(ponow)
@@ -230,6 +249,7 @@ class Nasluch(
                 i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, MikrofonBt.PROBKI)
             }
         }
+        startow++
         try {
             r.startListening(i)
         } catch (e: Exception) {

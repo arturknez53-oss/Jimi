@@ -30,6 +30,7 @@ object DiagnozaModul : Modul {
     }
 
     override val polecenia: List<Polecenie> = listOf(
+        Polecenie(Regex("^(?:jimi )?(?:test|sprawdz) (?:nasluchu|nasluchiwania|slyszenia)$")) { _, _ -> Nasluch.biezacy?.opis() ?: "Słuchanie nie jest uruchomione. Włącz czuwanie (👂)." },
         Polecenie(Regex("^(?:jimi )?(?:test|sprawdz) (?:mikrofon|mikrofonu|mikrofonow|sluchawek)$")) { c, _ -> Mikrofon.opis(c) },
         Polecenie(Regex("^(?:jimi )?(?:test|testuj|sprawdz) (?:program|programu|programy) ?(?:tv|tvn|telewizyjny)?$")) { _, _ -> Szukanie.testTvn() },
         Polecenie(Regex("^(?:jimi )?(?:test|testuj|sprawdz) (?:dostawc\\w*(?: ai)?|ai|polaczenie z ai)$")) { c, _ -> testuj(c, null) },
