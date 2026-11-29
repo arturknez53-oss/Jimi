@@ -117,14 +117,15 @@ class ObdActivity : Activity() {
         // Pasek menu jak w OBDscan
         val pasekMenu = android.widget.HorizontalScrollView(this)
         pasekMenu.isHorizontalScrollBarEnabled = false
+        pasekMenu.setBackgroundColor(Color.parseColor("#2B2D31"))
         val rzadMenu = LinearLayout(this)
         rzadMenu.orientation = LinearLayout.HORIZONTAL
         fun menuPozycja(nazwa: String, buduj: (android.widget.PopupMenu) -> Unit, wybrano: (Int) -> Unit) {
             val v = TextView(this)
             v.text = nazwa
-            v.textSize = 19f
+            v.textSize = 16f
             v.setTextColor(Color.WHITE)
-            v.setPadding(dp(14), dp(12), dp(14), dp(12))
+            v.setPadding(dp(10), dp(10), dp(10), dp(10))
             v.setOnClickListener {
                 val pm = android.widget.PopupMenu(this, v)
                 buduj(pm)
@@ -223,14 +224,25 @@ class ObdActivity : Activity() {
         pasekMenu.addView(rzadMenu)
         korzen.addView(pasekMenu)
 
-        val t = TextView(this)
-        t.text = "OBD – Suzuki Grand Vitara II (2005–2015)"
-        t.textSize = 18f
-        t.setTypeface(null, Typeface.BOLD)
-        t.setTextColor(Color.WHITE)
-        t.setBackgroundColor(Color.parseColor("#1E2A38"))
-        t.setPadding(dp(12), dp(10), dp(12), dp(10))
-        korzen.addView(t)
+        val baner = LinearLayout(this)
+        baner.orientation = LinearLayout.VERTICAL
+        baner.setPadding(dp(12), dp(8), dp(12), dp(8))
+        baner.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.parseColor("#1F3A2E"), Color.parseColor("#2A3B3F"), Color.parseColor("#16202A"))
+        )
+        val bt = TextView(this)
+        bt.text = "OBDscan 1.1"
+        bt.textSize = 22f
+        bt.setTypeface(null, Typeface.BOLD)
+        bt.setTextColor(Color.WHITE)
+        baner.addView(bt)
+        val bp = TextView(this)
+        bp.text = "Suzuki Grand Vitara II (2005–2015)"
+        bp.textSize = 12f
+        bp.setTextColor(Color.WHITE)
+        baner.addView(bp)
+        korzen.addView(baner)
 
         stan = TextView(this)
         stan.textSize = 15f
@@ -250,15 +262,31 @@ class ObdActivity : Activity() {
         for ((id, nazwa) in karty) {
             val b = TextView(this)
             b.text = nazwa
-            b.textSize = 19f
+            b.textSize = 16f
             b.setTextColor(Color.WHITE)
-            b.setPadding(dp(16), dp(12), dp(16), dp(12))
+            b.setPadding(dp(14), dp(10), dp(14), dp(10))
             b.setOnClickListener { pokazKarte(id) }
             kartyWidoki[id] = b
             rzadKart.addView(b)
         }
         pasekKart.addView(rzadKart)
-        korzen.addView(pasekKart)
+        val wierszKart = LinearLayout(this)
+        wierszKart.orientation = LinearLayout.HORIZONTAL
+        wierszKart.gravity = Gravity.CENTER_VERTICAL
+        wierszKart.setBackgroundColor(Color.parseColor("#2B2D31"))
+        fun strzalka(znak: String, krok: Int): TextView {
+            val z = TextView(this)
+            z.text = znak
+            z.textSize = 14f
+            z.setTextColor(Color.parseColor("#9AA0A8"))
+            z.setPadding(dp(10), dp(10), dp(10), dp(10))
+            z.setOnClickListener { pasekKart.smoothScrollBy(dp(krok), 0) }
+            return z
+        }
+        wierszKart.addView(strzalka("◂", -220))
+        wierszKart.addView(pasekKart, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        wierszKart.addView(strzalka("▸", 220))
+        korzen.addView(wierszKart)
 
         val przewijanie = ScrollView(this)
         zawartosc = LinearLayout(this)
@@ -560,9 +588,14 @@ class ObdActivity : Activity() {
         karta = id
         for ((k, v) in kartyWidoki) {
             val wybrana = k == id
-            v.setTextColor(Color.parseColor(if (wybrana) "#4FC3F7" else "#FFFFFF"))
-            v.setBackgroundColor(Color.parseColor(if (wybrana) "#242A33" else "#121418"))
-            v.setTypeface(null, if (wybrana) Typeface.BOLD else Typeface.NORMAL)
+            v.setTextColor(Color.WHITE)
+            val tlo = android.graphics.drawable.ColorDrawable(Color.parseColor("#2B2D31"))
+            if (wybrana) {
+                val ld = android.graphics.drawable.LayerDrawable(arrayOf(tlo, android.graphics.drawable.ColorDrawable(Color.parseColor("#2F7FD0"))))
+                ld.setLayerGravity(1, Gravity.BOTTOM)
+                ld.setLayerHeight(1, dp(3))
+                v.background = ld
+            } else v.background = tlo
         }
         wiersze = emptyMap()
         wykres = null
