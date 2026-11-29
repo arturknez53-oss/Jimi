@@ -90,20 +90,39 @@ class ObdActivity : Activity() {
     private fun kafelek(): LinearLayout.LayoutParams {
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.rightMargin = dp(8)
+        lp.bottomMargin = dp(8)
         return lp
     }
 
-    private fun przycisk(tekst: String, wys: Int = 60, kompakt: Boolean = false, akcja: () -> Unit): Button {
+    private fun przycisk(tekst: String, wys: Int = 60, kompakt: Boolean = true, akcja: () -> Unit): Button {
         val b = Button(this)
         b.text = tekst
-        b.textSize = if (kompakt) 14f else 17f
+        b.textSize = 14f
         b.isAllCaps = false
         b.maxLines = 1
-        b.setPadding(dp(if (kompakt) 14 else 4), 0, dp(if (kompakt) 14 else 4), 0)
-        b.minHeight = dp(if (kompakt) 44 else 52)
-        b.minimumHeight = dp(if (kompakt) 44 else 52)
+        b.setTypeface(null, Typeface.NORMAL)
+        b.setTextColor(Color.parseColor("#EDEDED"))
+        b.stateListAnimator = null
+        b.setPadding(dp(14), 0, dp(14), 0)
+        b.minHeight = dp(44)
+        b.minimumHeight = dp(44)
+        b.minWidth = 0
+        b.minimumWidth = 0
+        val tlo = android.graphics.drawable.GradientDrawable()
+        tlo.setColor(Color.parseColor("#2E2F33"))
+        tlo.setStroke(dp(1), Color.parseColor("#4B4D53"))
+        tlo.cornerRadius = dp(5).toFloat()
+        b.background = tlo
+        b.layoutParams = kafelek()
         b.setOnClickListener { akcja() }
         return b
+    }
+
+    private fun rzad(vararg v: View): LinearLayout {
+        val r = LinearLayout(this)
+        r.orientation = LinearLayout.HORIZONTAL
+        for (x in v) r.addView(x)
+        return r
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -639,8 +658,7 @@ class ObdActivity : Activity() {
                 zacznijOdswiezanie()
             }
             "bledy" -> {
-                zawartosc.addView(przycisk("Odczytaj błędy") { odczytajBledy() })
-                zawartosc.addView(przycisk("Skasuj błędy…") { potwierdzKasowanie() })
+                zawartosc.addView(rzad(przycisk("Odczytaj błędy") { odczytajBledy() }, przycisk("Skasuj błędy…") { potwierdzKasowanie() }))
             }
             "status" -> {
                 val m = LinkedHashMap<String, TextView>()
@@ -1049,8 +1067,7 @@ class ObdActivity : Activity() {
         odswiezaj = false
         val wyn = tekstWiersz("Czytam…")
         zawartosc.removeAllViews()
-        zawartosc.addView(przycisk("Odczytaj błędy") { odczytajBledy() })
-        zawartosc.addView(przycisk("Skasuj błędy…") { potwierdzKasowanie() })
+        zawartosc.addView(rzad(przycisk("Odczytaj błędy") { odczytajBledy() }, przycisk("Skasuj błędy…") { potwierdzKasowanie() }))
         zawartosc.addView(wyn)
         val app = applicationContext
         Thread {
