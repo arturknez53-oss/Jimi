@@ -51,9 +51,9 @@ object Szukanie {
 
     private val WZORZEC = Regex(
         "program tv|program telewizyjn|co jest w tv|co leci|w telewizji|repertuar|seans|wyszukaj|poszukaj|znajdz w internecie|sprawdz w internecie|" +
-            "sprawdz w sieci|otwart|do ktorej|w internecie|wyniki meczu|wynik meczu|kurs walut|kurs |cena |ile kosztuje|godziny otwarcia|rozklad jazdy|odjazd|kiedy mecz|o ktorej mecz|najnowsz|aktualn"
+            "sprawdz w sieci|otwart|do ktorej|w internecie|wyniki meczu|wynik meczu|kurs walut|kurs |cena |ile kosztuje|godziny otwarcia|rozklad jazdy|odjazd|kiedy mecz|o ktorej mecz|najnowsz|aktualn|metro|tramwaj|autobus|pociag|polaczeni|rozklad|dojazd|dojade|jak dojechac|kolej |lotnisk|lot do|bilet|pogoda na|korki|korek|wynik|tabela|transfer|premiera|kiedy bedzie|kiedy jest|ile trwa|ile jedzie"
     )
-    private val TELEWIZJA = Regex("program tv|program telewizyjn|co jest w tv|co leci|w telewizji|repertuar|seans|rozklad jazdy|odjazd")
+    private val TELEWIZJA = Regex("program tv|program telewizyjn|co jest w tv|co leci|w telewizji|repertuar|seans|rozklad jazdy|odjazd|rozklad|polaczeni|metro|tramwaj|autobus|pociag")
 
     private val PYTANIE = Regex("^(?:jimi )?(?:co|kto|ile|jak|jaki|jaka|jakie|jakiej|jakiego|kiedy|gdzie|dlaczego|czemu|czy|ktory|ktora|ktore|skad|dokad|po co|podaj|powiedz|sprawdz|znajdz|wyszukaj|poszukaj|wytlumacz|opowiedz)\\b")
     private val NIE_SZUKAJ = Regex("zapamietaj|zapomnij|przypomnij|przypomnienie|budzik|minutnik|timer|zagraj|wlacz|wylacz|zadzwon|zatelefonuj|napisz|zart|dowcip|czesc|dzien dobry|dziekuje|jak sie masz|co slychac|kim jestes|jak masz na imie|co umiesz|moje notatki|co zapamietales")
