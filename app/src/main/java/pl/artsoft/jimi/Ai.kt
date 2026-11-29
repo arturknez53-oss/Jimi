@@ -145,6 +145,12 @@ object Ai {
 
     fun modelAuto(): String? = modelGeminiAuto
 
+    /** Ustawiane przy każdym pytaniu: zapisuje działający model Gemini w telefonie, żeby po restarcie nie szukać go od nowa. */
+    @Volatile
+    var zapamietajModel: ((String) -> Unit)? = null
+
+    fun ustawModelAuto(m: String?) { if (!m.isNullOrBlank() && modelGeminiAuto == null) modelGeminiAuto = m }
+
     /** Pyta Google o listę modeli „flash” obsługujących generateContent: od najnowszych, zwykłe przed lekkimi. */
     private fun modeleGemini(d: Dostawca): List<String> {
         val p = URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200").openConnection() as HttpURLConnection
@@ -187,7 +193,7 @@ object Ai {
         for (m in inne.take(3)) {
             try {
                 val r = zapytajGeminiRaz(Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, m), historia, false)
-                if (r.first.isNotBlank()) { modelGeminiAuto = m; return r }
+                if (r.first.isNotBlank()) { modelGeminiAuto = m; try { zapamietajModel?.invoke(m) } catch (e: Exception) { }; return r }
             } catch (e: BladAi) {
             } catch (e: IOException) {
             }

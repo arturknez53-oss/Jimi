@@ -45,6 +45,9 @@ object Ustawienia {
     /** Kolejność: Claude (jeśli jest klucz), Gemini, Groq, OpenRouter, Mistral. Dostawcy bez klucza są pomijani. */
     fun dostawcy(c: Context): List<Dostawca> {
         val lista = ArrayList<Dostawca>()
+        val app = c.applicationContext
+        Ai.zapamietajModel = { m -> zapisz(app, "model_gemini_auto", m) }
+        if (pobierz(c, "model_gemini").isBlank()) Ai.ustawModelAuto(pobierz(c, "model_gemini_auto"))
         val kClaude = pobierz(c, "klucz_claude")
         val kGemini = pobierz(c, "klucz_gemini")
         val kGroq = pobierz(c, "klucz_groq")
