@@ -67,6 +67,17 @@ object ObdKwp {
         Parametr("Hamulec (włącznik)") { r -> tak(bit(r, 17, 0x01), "włączony", "wyłączony") }
     ))
     val wd4 = Modul("4wd", "4WD", "21", "2108", listOf(
+        Parametr("Położenie pokrętła 4WD") { r ->
+            val sel = b(r, 20)
+            val bieg = b(r, 21)
+            if (sel == null || bieg == null) "–" else when (Pair(sel, bieg)) {
+                Pair(59, 107) -> "N (neutral)"
+                Pair(107, 59) -> "4H"
+                Pair(202, 59) -> "4H LOCK"
+                Pair(59, 202) -> "4L LOCK"
+                else -> "nieznane (selektor $sel, bieg $bieg)"
+            }
+        },
         Parametr("Napięcie akumulatora") { r -> napiecie(r, 19, 20.0) },
         Parametr("Selektor (wartość surowa)") { r -> surowa(r, 20) },
         Parametr("Bieg (wartość surowa)") { r -> surowa(r, 21) }
