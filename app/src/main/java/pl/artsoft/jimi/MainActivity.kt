@@ -343,8 +343,14 @@ class MainActivity : Activity() {
             return
         }
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), zadanieUprawnien)
+            val lista = if (android.os.Build.VERSION.SDK_INT >= 31)
+                arrayOf(android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.BLUETOOTH_CONNECT)
+            else arrayOf(android.Manifest.permission.RECORD_AUDIO)
+            requestPermissions(lista, zadanieUprawnien)
             return
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 31 && checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), zadanieUprawnien + 1)
         }
         Ustawienia.ustawCzuwanie(this, true)
         wlaczNasluch()
