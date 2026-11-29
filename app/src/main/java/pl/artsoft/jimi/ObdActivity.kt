@@ -94,16 +94,23 @@ class ObdActivity : Activity() {
         return lp
     }
 
+    private fun polowa(): LinearLayout.LayoutParams {
+        val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        lp.rightMargin = dp(8)
+        lp.bottomMargin = dp(8)
+        return lp
+    }
+
     private fun przycisk(tekst: String, wys: Int = 60, kompakt: Boolean = true, akcja: () -> Unit): Button {
         val b = Button(this)
         b.text = tekst
-        b.textSize = 14f
+        b.textSize = 13f
         b.isAllCaps = false
-        b.maxLines = 1
+        b.maxLines = 2
         b.setTypeface(null, Typeface.NORMAL)
         b.setTextColor(Color.parseColor("#EDEDED"))
         b.stateListAnimator = null
-        b.setPadding(dp(14), 0, dp(14), 0)
+        b.setPadding(dp(8), dp(4), dp(8), dp(4))
         b.minHeight = dp(44)
         b.minimumHeight = dp(44)
         b.minWidth = 0
@@ -658,7 +665,7 @@ class ObdActivity : Activity() {
                 zacznijOdswiezanie()
             }
             "bledy" -> {
-                zawartosc.addView(rzad(przycisk("Odczytaj błędy") { odczytajBledy() }, przycisk("Skasuj błędy…") { potwierdzKasowanie() }))
+                zawartosc.addView(rzad(przycisk("Odczytaj błędy") { odczytajBledy() }.also { it.layoutParams = polowa() }, przycisk("Skasuj błędy…") { potwierdzKasowanie() }.also { it.layoutParams = polowa() }))
             }
             "status" -> {
                 val m = LinkedHashMap<String, TextView>()
@@ -936,8 +943,8 @@ class ObdActivity : Activity() {
     private fun pokazModul(m: ObdKwp.Modul) {
         val rz = LinearLayout(this)
         rz.orientation = LinearLayout.HORIZONTAL
-        rz.addView(przycisk("Odczytaj (tylko odczyt)", kompakt = true) { odczytModulu(m) }, kafelek())
-        rz.addView(przycisk("Na żywo", kompakt = true) { if (zywo) zywo = false else daneNaZywo(m) }, kafelek())
+        rz.addView(przycisk("Odczytaj", kompakt = true) { odczytModulu(m) }, polowa())
+        rz.addView(przycisk("Na żywo", kompakt = true) { if (zywo) zywo = false else daneNaZywo(m) }, polowa())
         zawartosc.addView(rz)
         odniesienie = null
         ostatnie = emptyList()
@@ -953,8 +960,8 @@ class ObdActivity : Activity() {
                 odniesienie = ostatnie
                 opisModulu?.text = "Zapamiętano punkt odniesienia. Następne odczyty pokażą zmiany. Dotknij ponownie, żeby usunąć."
             }
-        }, kafelek())
-        rz2.addView(przycisk("Kody usterek modułu", kompakt = true) { kodyModulu(m) }, kafelek())
+        }, polowa())
+        rz2.addView(przycisk("Kody usterek", kompakt = true) { kodyModulu(m) }, polowa())
         zawartosc.addView(rz2)
         val o = tekstWiersz(
             if (Obd.polaczony) "Moduł " + m.nazwa + " (adres 0x" + m.adres + "). Włącz zapłon. Tylko odczyt."
@@ -1067,7 +1074,7 @@ class ObdActivity : Activity() {
         odswiezaj = false
         val wyn = tekstWiersz("Czytam…")
         zawartosc.removeAllViews()
-        zawartosc.addView(rzad(przycisk("Odczytaj błędy") { odczytajBledy() }, przycisk("Skasuj błędy…") { potwierdzKasowanie() }))
+        zawartosc.addView(rzad(przycisk("Odczytaj błędy") { odczytajBledy() }.also { it.layoutParams = polowa() }, przycisk("Skasuj błędy…") { potwierdzKasowanie() }.also { it.layoutParams = polowa() }))
         zawartosc.addView(wyn)
         val app = applicationContext
         Thread {
