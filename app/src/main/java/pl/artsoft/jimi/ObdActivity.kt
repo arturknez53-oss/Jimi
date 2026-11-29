@@ -85,15 +85,15 @@ class ObdActivity : Activity() {
 
     private fun dp(x: Int): Int = (x * resources.displayMetrics.density).toInt()
 
-    private fun przycisk(tekst: String, wys: Int = 60, akcja: () -> Unit): Button {
+    private fun przycisk(tekst: String, wys: Int = 60, kompakt: Boolean = false, akcja: () -> Unit): Button {
         val b = Button(this)
         b.text = tekst
-        b.textSize = 17f
+        b.textSize = if (kompakt) 15f else 17f
         b.isAllCaps = false
         b.maxLines = 1
         b.setPadding(dp(4), 0, dp(4), 0)
-        b.minHeight = dp(52)
-        b.minimumHeight = dp(52)
+        b.minHeight = dp(if (kompakt) 44 else 52)
+        b.minimumHeight = dp(if (kompakt) 44 else 52)
         b.setOnClickListener { akcja() }
         return b
     }
@@ -275,17 +275,20 @@ class ObdActivity : Activity() {
     }
 
     /** Wiersz tabeli jak w OBDscan: opis | wartość, co drugi wiersz jaśniejszy. */
-    private fun wierszTabeli(lewa: String, prawa: String, nr: Int, naglowek: Boolean = false): Pair<LinearLayout, TextView> {
+    private fun wierszTabeli(lewa: String, prawa: String, nr: Int, naglowek: Boolean = false, kompakt: Boolean = false): Pair<LinearLayout, TextView> {
         val r = LinearLayout(this)
         r.orientation = LinearLayout.HORIZONTAL
         r.setBackgroundColor(Color.parseColor(if (naglowek) "#1E2A38" else if (nr % 2 == 0) "#1C1F26" else "#252932"))
-        r.setPadding(dp(8), dp(10), dp(8), dp(10))
-        val l = tekstWiersz(lewa, 18f, if (naglowek) "#FFFFFF" else "#C9CDD4")
-        l.setPadding(0, 0, 0, 0)
-        r.addView(l, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val w = tekstWiersz(prawa, 18f)
+        r.setPadding(dp(8), dp(if (kompakt) 7 else 10), dp(8), dp(if (kompakt) 7 else 10))
+        val rozm = if (kompakt) 15f else 18f
+        val l = tekstWiersz(lewa, rozm, if (naglowek) "#FFFFFF" else "#C9CDD4")
+        l.setPadding(0, 0, dp(6), 0)
+        if (kompakt) { l.maxLines = 1; l.ellipsize = android.text.TextUtils.TruncateAt.END }
+        r.addView(l, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, if (kompakt) 3f else 1f))
+        val w = tekstWiersz(prawa, rozm)
         w.setPadding(0, 0, 0, 0)
-        r.addView(w, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (kompakt) { w.maxLines = 1; w.ellipsize = android.text.TextUtils.TruncateAt.END }
+        r.addView(w, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, if (kompakt) 2f else 1f))
         return Pair(r, w)
     }
 
@@ -725,9 +728,10 @@ class ObdActivity : Activity() {
                                 zawartosc.removeAllViews()
                                 val m = LinkedHashMap<String, TextView>()
                                 if (lista.isEmpty()) zawartosc.addView(tekstWiersz("Auto nie odpowiedziało na listę czujników."))
-                                for (pid in lista) {
-                                    val v = tekstWiersz((pidy[pid]?.nazwa ?: pid) + ": …")
-                                    zawartosc.addView(v)
+                                zawartosc.addView(wierszTabeli("Parametr", "Wartość", 0, true, true).first)
+                                for ((i, pid) in lista.withIndex()) {
+                                    val (r, v) = wierszTabeli(pidy[pid]?.nazwa ?: pid, "…", i + 1, false, true)
+                                    zawartosc.addView(r)
                                     m[pid] = v
                                 }
                                 wiersze = m
@@ -739,7 +743,7 @@ class ObdActivity : Activity() {
                             if (!odswiezaj || karta != "czujniki") break
                             val p = pidy[pid] ?: continue
                             val b = Obd.bajty(pid)
-                            val tekst = p.nazwa + ": " + (if (b == null) "–" else p.tekst(b))
+                            val tekst = if (b == null) "–" else p.tekst(b)
                             glowny.post { wiersze[pid]?.text = tekst }
                         }
                     }
@@ -862,12 +866,14 @@ class ObdActivity : Activity() {
     private fun pokazModul(m: ObdKwp.Modul) {
         val rz = LinearLayout(this)
         rz.orientation = LinearLayout.HORIZONTAL
-        rz.addView(przycisk("Odczytaj (tylko odczyt)") { odczytModulu(m) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
-        rz.addView(przycisk("Na żywo") { if (zywo) zywo = false else daneNaZywo(m) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        rz.addView(przycisk("Odczytaj (tylko odczyt)", kompakt = true) { odczytModulu(m) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f))
+        rz.addView(przycisk("Na żywo", kompakt = true) { if (zywo) zywo = false else daneNaZywo(m) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         zawartosc.addView(rz)
         odniesienie = null
         ostatnie = emptyList()
-        zawartosc.addView(przycisk("Punkt odniesienia") {
+        val rz2 = LinearLayout(this)
+        rz2.orientation = LinearLayout.HORIZONTAL
+        rz2.addView(przycisk("Punkt odniesienia", kompakt = true) {
             if (odniesienie != null) {
                 odniesienie = null
                 opisModulu?.text = "Punkt odniesienia usunięty."
@@ -877,17 +883,18 @@ class ObdActivity : Activity() {
                 odniesienie = ostatnie
                 opisModulu?.text = "Zapamiętano punkt odniesienia. Następne odczyty pokażą zmiany. Dotknij ponownie, żeby usunąć."
             }
-        })
-        zawartosc.addView(przycisk("Kody usterek modułu") { kodyModulu(m) })
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        rz2.addView(przycisk("Kody usterek modułu", kompakt = true) { kodyModulu(m) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        zawartosc.addView(rz2)
         val o = tekstWiersz(
             if (Obd.polaczony) "Moduł " + m.nazwa + " (adres 0x" + m.adres + "). Włącz zapłon. Tylko odczyt."
             else "Najpierw połącz z adapterem, potem kliknij „Odczytaj” lub „Na żywo”.", 17f, "#8A8F98")
         opisModulu = o
         zawartosc.addView(o)
-        zawartosc.addView(wierszTabeli("Parametr", "Wartość", 0, true).first)
+        zawartosc.addView(wierszTabeli("Parametr", "Wartość", 0, true, true).first)
         val w = ArrayList<TextView>()
         for ((i, p) in m.parametry.withIndex()) {
-            val (r, v) = wierszTabeli(p.nazwa, "----", i + 1)
+            val (r, v) = wierszTabeli(p.nazwa, "----", i + 1, false, true)
             zawartosc.addView(r)
             w.add(v)
         }

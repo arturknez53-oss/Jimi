@@ -206,6 +206,13 @@ class UstawieniaActivity : Activity() {
         dzial("apki", "📱  Aplikacje na telefonie") { k ->
             k.addView(nowePole("nazwa_nawigacji", "Nazwa aplikacji nawigacji (domyślnie: Nawigacja)", false, ""))
             k.addView(nowePole("pakiet_muzyki", "Pakiet odtwarzacza muzyki (domyślnie: com.sec.android.app.music)", false, ""))
+            naglowek(k, "Ulubione miejsca")
+            opis(k, "Jedno miejsce w linii: nazwa = adres, np. „dom = Jana Pawła II 5, Lublin”. Potem powiedz „wyznacz trasę do domu”. Możesz też powiedzieć: „zapamiętaj miejsce dom adres …”.")
+            val m = nowePole("ulubione_miejsca", "dom = ulica numer, miasto", false, "")
+            m.setSingleLine(false)
+            m.minLines = 3
+            m.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            k.addView(m)
         }
         // Info
         dzial("info", "ℹ  O programie") { k ->

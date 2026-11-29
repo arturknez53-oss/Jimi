@@ -90,7 +90,62 @@ object NawigacjaModul : Modul {
         return trafione.joinToString("\n") { it.first + " → " + it.second }
     }
 
+    // ---------- ulubione miejsca: „dom = Ulica 5, Lublin” (jedno w linii; edycja w Ustawienia → Aplikacje) ----------
+
+    private const val KLUCZ_MIEJSC = "ulubione_miejsca"
+
+    private fun miejsca(c: Context): List<Pair<String, String>> =
+        Ustawienia.pobierz(c, KLUCZ_MIEJSC, "").lines().mapNotNull { l ->
+            val i = l.indexOf('=')
+            if (i <= 0) null else l.substring(0, i).trim() to l.substring(i + 1).trim()
+        }.filter { it.first.isNotEmpty() && it.second.isNotEmpty() }
+
+    /** Dopasowanie nazwy z odmianą: „dom”, „domu”, „do domu”; zwraca adres albo null. */
+    private fun ulubione(c: Context, cel: String): String? {
+        val k = Tekst.norm(cel).trim()
+        for ((n, adres) in miejsca(c)) {
+            val nn = Tekst.norm(n).trim()
+            if (k == nn || (nn.length >= 3 && k.length >= 3 && (k.startsWith(nn) || nn.startsWith(k)))) return adres
+        }
+        return null
+    }
+
+    private fun jedzDo(c: Context, cel: String, opis: String): String {
+        val pm = c.packageManager
+        val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(cel)))
+        val etykieta = Tekst.norm(nazwaAplikacji(c))
+        val obsluga = pm.queryIntentActivities(geo, 0)
+            .firstOrNull { Tekst.norm(it.loadLabel(pm).toString()).contains(etykieta) }
+        if (obsluga != null) {
+            geo.setPackage(obsluga.activityInfo.packageName)
+            geo.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            c.startActivity(geo)
+            return "Prowadzę do: $opis."
+        }
+        // aplikacja nawigacji nie przyjmuje celu: używamy nawigacji, którą ma telefon (np. Mapy Google)
+        val mapy = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(cel)))
+        if (mapy.resolveActivity(pm) != null) {
+            mapy.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            c.startActivity(mapy)
+            return "Prowadzę do: $opis (Mapy Google, bo „" + nazwaAplikacji(c) + "” nie przyjmuje celu od Jimiego)."
+        }
+        return uruchom(c) + " Cel „" + opis + "” wpisz w nawigacji, bo ta aplikacja jeszcze nie przyjmuje celu od Jimiego."
+    }
+
     override val polecenia: List<Polecenie> = listOf(
+        Polecenie(Regex("^(?:jimi )?(?:zapamietaj|dodaj|zapisz)\\s+(?:ulubione\\s+)?miejsce\\s+(.+?)\\s+(?:to|adres|jako|pod adresem)\\s+(.+)$")) { c, d ->
+            val nazwa = d.reszta(1).trim()
+            val adres = d.reszta(2).trim()
+            if (nazwa.isEmpty() || adres.isEmpty()) return@Polecenie "Powiedz: zapamiętaj miejsce dom adres ulica numer miasto."
+            val reszta = miejsca(c).filter { Tekst.norm(it.first) != Tekst.norm(nazwa) }
+            Ustawienia.zapisz(c, KLUCZ_MIEJSC, (reszta + (nazwa to adres)).joinToString("\n") { it.first + " = " + it.second })
+            "Zapamiętałem miejsce „$nazwa”: $adres."
+        },
+        Polecenie(Regex("^(?:jimi )?(?:jakie mam |pokaz |wymien )?ulubione miejsca$")) { c, _ ->
+            val l = miejsca(c)
+            if (l.isEmpty()) "Nie masz jeszcze ulubionych miejsc. Powiedz: zapamiętaj miejsce dom adres …, albo wpisz je w ustawieniach → Aplikacje."
+            else l.joinToString("\n") { it.first + " → " + it.second }
+        },
         Polecenie(Regex("^(?:jimi )?(?:zamknij|wylacz|zakoncz|zatrzymaj|zabij)\\s+(?:mi\\s+)?(?:moja\\s+|moje\\s+)?(?:nawigacj\\w*|mape|mapy)$")) { c, _ ->
             zamknij(c)
         },
@@ -101,22 +156,11 @@ object NawigacjaModul : Modul {
         Polecenie(Regex("^(?:jimi )?(?:wlacz|uruchom|otworz|odpal|pokaz)\\s+(?:mi\\s+)?(?:moja\\s+|moje\\s+)?(?:nawigacj\\w*|mape|mapy)$")) { c, _ ->
             uruchom(c)
         },
-        Polecenie(Regex("^(?:jimi )?(?:nawiguj|prowadz|jedz|dojedz|wyznacz trase)\\s+(?:mnie\\s+)?(?:do|na)\\s+(.+)$")) { c, d ->
+        Polecenie(Regex("^(?:jimi )?(?:nawiguj|prowadz|jedz|dojedz|wyznacz trase|wyznacz droge|trasa|droga)\\s+(?:mnie\\s+)?(?:do|na)\\s+(.+)$")) { c, d ->
             val cel = d.reszta(1)
             if (cel.isEmpty()) return@Polecenie "Dokąd jedziemy?"
-            val pm = c.packageManager
-            val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(cel)))
-            val etykieta = Tekst.norm(nazwaAplikacji(c))
-            val obsluga = pm.queryIntentActivities(geo, 0)
-                .firstOrNull { Tekst.norm(it.loadLabel(pm).toString()).contains(etykieta) }
-            if (obsluga != null) {
-                geo.setPackage(obsluga.activityInfo.packageName)
-                geo.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                c.startActivity(geo)
-                "Prowadzę do: $cel."
-            } else {
-                uruchom(c) + " Cel „" + cel + "” wpisz w nawigacji, bo ta aplikacja jeszcze nie przyjmuje celu od Jimiego."
-            }
+            val adres = ulubione(c, cel)
+            if (adres != null) jedzDo(c, adres, cel + " (" + adres + ")") else jedzDo(c, cel, cel)
         }
     )
 }

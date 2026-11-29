@@ -131,8 +131,6 @@ class LicznikView(c: Context) : View(c) {
         c.drawText(if (predkosc != null) predkosc.toString() else "--", cx, cy + r * 0.2f, bialy)
         szary.textSize = r * 0.16f
         c.drawText("km/h", cx, cy + r * 0.42f, szary)
-        szary.textSize = r * 0.12f
-        c.drawText("×1000 obr/min", cx - r * 0.55f, cy + r * 1.22f, szary)
 
         // --- spalanie ---
         val dol = cy + r * 0.95f
@@ -146,6 +144,9 @@ class LicznikView(c: Context) : View(c) {
         c.drawText("20", cx + sz / 2, dol + r * 0.26f, szary)
         zolty.textSize = r * 0.17f
         c.drawText("chwilowe " + (chwiloweSpalanie?.let { String.format("%.1f", it) } ?: "--") + " l/100km", cx, dol + r * 0.46f, zolty)
+
+        szary.textSize = r * 0.11f
+        c.drawText("skala obrotów ×1000 obr/min", cx, dol + r * 0.68f, szary)
 
         // --- pola w rogach ---
         val pw = w * 0.27f
