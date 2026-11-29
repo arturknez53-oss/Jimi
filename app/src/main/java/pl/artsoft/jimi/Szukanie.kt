@@ -38,17 +38,17 @@ object Szukanie {
     }
 
     private fun czysty(html: String): String =
-        html.replace(Regex("(?s)<(script|style|noscript)[^>]*>.*?</\\\\1>"), " ")
+        html.replace(Regex("(?s)<(script|style|noscript)[^>]*>.*?</\\1>"), " ")
             .replace(Regex("<[^>]+>"), " ")
             .replace("&nbsp;", " ").replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")
-            .replace(Regex("\\\\s+"), " ").trim()
+            .replace(Regex("\\s+"), " ").trim()
 
     private class Wynik(val tytul: String, val adres: String, val opis: String)
 
     private fun wyniki(zapytanie: String): List<Wynik> {
         val html = pobierz("https://html.duckduckgo.com/html/?kl=pl-pl&q=" + URLEncoder.encode(zapytanie, "UTF-8"))
-        val tytuly = Regex("(?s)<a[^>]*class=\\"result__a\\"[^>]*href=\\"([^\\"]+)\\"[^>]*>(.*?)</a>").findAll(html).toList()
-        val opisy = Regex("(?s)<a[^>]*class=\\"result__snippet\\"[^>]*>(.*?)</a>").findAll(html).map { czysty(it.groupValues[1]) }.toList()
+        val tytuly = Regex("(?s)<a[^>]*class=\"result__a\"[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>").findAll(html).toList()
+        val opisy = Regex("(?s)<a[^>]*class=\"result__snippet\"[^>]*>(.*?)</a>").findAll(html).map { czysty(it.groupValues[1]) }.toList()
         val l = ArrayList<Wynik>()
         for ((i, m) in tytuly.withIndex()) {
             var adres = m.groupValues[1].replace("&amp;", "&")
