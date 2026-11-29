@@ -64,6 +64,16 @@ object PogodaModul : Modul {
         return Miejsce("", l.latitude, l.longitude)
     }
 
+    /** Przybliżona lokalizacja telefonu (szerokość, długość) bez pytania o uprawnienie; null gdy brak. */
+    fun pozycja(c: Context): Pair<Double, Double>? {
+        if (c.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
+        val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val l = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER, LocationManager.GPS_PROVIDER)
+            .mapNotNull { try { lm.getLastKnownLocation(it) } catch (e: Exception) { null } }
+            .maxByOrNull { it.time } ?: return null
+        return Pair(l.latitude, l.longitude)
+    }
+
     private fun miejsce(c: Context, nazwa: String?): Miejsce? {
         if (nazwa.isNullOrBlank() || TU.matches(nazwa.trim())) lokalizacja(c)?.let { return it }
         val nazwa = if (nazwa != null && TU.matches(nazwa.trim())) null else nazwa

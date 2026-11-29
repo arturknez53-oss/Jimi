@@ -11,9 +11,47 @@ import java.net.URLEncoder
  */
 object Szukanie {
 
+    /** Ustawiane przy każdym pytaniu (Ustawienia.dostawcy): potrzebne do lokalizacji telefonu. */
+    @Volatile
+    var app: android.content.Context? = null
+
+    private val GODZINY = Regex("(?:otwart\\w*|godziny otwarcia|do ktorej)\\s+(?:jest\\s+|czynn\\w+\\s+)?(?:otwart\\w*\\s+|czynn\\w+\\s+)?(?:sklep\\w*\\s+|apteka\\s+|apteki\\s+|market\\s+|bank\\s+)?(.+?)(?:\\s+(?:w|we|na|przy)\\s+(?:mojej|moim|okolicy|poblizu|pobliskim)|\\s+blisko|\\s+kolo|\\s+obok|\\s+dzisiaj|\\s+dzis|\\s+teraz|$)")
+
+    private fun odleglosc(a: Double, b: Double, c: Double, d: Double): Double {
+        val r = 6371.0
+        val dLat = Math.toRadians(c - a)
+        val dLon = Math.toRadians(d - b)
+        val x = Math.sin(dLat / 2).let { it * it } + Math.cos(Math.toRadians(a)) * Math.cos(Math.toRadians(c)) * Math.sin(dLon / 2).let { it * it }
+        return 2 * r * Math.asin(Math.sqrt(x))
+    }
+
+    /** Godziny otwarcia sklepu w okolicy z OpenStreetMap (Overpass). Pusty tekst, gdy brak lokalizacji lub danych. */
+    private fun godzinyOtwarcia(pytanie: String): String {
+        val c = app ?: return ""
+        val nazwa = GODZINY.find(Tekst.norm(pytanie))?.groupValues?.get(1)?.trim()?.takeIf { it.length in 2..40 } ?: return ""
+        val poz = PogodaModul.pozycja(c) ?: return ""
+        val q = "[out:json][timeout:12];nwr[\"name\"~\"" + nazwa.replace(Regex("[^a-z0-9 ]"), "") + "\",i](around:6000," + poz.first + "," + poz.second + ");out tags center 12;"
+        val json = org.json.JSONObject(pobierz("https://overpass-api.de/api/interpreter?data=" + URLEncoder.encode(q, "UTF-8"), 200_000))
+        val el = json.optJSONArray("elements") ?: return ""
+        val l = ArrayList<Pair<Double, String>>()
+        for (i in 0 until el.length()) {
+            val e = el.getJSONObject(i)
+            val t = e.optJSONObject("tags") ?: continue
+            val lat = if (e.has("lat")) e.getDouble("lat") else e.optJSONObject("center")?.optDouble("lat") ?: continue
+            val lon = if (e.has("lon")) e.getDouble("lon") else e.optJSONObject("center")?.optDouble("lon") ?: continue
+            val adres = listOf(t.optString("addr:street"), t.optString("addr:housenumber"), t.optString("addr:city")).filter { it.isNotBlank() }.joinToString(" ")
+            val godz = t.optString("opening_hours", "brak danych o godzinach")
+            val km = odleglosc(poz.first, poz.second, lat, lon)
+            l.add(Pair(km, t.optString("name") + " (" + adres + ", " + String.format("%.1f", km) + " km): " + godz))
+        }
+        if (l.isEmpty()) return ""
+        return "Dane z OpenStreetMap, najbliższe obiekty o nazwie „" + nazwa + "” (opening_hours: Mo=poniedziałek … Su=niedziela, PH=święta):\n" +
+            l.sortedBy { it.first }.take(4).joinToString("\n") { it.second } + "\n"
+    }
+
     private val WZORZEC = Regex(
         "program tv|program telewizyjn|co jest w tv|co leci|w telewizji|repertuar|seans|wyszukaj|poszukaj|znajdz w internecie|sprawdz w internecie|" +
-            "sprawdz w sieci|w internecie|wyniki meczu|wynik meczu|kurs walut|kurs |cena |ile kosztuje|godziny otwarcia|rozklad jazdy|odjazd|kiedy mecz|o ktorej mecz|najnowsz|aktualn"
+            "sprawdz w sieci|otwart|do ktorej|w internecie|wyniki meczu|wynik meczu|kurs walut|kurs |cena |ile kosztuje|godziny otwarcia|rozklad jazdy|odjazd|kiedy mecz|o ktorej mecz|najnowsz|aktualn"
     )
     private val TELEWIZJA = Regex("program tv|program telewizyjn|co jest w tv|co leci|w telewizji|repertuar|seans|rozklad jazdy|odjazd")
 
@@ -103,6 +141,10 @@ object Szukanie {
 
     /** Tekst z wynikami do dołączenia do pytania; pusty, gdy się nie udało. Wątek tła. */
     fun szukaj(pytanie: String): String {
+        try {
+            val g = godzinyOtwarcia(pytanie)
+            if (g.isNotBlank()) return g
+        } catch (e: Exception) { }
         if (tvnPytanie(Tekst.norm(pytanie))) {
             try {
                 val p = programTvn()

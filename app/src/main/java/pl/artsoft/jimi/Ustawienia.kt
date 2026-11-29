@@ -46,6 +46,7 @@ object Ustawienia {
     fun dostawcy(c: Context): List<Dostawca> {
         val lista = ArrayList<Dostawca>()
         val app = c.applicationContext
+        Szukanie.app = app
         Ai.zapamietajModel = { m -> zapisz(app, "model_gemini_auto", m) }
         if (pobierz(c, "model_gemini").isBlank()) Ai.ustawModelAuto(pobierz(c, "model_gemini_auto"))
         val kClaude = pobierz(c, "klucz_claude")
