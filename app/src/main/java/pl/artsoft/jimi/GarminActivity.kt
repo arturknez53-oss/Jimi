@@ -199,7 +199,7 @@ class GarminActivity : Activity() {
         ramka.orientation = LinearLayout.HORIZONTAL
         ramka.setPadding(dp(8), dp(5), dp(8), dp(5))
         val tloRamki = GradientDrawable()
-        tloRamki.setColor(Color.parseColor("#B0000000"))
+        tloRamki.setColor(Color.parseColor("#66000000"))
         tloRamki.cornerRadius = dp(6).toFloat()
         ramka.background = tloRamki
         ramkaL = TextView(this)
@@ -222,7 +222,7 @@ class GarminActivity : Activity() {
         legenda.setTextColor(Color.WHITE)
         legenda.setPadding(dp(8), dp(4), dp(8), dp(4))
         val tloLeg = GradientDrawable()
-        tloLeg.setColor(Color.parseColor("#B0000000"))
+        tloLeg.setColor(Color.parseColor("#66000000"))
         tloLeg.cornerRadius = dp(6).toFloat()
         legenda.background = tloLeg
         legenda.visibility = View.GONE
