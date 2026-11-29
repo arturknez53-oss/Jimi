@@ -89,7 +89,8 @@ object PogodaModul : Modul {
 
     private fun wBrak(): String = "Nie mogę teraz pobrać pogody. Sprawdź internet."
 
-    private fun odpowiedz(c: Context, miasto: String?, rodzaj: String): String {
+    private fun odpowiedz(c: Context, miasto0: String?, rodzaj: String): String {
+        val miasto = miasto0?.replace(Regex("(?i)\\s+(?:w internecie|w sieci|teraz|w tej chwili|dzisiaj|dzis|dziś)$"), "")?.trim()
         val m = miejsce(c, miasto) ?: return "Nie znalazłem miejscowości " + (miasto ?: "") + "."
         val j = try { dane(m) } catch (e: Exception) { return wBrak() }
         val cur = j.getJSONObject("current")
@@ -123,7 +124,7 @@ object PogodaModul : Modul {
     override val polecenia: List<Polecenie> = listOf(
         Polecenie(Regex("^(?:jimi )?(?:jaka (?:jest )?)?pogoda (?:na )?jutro(?: (?:w|we|dla) (.+))?$")) { c, d -> odpowiedz(c, d.reszta(1).ifBlank { null }, "jutro") },
         Polecenie(Regex("^(?:jimi )?(?:jaka (?:jest )?|jak (?:jest )?)?pogoda(?: (?:w|we|dla) (.+))?$")) { c, d -> odpowiedz(c, d.reszta(1).ifBlank { null }, "dzis") },
-        Polecenie(Regex("^(?:jimi )?(?:jakie (?:jest )?|jak duze (?:jest )?)?cisnienie(?: (?:w|we) (.+))?$")) { c, d -> odpowiedz(c, d.reszta(1).ifBlank { null }, "cisnienie") },
+        Polecenie(Regex("^(?:jimi )?(?:(?:jakie|jaka|podaj|sprawdz|ile wynosi)(?: jest)?(?: mi)? )?(?:aktualne |obecne )?cisnienie(?: atmosferyczne)?(?: (?:(?:w|we|dla|na) )?(.+))?$")) { c, d -> odpowiedz(c, d.reszta(1).ifBlank { null }, "cisnienie") },
         Polecenie(Regex("^(?:jimi )?(?:jaka (?:jest )?temperatura (?:na dworze|na zewnatrz|na polu|za oknem)|ile (?:jest )?stopni (?:na dworze|na zewnatrz|na polu|za oknem)|jak (?:tam |jest )?na dworze)$")) { c, _ -> odpowiedz(c, null, "temperatura") },
         Polecenie(Regex("^(?:jimi )?(?:jaka (?:jest )?)?temperatura (?:w|we) (.+)$")) { c, d -> odpowiedz(c, d.reszta(1).ifBlank { null }, "temperatura") }
     )
