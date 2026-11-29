@@ -45,6 +45,7 @@
     </queries>
 
     <application
+        android:name=".JimiApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="Jimi"

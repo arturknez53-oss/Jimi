@@ -40,8 +40,22 @@ class MainActivity : Activity() {
 
     private fun dp(x: Int): Int = (x * resources.displayMetrics.density).toInt()
 
+    private fun pokazAwarie() {
+        val f = java.io.File(filesDir, "awaria.txt")
+        if (!f.exists()) return
+        val t = try { f.readText() } catch (e: Exception) { "" }
+        f.delete()
+        if (t.isEmpty()) return
+        val tv = TextView(this); tv.text = t; tv.setTextIsSelectable(true); tv.textSize = 11f; tv.setPadding(24, 16, 24, 16)
+        val sv = ScrollView(this); sv.addView(tv)
+        AlertDialog.Builder(this).setTitle("Poprzednio wystąpił błąd").setView(sv)
+            .setPositiveButton("Kopiuj") { _, _ -> (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("awaria", t)) }
+            .setNegativeButton("Zamknij", null).show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pokazAwarie()
 
         val korzen = LinearLayout(this)
         korzen.orientation = LinearLayout.VERTICAL

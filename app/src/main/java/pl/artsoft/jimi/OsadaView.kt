@@ -240,7 +240,7 @@ class OsadaView(c: Context) : View(c) {
             val h = hasz(x, y) % 7 - 3
             pt.color = Color.rgb(38 + h, 82 + h * 2, 36 + h)
             path.reset(); romb(sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 32f * z + 0.7f, 16f * z + 0.4f); cv.drawPath(path, pt)
-            poza.add(x * 1000 + (y + 100))
+            poza.add((x + 100) * 1000 + (y + 100))
         }
         // drogi ubitej ziemi miedzy Ratuszem a budynkami
         val rat = s.bud.values.firstOrNull { it.dr == 0 && it.typ == "ratusz" }
@@ -278,7 +278,7 @@ class OsadaView(c: Context) : View(c) {
             else if (s.ter[c].toInt() == 2) items.add(It(x + y + 1f, 2, c))
         }
         for (k in poza) {
-            val x = k / 1000; val y = k % 1000 - 100; val h = hasz(x, y)
+            val x = k / 1000 - 100; val y = k % 1000 - 100; val h = hasz(x, y)
             if (h % 10 < 8) items.add(It(x + y + 1f, 6, k))
         }
         // plot i rekwizyty obozu (dekoracje)
@@ -311,8 +311,8 @@ class OsadaView(c: Context) : View(c) {
         for (m in s.smierci) if (m.typ != "wiesniak" && s.odk[0][s.i(m.x.toInt().coerceIn(0, 47), m.y.toInt().coerceIn(0, 47))]) items.add(It(m.x + m.y - 0.3f, 5, m))
         items.sortBy { it.d }
         val tms = SystemClock.uptimeMillis()
-        for (it in items) when (it.k) {
-            6 -> { val k = it.o as Int; val x = k / 1000; val y = k % 1000 - 100; val h = hasz(x, y); val nm = DRZEWA[h % 6]; val sk = 0.9f + (h / 7 % 5) * 0.06f
+        for (it in items) try { when (it.k) {
+            6 -> { val k = it.o as Int; val x = k / 1000 - 100; val y = k % 1000 - 100; val h = hasz(x, y); val nm = DRZEWA[h % 6]; val sk = 0.9f + (h / 7 % 5) * 0.06f
                    drzewoSprite(cv, nm, sxw(x + 0.5f + ((h / 3) % 5) * 0.08f - 0.16f, y + 0.5f), syw(x + 0.5f, y + 0.5f), sk) }
             7 -> { val a = it.o as FloatArray; plotek(cv, a[0], a[1]); if (a[2] == 0f) szczebel(cv, a[0], a[1], a[0], a[1] + 1f) else szczebel(cv, a[0], a[1], a[0] + 1f, a[1]) }
             8 -> { val a = it.o as FloatArray; ognisko(cv, a[0], a[1]) }
@@ -334,6 +334,7 @@ class OsadaView(c: Context) : View(c) {
                 }
             }
         }
+        } catch (e: Exception) { JimiApp.zapiszBlad(context, e) }
         // strzaly
         p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f; p.color = Color.rgb(255, 240, 160)
         for (a in s.strzaly) cv.drawLine(sxw(a[0], a[1]), syw(a[0], a[1]) - 22 * z, sxw(a[2], a[3]), syw(a[2], a[3]) - 18 * z, p)

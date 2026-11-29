@@ -35,6 +35,7 @@ class OsadaActivity : Activity() {
         override fun run() {
             val s = sw
             val now = System.currentTimeMillis()
+            try {
             if (s != null && !pauza && s.koniec == null) {
                 akum += (now - ostatni) / 1000f * predkosc
                 var k = 0
@@ -44,6 +45,7 @@ class OsadaActivity : Activity() {
             ostatni = now
             odswiez()
             widok.invalidate()
+            } catch (e: Throwable) { JimiApp.zapiszBlad(this@OsadaActivity, e); pauza = true; komunikat = "Błąd: " + e.javaClass.simpleName + " " + (e.message ?: ""); komT = System.currentTimeMillis() + 60000 }
             h.postDelayed(this, 50)
         }
     }
