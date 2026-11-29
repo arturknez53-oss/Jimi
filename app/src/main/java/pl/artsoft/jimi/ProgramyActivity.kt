@@ -25,6 +25,19 @@ class ProgramyActivity : Activity() {
         kol.setPadding(dp(16), dp(12), dp(16), dp(24))
         przewijanie.addView(kol)
 
+        val wroc = TextView(this)
+        wroc.text = "←  Wróć"
+        wroc.textSize = 17f
+        wroc.setTypeface(null, Typeface.BOLD)
+        wroc.setTextColor(Color.WHITE)
+        wroc.setPadding(dp(14), dp(9), dp(14), dp(9))
+        val tloW = android.graphics.drawable.GradientDrawable()
+        tloW.setColor(Color.parseColor("#2A6FA8"))
+        tloW.cornerRadius = dp(12).toFloat()
+        wroc.background = tloW
+        wroc.setOnClickListener { finish() }
+        kol.addView(wroc, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
         val t = TextView(this)
         t.text = "Programy"
         t.textSize = 26f

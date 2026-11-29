@@ -65,6 +65,15 @@ class UstawieniaActivity : Activity() {
 
     private fun odswiezMenu() {
         menuKol.removeAllViews()
+        val wr = TextView(this)
+        wr.text = "←  Wróć"
+        wr.textSize = 17f
+        wr.setTypeface(null, Typeface.BOLD)
+        wr.setTextColor(Color.WHITE)
+        wr.setPadding(dp(14), dp(9), dp(14), dp(9))
+        wr.background = tlo(Color.parseColor("#2A6FA8"))
+        wr.setOnClickListener { zapisz(); finish() }
+        menuKol.addView(wr, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val t = TextView(this)
         t.text = "⚙  Ustawienia Jimiego"
         t.textSize = 28f
