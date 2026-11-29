@@ -27,6 +27,7 @@ class Nasluch(
 ) {
     companion object {
         const val CZAS_BEZCZYNNOSCI_MS = 210_000L // 3,5 minuty
+        val STOP = Regex("^(?:stop|przerwij|anuluj|przestan|przestan mowic|cisza|cicho|dosc|zatrzymaj|zamilknij|wystarczy)$")
         private val HASLA = setOf("jimi", "jimmy", "jimmi", "jimy", "dzimi", "dzimmi", "gimi", "gimmy", "jimie", "jimiego")
         fun dostepne(c: Context): Boolean = SpeechRecognizer.isRecognitionAvailable(c)
         @Volatile var biezacy: Nasluch? = null
@@ -129,7 +130,21 @@ class Nasluch(
         zniszcz()
     }
 
+    /** Jimi mówi lub czeka na odpowiedź: nadal słucha, ale reaguje tylko na „stop” (i podobne), nie na zwykłe polecenia. */
+    @Volatile private var tylkoStop = false
+
+    fun sluchajStopu() {
+        if (!dziala) return
+        tylkoStop = true
+        pauza = false
+        ui.removeCallbacks(ponow)
+        zamknijStrumien()
+        try { rozpoznawacz?.cancel() } catch (e: Exception) { }
+        ui.postDelayed(ponow, 700)
+    }
+
     fun pauzuj() {
+        tylkoStop = false
         pauza = true
         zamknijStrumien()
         odcisz()
@@ -143,6 +158,7 @@ class Nasluch(
 
     fun wznow() {
         if (!dziala) return
+        tylkoStop = false
         pauza = false
         ui.removeCallbacks(ponow)
         ui.postDelayed(ponow, 400)
@@ -237,7 +253,7 @@ class Nasluch(
         if (!dziala || pauza) return
         // Każde uruchomienie rozpoznawania zabiera fokus audio i wstrzymuje muzykę lub radio, co ciągle ją przerywa.
         // Gdy coś gra, nie słuchamy (muzyka i tak zagłuszyłaby hasło) i sprawdzamy ponownie za chwilę.
-        if (dzwiek.isMusicActive || Odtwarzacz.graRadio()) {
+        if (!tylkoStop && (dzwiek.isMusicActive || Odtwarzacz.graRadio())) {
             ui.removeCallbacks(ponow)
             ui.postDelayed(ponow, 2500)
             return
@@ -249,7 +265,7 @@ class Nasluch(
         i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, akt.packageName)
-        wycisz()
+        if (!tylkoStop) wycisz()
         zamknijStrumien()
         Mikrofon.zadbaj(akt)
         if (android.os.Build.VERSION.SDK_INT >= 33 && Mikrofon.aktywny()) {
@@ -276,6 +292,12 @@ class Nasluch(
         val slowa = norm(tekst).split(" ").filter { it.isNotEmpty() }
         if (slowa.isEmpty()) return
         val poz = slowa.indexOfFirst { it in HASLA }
+        if (tylkoStop) {
+            // Jimi mówi albo pracuje: reagujemy wyłącznie na całe krótkie „stop”, resztę (np. własny głos z głośnika) ignorujemy
+            val bez = if (poz == 0) slowa.drop(1) else slowa
+            if (STOP.matches(bez.joinToString(" "))) naKomende("stop")
+            return
+        }
         if (!czuwa) {
             // śpi: reaguje tylko na hasło
             if (poz < 0) return

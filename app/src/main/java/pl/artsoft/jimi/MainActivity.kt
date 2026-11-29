@@ -262,7 +262,7 @@ class MainActivity : Activity() {
 
     private fun wyslij(tekst: String) {
         if (tekst.isBlank()) return
-        if (Regex("^(?:jimi )?(?:stop|przerwij|anuluj|przestan|cisza)$").matches(Tekst.norm(tekst).trim())) {
+        if (Nasluch.STOP.matches(Tekst.norm(tekst).trim().removePrefix("jimi "))) {
             dodajBabelek(tekst, true)
             dodajBabelek("Przerwano.", false)
             stopWszystko()
@@ -280,7 +280,7 @@ class MainActivity : Activity() {
         while (historia.size > 12) historia.removeAt(0)
         while (historia.isNotEmpty() && historia[0].rola != "user") historia.removeAt(0)
 
-        nasluch?.pauzuj()
+        nasluch?.sluchajStopu()
         val czekaj = dodajBabelek("…", false)
         zajety = true
         val dostawcy = Ustawienia.dostawcy(this)
@@ -350,7 +350,7 @@ class MainActivity : Activity() {
     /** Zwraca true, gdy zaczął czytać (wtedy nasłuch wznowi się po skończeniu czytania). */
     private fun mow(tekst: String): Boolean {
         if (ttsGotowy && Ustawienia.czytajNaglos(this)) {
-            nasluch?.pauzuj()
+            nasluch?.sluchajStopu()
             tts?.speak(tekst, TextToSpeech.QUEUE_FLUSH, null, "jimi")
             return true
         }

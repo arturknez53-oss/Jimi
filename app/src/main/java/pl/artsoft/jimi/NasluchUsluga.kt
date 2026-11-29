@@ -100,7 +100,7 @@ class NasluchUsluga : Service() {
 
     private fun powiedz(tekst: String) {
         if (ttsGotowy) {
-            nasluch?.pauzuj()
+            nasluch?.sluchajStopu()
             tts?.speak(tekst, TextToSpeech.QUEUE_FLUSH, null, "jimi")
         } else {
             nasluch?.wznow()
@@ -120,6 +120,13 @@ class NasluchUsluga : Service() {
     }
 
     private fun obsluz(tekst: String) {
+        if (Nasluch.STOP.matches(Tekst.norm(tekst).trim().removePrefix("jimi "))) {
+            tts?.stop()
+            try { Odtwarzacz.stop() } catch (e: Exception) { }
+            zajety = false
+            nasluch?.wznow()
+            return
+        }
         if (zajety) return
         nasluch?.aktywnosc()
         if (!Ustawienia.notatkiDlaAi(this)) {
@@ -130,7 +137,7 @@ class NasluchUsluga : Service() {
             }
         }
         zajety = true
-        nasluch?.pauzuj()
+        nasluch?.sluchajStopu()
         historia.add(Wiad("user", tekst))
         while (historia.size > 12) historia.removeAt(0)
         while (historia.isNotEmpty() && historia[0].rola != "user") historia.removeAt(0)
