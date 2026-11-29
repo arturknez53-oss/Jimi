@@ -48,7 +48,7 @@ class GarminActivity : Activity() {
     private lateinit var tytulAkt: TextView
     private lateinit var ramka: LinearLayout
     private lateinit var tabelaDnia: LinearLayout
-    private lateinit var legenda: TextView
+    private lateinit var legenda: LinearLayout
     private lateinit var ramkaL: TextView
     private lateinit var ramkaP: TextView
 
@@ -217,10 +217,9 @@ class GarminActivity : Activity() {
         val lpRamki = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START)
         lpRamki.setMargins(dp(6), 0, 0, dp(22))
         ramaMapy.addView(ramka, lpRamki)
-        legenda = TextView(this)
-        legenda.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f)
-        legenda.setTextColor(Color.WHITE)
-        legenda.setPadding(dp(8), dp(4), dp(8), dp(4))
+        legenda = LinearLayout(this)
+        legenda.orientation = LinearLayout.VERTICAL
+        legenda.setPadding(dp(4), dp(2), dp(4), dp(2))
         val tloLeg = GradientDrawable()
         tloLeg.setColor(Color.parseColor("#66000000"))
         tloLeg.cornerRadius = dp(6).toFloat()
@@ -373,6 +372,12 @@ class GarminActivity : Activity() {
         }
     }
 
+    private fun wyroznij(nr: Int) {
+        mapa.naWierzch(nr)
+        for (j in 0 until tabelaDnia.childCount) tabelaDnia.getChildAt(j).setBackgroundColor(if (j == nr) Color.parseColor("#2A3140") else Color.TRANSPARENT)
+        for (j in 0 until legenda.childCount) legenda.getChildAt(j).setBackgroundColor(if (j == nr) Color.parseColor("#55FFFFFF") else Color.TRANSPARENT)
+    }
+
     private fun pokaz(lista: List<GarminKlient.Aktywnosc>) {
         wybrane = lista
         val g = ++generacja
@@ -390,15 +395,19 @@ class GarminActivity : Activity() {
         tabelaDnia.removeAllViews()
         tabelaDnia.visibility = View.GONE
         if (lista.size > 1) {
-            val sp = android.text.SpannableStringBuilder()
+            legenda.removeAllViews()
             for ((i, x) in lista.withIndex()) {
-                if (i > 0) sp.append("\n")
-                val p = sp.length
-                sp.append("■ ")
-                sp.setSpan(android.text.style.ForegroundColorSpan(mapa.kolor(i)), p, p + 1, 0)
+                val sp = android.text.SpannableStringBuilder("■ ")
+                sp.setSpan(android.text.style.ForegroundColorSpan(mapa.kolor(i)), 0, 1, 0)
                 sp.append(x.start.substring(11, 16) + " " + (if (x.miejsce.isNotBlank()) x.miejsce + " " else "") + x.typPl())
+                val v = TextView(this)
+                v.text = sp
+                v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11f)
+                v.setTextColor(Color.WHITE)
+                v.setPadding(dp(4), dp(3), dp(4), dp(3))
+                v.setOnClickListener { wyroznij(i) }
+                legenda.addView(v)
             }
-            legenda.text = sp
             legenda.visibility = View.VISIBLE
             for ((i, x) in lista.withIndex()) {
                 val w = LinearLayout(this)
@@ -420,6 +429,7 @@ class GarminActivity : Activity() {
                 w.addView(kom(x.typPl().let { (if (x.miejsce.isNotBlank()) x.miejsce + " " else "") + it + " (" + Garmin.typStat(x.typ) + ")" }, 3.2f))
                 w.addView(kom(Garmin.f1(x.km) + " km", 1.2f))
                 w.addView(kom(Garmin.czas(x.czasS), 1.5f))
+                w.setOnClickListener { wyroznij(i) }
                 tabelaDnia.addView(w)
             }
             tabelaDnia.visibility = View.VISIBLE

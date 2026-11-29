@@ -25,6 +25,11 @@ class MapaView(c: Context) : View(c) {
     private var srodekY = 0.0
     private var trasy: List<List<Pair<Double, Double>>> = emptyList()
 
+    private var wierzch = -1
+
+    /** Wybrana trasa jest rysowana na wierzchu i grubiej (-1 = bez wyróżnienia). */
+    fun naWierzch(nr: Int) { wierzch = nr; invalidate() }
+
     fun kolor(nr: Int): Int = paleta[nr % paleta.size]
 
     private val pamiec = object : LruCache<String, Bitmap>(120) {}
@@ -59,6 +64,7 @@ class MapaView(c: Context) : View(c) {
     }
 
     fun ustawTrasy(t: List<List<Pair<Double, Double>>>) {
+        wierzch = -1
         trasy = t.filter { it.isNotEmpty() }
         dopasuj()
     }
@@ -154,9 +160,12 @@ class MapaView(c: Context) : View(c) {
                 c.drawBitmap(b, null, android.graphics.RectF(px, py, px + bok, py + bok), null)
             }
         }
-        for ((nr, t) in trasy.withIndex()) {
+        val kolejnosc = trasy.indices.sortedBy { if (it == wierzch) 1 else 0 }
+        for (nr in kolejnosc) {
+            val t = trasy[nr]
             val kol = paleta[nr % paleta.size]
             linia.color = kol
+            linia.strokeWidth = (if (nr == wierzch) 6f else 4f) * gestosc
             val sciezka = Path()
             var pierwszy = true
             for ((la, lo) in t) {
