@@ -57,6 +57,8 @@ object Moduly {
         CzasModul,
         PogodaModul,
         WiadomosciModul,
+        TelefonModul,
+        WiedzaModul,
         ObdModul
     )
 
