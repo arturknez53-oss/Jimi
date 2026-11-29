@@ -80,8 +80,10 @@ object Ai {
         var dostawcy = dostawcy
         val ostatnia = historia.lastOrNull()
         if (ostatnia != null && ostatnia.rola == "user" && Szukanie.potrzebne(ostatnia.tresc)) {
-            val wyniki = Szukanie.szukaj(ostatnia.tresc)
-            if (wyniki.isBlank()) {
+            // Gemini ma wyszukiwanie Google (jak „Przegląd od AI”), więc przy nim własne wyniki ogólne są zbędne; zostają dane szczegółowe (program TV, godziny sklepów)
+            val maGemini = dostawcy.any { it.typ == Dostawca.Typ.GEMINI }
+            val wyniki = Szukanie.szukaj(ostatnia.tresc, !maGemini)
+            if (wyniki.isBlank() && maGemini) {
                 // brak własnych wyników z internetu: Gemini ma wbudowane wyszukiwanie Google, więc przy takich pytaniach idzie pierwszy
                 dostawcy = dostawcy.sortedBy { if (it.typ == Dostawca.Typ.GEMINI) 0 else 1 }
             }

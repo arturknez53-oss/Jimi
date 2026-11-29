@@ -150,7 +150,7 @@ object Szukanie {
     }
 
     /** Tekst z wynikami do dołączenia do pytania; pusty, gdy się nie udało. Wątek tła. */
-    fun szukaj(pytanie: String): String {
+    fun szukaj(pytanie: String, zwykleWyniki: Boolean = true): String {
         try {
             val g = godzinyOtwarcia(pytanie)
             if (g.isNotBlank()) return g
@@ -161,7 +161,7 @@ object Szukanie {
                 if (p.isNotBlank()) return p
             } catch (e: Exception) { }
         }
-        if (System.currentTimeMillis() < wylaczoneDo) return ""
+        if (!zwykleWyniki || System.currentTimeMillis() < wylaczoneDo) return ""
         return try {
             val w = wyniki(pytanie)
             if (w.isEmpty()) { wylaczoneDo = System.currentTimeMillis() + CHWILOWO; return "" }
