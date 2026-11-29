@@ -161,7 +161,8 @@ object Ai {
                 if (!metody.contains("generateContent")) continue
                 if (!nazwa.startsWith("gemini-") || !nazwa.contains("flash")) continue
                 if (nazwa == wyklucz) continue
-                if (listOf(if (zLite) "" else "lite", "image", "tts", "audio", "live", "embedding", "exp", "preview", "thinking", "latest").any { nazwa.contains(it) }) continue
+                if (listOf("image", "tts", "audio", "live", "embedding", "exp", "preview", "thinking", "latest").any { nazwa.contains(it) }) continue
+                if (!zLite && nazwa.contains("lite")) continue
                 val w = Regex("gemini-(\\d+(?:\\.\\d+)?)").find(nazwa)?.groupValues?.get(1)?.toDoubleOrNull() ?: continue
                 if (w > wersja || (w == wersja && nazwa.length < (najlepszy?.length ?: 999))) { wersja = w; najlepszy = nazwa }
             }
