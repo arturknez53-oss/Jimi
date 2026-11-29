@@ -97,10 +97,12 @@ class GarminActivity : Activity() {
     private fun zakladka(t: String, akcja: () -> Unit): TextView {
         val v = TextView(this)
         v.text = t
-        v.textSize = 18f
+        v.textSize = 15f
+        v.maxLines = 1
         v.setTextColor(Color.WHITE)
         v.gravity = Gravity.CENTER
-        v.setPadding(dp(18), dp(10), dp(18), dp(10))
+        v.setPadding(dp(6), dp(7), dp(6), dp(7))
+        v.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         v.setOnClickListener { akcja() }
         return v
     }
@@ -136,10 +138,11 @@ class GarminActivity : Activity() {
         val gora = LinearLayout(this)
         gora.orientation = LinearLayout.HORIZONTAL
         gora.gravity = Gravity.CENTER_VERTICAL
-        gora.addView(przyciskWroc(this))
+        gora.addView(przyciskWroc(this, true))
         val nazwa = TextView(this)
         nazwa.text = "  Garmin Connect"
-        nazwa.textSize = 22f
+        nazwa.maxLines = 1
+        nazwa.textSize = 18f
         nazwa.setTypeface(null, Typeface.BOLD)
         nazwa.setTextColor(Color.WHITE)
         gora.addView(nazwa)
@@ -155,31 +158,34 @@ class GarminActivity : Activity() {
         korzen.addView(paskiZakladek)
 
         status = TextView(this)
-        status.textSize = 14f
+        status.textSize = 12f
+        status.maxLines = 2
         status.setTextColor(Color.parseColor("#8A8F98"))
-        status.setPadding(0, dp(4), 0, dp(4))
+        status.setPadding(0, dp(2), 0, dp(2))
 
         // --- zakładka 1
         trescAkt = LinearLayout(this)
         trescAkt.orientation = LinearLayout.VERTICAL
-        kafelOkresAkt = kafel("Okres: " + okresyAkt[okresAkt].first) { wybierzOkresAkt() }
+        kafelOkresAkt = kafel(okresyAkt[okresAkt].first) { wybierzOkresAkt() }
         val synch = kafel("Synchronizuj", false) { wczytaj() }
         kafelLogin = kafel(if (GarminKlient.zalogowany(this)) "Wyloguj" else "Zaloguj", false) { loginAlboWyloguj() }
         trescAkt.addView(rzad(kafelOkresAkt, synch, kafelLogin).also { it.setPadding(0, dp(6), 0, 0) })
-        kafelDzien = kafel("Dzień: $opisDnia") { wybierzDzien() }
-        trescAkt.addView(rzad(kafelDzien))
-        kafelAktywnosc = kafel("Aktywność: -") { wybierzAktywnosc() }
-        trescAkt.addView(rzad(kafelAktywnosc))
+        kafelDzien = kafel("Dzień ▾") { wybierzDzien() }
+        kafelAktywnosc = kafel("Aktywność ▾") { wybierzAktywnosc() }
+        trescAkt.addView(rzad(kafelDzien, kafelAktywnosc))
         tytulAkt = TextView(this)
-        tytulAkt.textSize = 16f
+        tytulAkt.textSize = 14f
+        tytulAkt.maxLines = 1
+        tytulAkt.ellipsize = TextUtils.TruncateAt.END
         tytulAkt.setTextColor(Color.WHITE)
-        tytulAkt.setPadding(0, dp(2), 0, dp(4))
+        tytulAkt.setPadding(0, dp(2), 0, dp(2))
         trescAkt.addView(tytulAkt)
         val ramaMapy = FrameLayout(this)
         mapa = MapaView(this)
+        ramaMapy.minimumHeight = dp(320)
         ramaMapy.addView(mapa, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         ramka = TextView(this)
-        ramka.textSize = 12f
+        ramka.textSize = 11f
         ramka.setTextColor(Color.WHITE)
         ramka.setTypeface(Typeface.MONOSPACE)
         ramka.setPadding(dp(8), dp(6), dp(8), dp(6))
@@ -255,7 +261,7 @@ class GarminActivity : Activity() {
             kafelLogin.text = "Zaloguj"
             akt = emptyList(); wybrane = emptyList(); tekstStat = ""
             mapa.ustawTrasy(emptyList()); ramka.text = ""; tytulAkt.text = "Wylogowano"
-            kafelAktywnosc.text = "Aktywność: -"
+            kafelAktywnosc.text = "Aktywność ▾"
             tekstStatView.text = ""
             status.text = "Wylogowano. Dane logowania usunięte z telefonu."
         } else okienkoLogowania()
@@ -317,13 +323,13 @@ class GarminActivity : Activity() {
                 if (g != generacja) return@runOnUiThread
                 akt = l
                 opisDnia = "(pojedyncza aktywność)"
-                kafelDzien.text = "Dzień: $opisDnia"
+                kafelDzien.text = "Dzień ▾"
                 status.text = "Aktywności: ${l.size}."
                 if (l.isEmpty()) {
                     tytulAkt.text = "Brak aktywności w tym okresie"
                     ramka.text = ""
                     mapa.ustawTrasy(emptyList())
-                    kafelAktywnosc.text = "Aktywność: -"
+                    kafelAktywnosc.text = "Aktywność ▾"
                 } else pokaz(listOf(l[0]))
             }
         }
@@ -336,14 +342,14 @@ class GarminActivity : Activity() {
             val a = lista[0]
             tytulAkt.text = Garmin.tytulAktywnosci(a)
             ramka.text = Garmin.opisAktywnosci(a)
-            kafelAktywnosc.text = "Aktywność: " + Garmin.etykietaListy(a)
+            kafelAktywnosc.text = "Aktywność ▾"
         } else {
             tytulAkt.text = lista[0].dzien + " – " + lista.size + " aktywności"
             val km = lista.sumOf { it.km }
             val s = lista.sumOf { it.czasS }
             val kal = lista.sumOf { it.kalorie }
             ramka.text = "DYSTANS: " + Garmin.f1(km) + " km\nCZAS: " + Math.round(s / 60.0) + " min\nKALORIE: " + Math.round(kal) + " kcal"
-            kafelAktywnosc.text = "Aktywność: wszystkie z dnia"
+            kafelAktywnosc.text = "Aktywność ▾"
         }
         status.text = "Pobieram trasę…"
         mapa.ustawTrasy(emptyList())
@@ -361,7 +367,7 @@ class GarminActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Okres")
             .setItems(okresyAkt.map { it.first }.toTypedArray()) { _, i ->
                 okresAkt = i
-                kafelOkresAkt.text = "Okres: " + okresyAkt[i].first
+                kafelOkresAkt.text = okresyAkt[i].first
                 wczytaj()
             }.show()
     }
@@ -378,8 +384,8 @@ class GarminActivity : Activity() {
         val etykiety = listOf("(pojedyncza aktywność)") + dni.map { it.first + " (" + mnoga(it.second.size) + ")" }
         AlertDialog.Builder(this).setTitle("Dzień")
             .setItems(etykiety.toTypedArray()) { _, i ->
-                if (i == 0) { opisDnia = etykiety[0]; kafelDzien.text = "Dzień: $opisDnia"; pokaz(listOf(akt[0])) }
-                else { opisDnia = etykiety[i]; kafelDzien.text = "Dzień: $opisDnia"; pokaz(dni[i - 1].second.sortedBy { it.start }) }
+                if (i == 0) { opisDnia = etykiety[0]; kafelDzien.text = "Dzień ▾"; pokaz(listOf(akt[0])) }
+                else { opisDnia = etykiety[i]; kafelDzien.text = "Dzień ▾"; pokaz(dni[i - 1].second.sortedBy { it.start }) }
             }.show()
     }
 
@@ -389,7 +395,7 @@ class GarminActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Aktywność")
             .setItems(lista.map { Garmin.etykietaListy(it) }.toTypedArray()) { _, i ->
                 opisDnia = "(pojedyncza aktywność)"
-                kafelDzien.text = "Dzień: $opisDnia"
+                kafelDzien.text = "Dzień ▾"
                 pokaz(listOf(lista[i]))
             }.show()
     }

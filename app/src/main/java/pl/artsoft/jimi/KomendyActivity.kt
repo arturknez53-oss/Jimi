@@ -95,14 +95,15 @@ class KomendyActivity : Activity() {
 }
 
 /** Mały niebieski kafel „← Wróć” (jak w Programach): zamyka ekran. */
-fun przyciskWroc(a: android.app.Activity): android.widget.TextView {
+fun przyciskWroc(a: android.app.Activity, maly: Boolean = false): android.widget.TextView {
     val d = a.resources.displayMetrics.density
     val w = android.widget.TextView(a)
     w.text = "←  Wróć"
-    w.textSize = 17f
+    w.textSize = if (maly) 14f else 17f
     w.setTypeface(null, android.graphics.Typeface.BOLD)
     w.setTextColor(android.graphics.Color.WHITE)
-    w.setPadding((14 * d).toInt(), (9 * d).toInt(), (14 * d).toInt(), (9 * d).toInt())
+    if (maly) w.setPadding((10 * d).toInt(), (5 * d).toInt(), (10 * d).toInt(), (5 * d).toInt())
+    else w.setPadding((14 * d).toInt(), (9 * d).toInt(), (14 * d).toInt(), (9 * d).toInt())
     val tlo = android.graphics.drawable.GradientDrawable()
     tlo.setColor(android.graphics.Color.parseColor("#2A6FA8"))
     tlo.cornerRadius = 12 * d
