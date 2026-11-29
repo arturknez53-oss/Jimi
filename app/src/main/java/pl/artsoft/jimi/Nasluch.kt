@@ -22,7 +22,8 @@ class Nasluch(
     private val akt: Context,
     private val naKomende: (String) -> Unit,
     private val naStan: (Boolean) -> Unit,
-    private val naObudzenie: () -> Unit
+    private val naObudzenie: () -> Unit,
+    private val naSen: () -> Unit = {}
 ) {
     companion object {
         const val CZAS_BEZCZYNNOSCI_MS = 210_000L // 3,5 minuty
@@ -232,7 +233,9 @@ class Nasluch(
             naObudzenie()
             return
         }
-        if (polecenie == "spij" || polecenie.startsWith("idz spac") || polecenie == "do widzenia" || polecenie == "dobranoc") {
+        if (polecenie == "spij" || polecenie == "spac" || polecenie.startsWith("idz spac") || polecenie.startsWith("uspij sie") || polecenie == "do widzenia" ||
+            polecenie == "dobranoc" || polecenie == "wystarczy" || polecenie == "koniec" || polecenie == "dziekuje wystarczy") {
+            naSen()
             uspij()
             return
         }

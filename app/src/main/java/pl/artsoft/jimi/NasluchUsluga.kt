@@ -83,7 +83,7 @@ class NasluchUsluga : Service() {
                 })
             }
         }
-        nasluch = Nasluch(this, { t -> obsluz(t) }, { }, { powiedz("Słucham.") })
+        nasluch = Nasluch(this, { t -> obsluz(t) }, { }, { powiedz("Słucham.") }, { powiedz("Śpię.") })
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

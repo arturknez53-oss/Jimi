@@ -148,7 +148,8 @@ class MainActivity : Activity() {
             this,
             { komenda -> wyslij(komenda) },
             { runOnUiThread { odswiezNasluch() } },
-            { runOnUiThread { dodajPodpis("Słucham."); mowKrotko("Słucham.") } }
+            { runOnUiThread { dodajPodpis("Słucham."); mowKrotko("Słucham.") } },
+            { runOnUiThread { dodajPodpis("Śpię."); mowKrotko("Śpię.") } }
         )
         odswiezNasluch()
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
