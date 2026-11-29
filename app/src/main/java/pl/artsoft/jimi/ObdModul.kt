@@ -60,7 +60,7 @@ object ObdModul : Modul {
         Polecenie(Regex("\\bnapiec\\w*\\s+(?:akumulatora|instalacji|baterii|auta|samochodu)\\b")) { c, _ ->
             zDanymi(c) { Obd.napiecie()?.let { "Napięcie: $it wolta." } ?: "Brak odczytu napięcia." }
         },
-        Polecenie(Regex("^(?:jimi )?(?:sprawdz|odczytaj|pokaz|jakie sa|jakie mam)\\s+(?:mi\\s+)?(?:bledy|kody|usterki|samochod|auto)(?:\\s+(?:bledow|usterek|silnika|auta|w aucie|w samochodzie))?$")) { c, _ ->
+        Polecenie(Regex("^(?:jimi )?(?:(?:sprawdz|odczytaj|pokaz|jakie sa|jakie mam|zrob|wykonaj|przeprowadz)\\s+(?:mi\\s+)?(?:bledy|kody|usterki|samochod|auto|diagnostyke|diagnoze|stan auta|stan samochodu|test auta|test samochodu)(?:\\s+(?:bledow|usterek|silnika|auta|samochodu|w aucie|w samochodzie|obd))?|(?:sprawdz|zobacz|zbadaj)\\s+(?:czy\\s+)?(?:moje\\s+)?(?:auto|samochod|w aucie|w samochodzie)\\s+(?:nie\\s+)?(?:ma|sa|jest)?\\s*(?:jakies\\s+)?(?:bledy|bledow|usterki|usterek|kody|kodow|uszkodzony|zepsuty)?|diagnostyka\\s+(?:auta|samochodu))$")) { c, _ ->
             val blad = Obd.zapewnij(c)
             if (blad != null) return@Polecenie blad
             ObdKwp.zdania(c, ObdKwp.sprawdzSamochod(c))
