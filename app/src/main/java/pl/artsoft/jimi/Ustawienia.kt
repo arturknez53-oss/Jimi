@@ -42,7 +42,7 @@ object Ustawienia {
         p(c).edit().putBoolean("notatki_ai", v).apply()
     }
 
-    /** Kolejność: Claude (jeśli jest klucz), Gemini, Groq, OpenRouter, Mistral. Dostawcy bez klucza są pomijani. */
+    /** Kolejność: Claude (jeśli jest klucz), Groq, Gemini, OpenRouter, Mistral. Dostawcy bez klucza są pomijani. */
     fun dostawcy(c: Context): List<Dostawca> {
         val lista = ArrayList<Dostawca>()
         val app = c.applicationContext
@@ -57,13 +57,13 @@ object Ustawienia {
             Dostawca("Claude", Dostawca.Typ.ANTHROPIC, "https://api.anthropic.com/v1/messages", kClaude,
                 pobierz(c, "model_claude", MODEL_CLAUDE).ifBlank { MODEL_CLAUDE })
         )
-        if (kGemini.isNotBlank()) lista.add(
-            Dostawca("Gemini", Dostawca.Typ.GEMINI, "https://generativelanguage.googleapis.com/v1beta/models/", kGemini,
-                pobierz(c, "model_gemini", MODEL_GEMINI).ifBlank { MODEL_GEMINI })
-        )
         if (kGroq.isNotBlank()) lista.add(
             Dostawca("Groq", Dostawca.Typ.OPENAI, "https://api.groq.com/openai/v1/chat/completions", kGroq,
                 pobierz(c, "model_groq", MODEL_GROQ).ifBlank { MODEL_GROQ })
+        )
+        if (kGemini.isNotBlank()) lista.add(
+            Dostawca("Gemini", Dostawca.Typ.GEMINI, "https://generativelanguage.googleapis.com/v1beta/models/", kGemini,
+                pobierz(c, "model_gemini", MODEL_GEMINI).ifBlank { MODEL_GEMINI })
         )
         if (kOr.isNotBlank()) lista.add(
             Dostawca("OpenRouter", Dostawca.Typ.OPENAI, "https://openrouter.ai/api/v1/chat/completions", kOr,
