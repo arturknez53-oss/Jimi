@@ -136,6 +136,7 @@ class ObdActivity : Activity() {
     private fun rzad(vararg v: View): LinearLayout {
         val r = LinearLayout(this)
         r.orientation = LinearLayout.HORIZONTAL
+        r.isBaselineAligned = false
         for (x in v) r.addView(x)
         return r
     }
@@ -951,6 +952,7 @@ class ObdActivity : Activity() {
     private fun pokazModul(m: ObdKwp.Modul) {
         val rz = LinearLayout(this)
         rz.orientation = LinearLayout.HORIZONTAL
+        rz.isBaselineAligned = false
         rz.addView(przycisk("Odczytaj", kompakt = true) { odczytModulu(m) }, polowa())
         rz.addView(przycisk("Na żywo", kompakt = true) { if (zywo) zywo = false else daneNaZywo(m) }, polowa())
         zawartosc.addView(rz)
@@ -958,6 +960,7 @@ class ObdActivity : Activity() {
         ostatnie = emptyList()
         val rz2 = LinearLayout(this)
         rz2.orientation = LinearLayout.HORIZONTAL
+        rz2.isBaselineAligned = false
         rz2.addView(przycisk("Punkt odniesienia", kompakt = true) {
             if (odniesienie != null) {
                 odniesienie = null
