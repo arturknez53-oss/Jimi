@@ -137,7 +137,20 @@ class OsadaActivity : Activity() {
             dod(wiersz2, kafel("✕ Anuluj", "#7A3A3A") { widok.budowa = null; widok.duchX = -1; przebuduj(); widok.invalidate() })
         } else if (bw != null && bw.gotowy) {
             for (t in bw.t.szkoli) { val j = Osada.JEDN[t]!!; val k = j.koszt.entries.joinToString(" ") { Osada.NAZWY[it.key]!!.substring(0, 1).uppercase() + it.value }
-                dod(wiersz2, kafel(j.nazwa + "\n" + k) { val e = s.szkol(0, bw.id, t); if (e != null) { komunikat = e; komT = System.currentTimeMillis() }; przebuduj() }, 104) }
+                val zab = (Epoki.JEDN_EPOKA[t] ?: 0) > s.era[0]
+                dod(wiersz2, kafel((if (zab) "🔒 " else "") + s.nazwaJ(0, t) + "\n" + k, if (zab) "#3A2A2A" else "#2E2F33") { val e = s.szkol(0, bw.id, t); if (e != null) { komunikat = e; komT = System.currentTimeMillis() }; przebuduj() }, 110) }
+            if (bw.typ == "ratusz") {
+                val ra = s.badania[0]["ratusz"]
+                if (s.era[0] < 3) {
+                    val kk = Epoki.AWANS_KOSZT[s.era[0]].entries.joinToString(" ") { Osada.NAZWY[it.key]!!.substring(0, 1).uppercase() + it.value }
+                    dod(wiersz2, kafel("Awans: " + Epoki.NAZWY[s.era[0] + 1] + "\n" + kk, "#4A4A2A") { val e = s.awansuj(0); if (e != null) { komunikat = e; komT = System.currentTimeMillis() }; przebuduj() }, 130)
+                }
+            }
+            if (bw.typ in Epoki.BUDYNKI_BADAN) for (uid in Epoki.dostepne(bw.typ, s.zbadane[0])) {
+                val u = Epoki.ULEP[uid]!!; val kk = u.koszt.entries.joinToString(" ") { Osada.NAZWY[it.key]!!.substring(0, 1).uppercase() + it.value }
+                val zab = u.epoka > s.era[0]
+                dod(wiersz2, kafel((if (zab) "🔒 " else "") + u.nazwa + "\n" + kk, if (zab) "#3A2A2A" else "#2A3A4A") { val e = s.zbadaj(0, uid); komunikat = e ?: ("Badanie: " + u.nazwa + " – " + u.opis); komT = System.currentTimeMillis(); przebuduj() }, 130)
+            }
         } else if (wyb.isNotEmpty()) {
             if (wyb.any { it.typ == "wiesniak" }) for (t in Osada.MENU_BUDOWY) {
                 val b = Osada.BUD[t]!!; val k = b.koszt.entries.joinToString(" ") { Osada.NAZWY[it.key]!!.substring(0, 1).uppercase() + it.value }
@@ -156,7 +169,7 @@ class OsadaActivity : Activity() {
     private fun odswiez() {
         val s = sw ?: return
         val k = s.kasa[0]
-        gora.text = "🍖${k[0].toInt()}  🪵${k[1].toInt()}  🪨${k[2].toInt()}  🪙${k[3].toInt()}   👥${s.ludnosc(0)}/${s.limit(0)}   ⏱${(s.czas / 60).toInt()}:${"%02d".format((s.czas % 60).toInt())}"
+        gora.text = "🍖${k[0].toInt()}  🪵${k[1].toInt()}  🪨${k[2].toInt()}  🪙${k[3].toInt()}   👥${s.ludnosc(0)}/${s.limit(0)}  ${Epoki.NAZWY[s.era[0]].substring(0, 3)}.   ⏱${(s.czas / 60).toInt()}:${"%02d".format((s.czas % 60).toInt())}"
         val wyb = widok.ids.mapNotNull { s.jedn[it] }
         widok.ids.retainAll(s.jedn.keys)
         val bw = s.bud[widok.budWybr]
@@ -165,8 +178,9 @@ class OsadaActivity : Activity() {
         else if (s.koniec == "przegrana") t = "💀 Przegrałeś – stracono wszystkie budynki."
         else if (System.currentTimeMillis() - komT < 4000 && komunikat.isNotEmpty()) t = komunikat
         else if (s.komunikaty.isNotEmpty()) t = s.komunikaty.last()
+        else if (bw != null && s.badania[0][bw.typ] != null) { val r = s.badania[0][bw.typ]!!; t = bw.t.nazwa + ": badanie " + (if (r.uid == "era") "epoki" else Epoki.ULEP[r.uid]!!.nazwa) + " " + ((1f - r.ile / r.caly) * 100).toInt() + "%" }
         else if (bw != null) t = bw.t.nazwa + " " + bw.hp.toInt() + "/" + bw.hpmax.toInt() + " – " + bw.t.opis + (if (bw.kolejka.isNotEmpty()) " (kolejka: " + bw.kolejka.size + ")" else "")
-        else if (wyb.isNotEmpty()) { val m = wyb.groupBy { it.typ }.entries.joinToString(", ") { Osada.JEDN[it.key]!!.nazwa + " ×" + it.value.size }; t = "Zaznaczono: $m" }
+        else if (wyb.isNotEmpty()) { val m = wyb.groupBy { it.typ }.entries.joinToString(", ") { s.nazwaJ(0, it.key) + " ×" + it.value.size }; t = "Zaznaczono: $m" }
         else t = "Dotknij jednostki lub budynku. Przeciągnij – mapa, szczypnij – zoom."
         info.text = t
         if (pauza) info.text = "⏸ PAUZA   " + t

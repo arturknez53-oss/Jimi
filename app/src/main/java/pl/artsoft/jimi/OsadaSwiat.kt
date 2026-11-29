@@ -67,9 +67,11 @@ object Osada {
         "spichlerz" to OTB("Spichlerz", 2, 2, 200, 1f, 5, 20, mapOf("drewno" to 60), emptyList(), true, "punkt zrzutu surowców"),
         "farma" to OTB("Farma", 3, 3, 100, 1f, 4, 15, mapOf("drewno" to 60), emptyList(), false, "jedzenie bez końca (max 2 wieśniaków)"),
         "koszary" to OTB("Koszary", 3, 3, 400, 1f, 6, 30, mapOf("drewno" to 150, "kamien" to 30), WOJSKO, false, "szkoli wojsko"),
-        "wieza" to OTB("Wieża", 2, 2, 300, 2f, 8, 30, mapOf("drewno" to 50, "kamien" to 60), emptyList(), false, "strzela do wrogów (zasięg 7)")
+        "wieza" to OTB("Wieża", 2, 2, 300, 2f, 8, 30, mapOf("drewno" to 50, "kamien" to 60), emptyList(), false, "strzela do wrogów (zasięg 7)"),
+        "kuznia" to OTB("Kuźnia", 3, 3, 350, 1f, 5, 35, mapOf("drewno" to 150, "kamien" to 50), emptyList(), false, "badania: atak i pancerz wojska"),
+        "strzelnica" to OTB("Strzelnica", 3, 3, 300, 1f, 6, 30, mapOf("drewno" to 150, "kamien" to 30), emptyList(), false, "badania: łucznicy")
     )
-    val MENU_BUDOWY = listOf("dom", "spichlerz", "farma", "koszary", "wieza")
+    val MENU_BUDOWY = listOf("dom", "spichlerz", "farma", "koszary", "wieza", "kuznia", "strzelnica")
     val SZYB = mapOf("jedzenie" to 1.0f, "drewno" to 0.9f, "kamien" to 0.7f, "zloto" to 0.6f, "farma" to 0.5f)
     val ILE = mapOf("drewno" to 100f, "jedzenie" to 100f, "kamien" to 200f, "zloto" to 300f)
 
@@ -112,6 +114,20 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     var obronaDo = 0
     var cyklWojska = 0
     var pauzaBudowy = 0
+    val era = IntArray(2)
+    val zbadane = Array(2) { HashSet<String>() }
+    val badania = Array(2) { HashMap<String, OBad>() }
+    var mod = arrayOf(OMod(emptySet()), OMod(emptySet()))
+    var badAi = 0f
+    var stat: Int = 0
+
+    fun st(d: Int, typ: String, pole: String): Float {
+        val t = Osada.JEDN[typ]!!
+        val b = when (pole) { "atak" -> t.atak; "obrona" -> t.obrona; "zasieg" -> t.zasieg; else -> t.hp.toFloat() }
+        return b + mod[d].dod(typ, pole)
+    }
+    fun nazwaJ(d: Int, typ: String) = mod[d].nazwy[typ] ?: Osada.JEDN[typ]!!.nazwa
+    fun przelicz(d: Int) { mod[d] = OMod(zbadane[d]) }
 
     val czas get() = n * Osada.DT
     fun inBounds(x: Int, y: Int) = x in 0 until Osada.SZER && y in 0 until Osada.WYS
@@ -200,11 +216,12 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
 
     // ------------------------------------------------------------ obiekty
     fun dodajJedn(typ: String, d: Int, x: Float, y: Float): OJedn {
-        val u = OJedn(nastId++, typ, d, x, y); u.hp = Osada.JEDN[typ]!!.hp.toFloat(); jedn[u.id] = u; return u
+        val u = OJedn(nastId++, typ, d, x, y); u.hp = st(d, typ, "hp"); jedn[u.id] = u; return u
     }
 
     fun dodajBud(typ: String, d: Int, x: Int, y: Int, gotowy: Boolean): OBud {
         val b = OBud(nastId++, typ, d, x, y, gotowy); bud[b.id] = b
+        b.hpmax *= mod[d].budHp; if (gotowy) b.hp = b.hpmax
         for (a in x until x + b.w) for (c in y until y + b.h) budId[i(a, c)] = b.id
         return b
     }
@@ -227,6 +244,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
 
     fun postaw(d: Int, typ: String, tx: Int, ty: Int, ids: List<Int>, margines: Int = 0): String? {
         val t = Osada.BUD[typ]!!
+        if ((Epoki.BUD_EPOKA[typ] ?: 0) > era[d]) return "Wymaga epoki: " + Epoki.NAZWY[Epoki.BUD_EPOKA[typ]!!]
         if (!moze(typ, tx, ty, margines)) return "Tu nie można budować."
         if (!stac(d, t.koszt)) return "Brakuje surowców."
         val budowniczowie = ids.mapNotNull { jedn[it] }.filter { it.dr == d && it.typ == "wiesniak" }
@@ -241,6 +259,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         val b = bud[idBud] ?: return "Brak budynku."
         if (b.dr != d || !b.gotowy || typ !in b.t.szkoli) return "Ten budynek tego nie szkoli."
         val t = Osada.JEDN[typ]!!
+        if ((Epoki.JEDN_EPOKA[typ] ?: 0) > era[d]) return "Wymaga epoki: " + Epoki.NAZWY[Epoki.JEDN_EPOKA[typ]!!]
         if (ludnosc(d) >= limit(d)) return "Limit ludności – zbuduj Dom."
         if (!stac(d, t.koszt)) return "Brakuje surowców."
         if (b.kolejka.size >= 5) return "Kolejka pełna."
@@ -377,6 +396,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         n++
         for (u in jedn.values.toList()) krokJedn(u)
         for (b in bud.values.toList()) krokBud(b)
+        krokBadan()
         // usun martwych
         for (u in jedn.values.filter { !it.zyje }) jedn.remove(u.id)
         for (b in bud.values.filter { !it.zyje }) { bud.remove(b.id); for (a in b.x until b.x + b.w) for (c in b.y until b.y + b.h) if (budId[i(a, c)] == b.id) budId[i(a, c)] = 0 }
@@ -384,6 +404,52 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         if (n % 3 == 0) widocznosc()
         if (n % 10 == 0) { ai(); sprawdzKoniec() }
         if (komunikaty.size > 4) komunikaty.removeAt(0)
+    }
+
+    fun typyGotowe(d: Int): Set<String> = bud.values.filter { it.dr == d && it.gotowy }.map { it.typ }.toSet()
+
+    fun zbadaj(d: Int, uid: String, bez: Boolean = false): String? {
+        val u = Epoki.ULEP[uid] ?: return "Nieznane ulepszenie."
+        if (uid in zbadane[d]) return "Już zbadane."
+        if (era[d] < u.epoka) return "Wymaga epoki: " + Epoki.NAZWY[u.epoka]
+        if (u.wymaga != null && u.wymaga !in zbadane[d]) return "Najpierw: " + Epoki.ULEP[u.wymaga]!!.nazwa
+        if (!bez && u.budynek !in typyGotowe(d)) return "Potrzebny budynek."
+        if (badania[d].containsKey(u.budynek)) return "Badanie w toku."
+        if (!stac(d, u.koszt)) return "Brakuje surowców."
+        zaplac(d, u.koszt); badania[d][u.budynek] = OBad(uid, u.czas, u.czas); return null
+    }
+
+    fun awansuj(d: Int, bez: Boolean = false): String? {
+        if (era[d] >= 3) return "Najwyższa epoka."
+        if (!bez && "ratusz" !in typyGotowe(d)) return "Potrzebny Ratusz."
+        if (badania[d].containsKey("ratusz")) return "Ratusz jest zajęty."
+        val k = Epoki.AWANS_KOSZT[era[d]]
+        if (!stac(d, k)) return "Brakuje surowców."
+        zaplac(d, k); badania[d]["ratusz"] = OBad("era", Epoki.AWANS_CZAS[era[d]], Epoki.AWANS_CZAS[era[d]]); return null
+    }
+
+    private fun krokBadan() {
+        for (d in 0..1) for (slot in badania[d].keys.toList()) {
+            val r = badania[d][slot]!!
+            if (d == 0 && slot !in typyGotowe(0)) {
+                val k = if (r.uid == "era") Epoki.AWANS_KOSZT[Math.min(era[0], 2)] else Epoki.ULEP[r.uid]!!.koszt
+                for ((z, v) in k) kasa[0][Osada.ZAS.indexOf(z)] += v
+                badania[0].remove(slot); komunikaty.add("Badanie przerwane: zniszczono budynek."); continue
+            }
+            r.ile -= Osada.DT
+            if (r.ile <= 0f) { badania[d].remove(slot); ukoncz(d, r.uid) }
+        }
+    }
+
+    private fun ukoncz(d: Int, uid: String) {
+        if (uid == "era") { era[d] = Math.min(3, era[d] + 1); if (d == 0) komunikaty.add("Nowa epoka: " + Epoki.NAZWY[era[d]]); return }
+        val stare = Osada.JEDN.keys.associateWith { st(d, it, "hp") }
+        val fs = mod[d].budHp
+        zbadane[d].add(uid); przelicz(d)
+        for (u in jedn.values) if (u.dr == d) u.hp += st(d, u.typ, "hp") - stare[u.typ]!!
+        val f = mod[d].budHp / fs
+        if (Math.abs(f - 1f) > 1e-6f) for (b in bud.values) if (b.dr == d) { val r = b.hpmax * (f - 1f); b.hpmax += r; b.hp += r }
+        if (d == 0) komunikaty.add("Zbadano: " + Epoki.ULEP[uid]!!.nazwa)
     }
 
     private fun sprawdzKoniec() {
@@ -449,7 +515,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
             val w = if (farma) fb!!.w else 1; val h = if (farma) fb!!.h else 1
             if (Osada.odlProst(u.x, u.y, bx, by, w, h) <= 1.0f) {
                 u.sciezka.clear()
-                val rate = (if (farma) Osada.SZYB["farma"]!! else Osada.SZYB[zr!!.typ]!!) * Osada.DT * (if (u.dr == 1) Osada.POZIOMY[poziom]!!.premia else 1f)
+                val rate = (if (farma) Osada.SZYB["farma"]!! else Osada.SZYB[zr!!.typ]!!) * Osada.DT * (mod[u.dr].zbior[if (farma) "farma" else zr!!.typ] ?: 1f) * (if (u.dr == 1) Osada.POZIOMY[poziom]!!.premia else 1f)
                 val ile = if (farma) rate else Math.min(rate, zr!!.ile)
                 u.ile += ile; u.nosi = u.typZ
                 if (!farma) { zr!!.ile -= ile; if (zr.ile <= 0f) usunZasob(zr) }
@@ -476,7 +542,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         }
         if (Osada.odlProst(u.x, u.y, b.x, b.y, b.w, b.h) <= 1.0f) {
             u.sciezka.clear()
-            b.postep += Osada.DT / b.t.czas
+            b.postep += Osada.DT / (b.t.czas * mod[b.dr].budowa)
             b.hp = Math.max(b.hp, b.postep * b.hpmax)
             if (b.postep >= 1f) { b.postep = 1f; b.gotowy = true; b.hp = Math.max(b.hp, b.hpmax * 0.99f); if (b.dr == 0) komunikaty.add(b.t.nazwa + " gotowy.") }
         } else if (u.sciezka.isEmpty()) { if (!idzObok(u, b.x, b.y, b.w, b.h)) idleNaCel(u) }
@@ -496,7 +562,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     private fun uderz(u: OJedn, cx: Float, cy: Float, celTyp: String, obrona: Float, odbierz: (Float) -> Unit) {
         val t = Osada.JEDN[u.typ]!!
         u.cd = t.tempo
-        odbierz(Osada.obr(u.typ, celTyp, obrona))
+        odbierz(Math.max(1f, st(u.dr, u.typ, "atak") * (Osada.PRZEWAGA[u.typ to celTyp] ?: 1f) - obrona))
         if (t.zasieg > 2f) strzaly.add(floatArrayOf(u.x, u.y, cx, cy, n.toFloat()))
     }
 
@@ -506,10 +572,10 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         if (u.celBud) wb = bud[u.cel] else wj = jedn[u.cel]
         if ((wj == null || !wj.zyje) && (wb == null || !wb.zyje)) { u.rozkaz = if (u.tx > 0f) 5 else 0; u.sciezka.clear(); return }
         val d = if (wj != null) Math.hypot((wj.x - u.x).toDouble(), (wj.y - u.y).toDouble()).toFloat() else Osada.odlProst(u.x, u.y, wb!!.x, wb.y, wb.w, wb.h)
-        if (d <= t.zasieg) {
+        if (d <= st(u.dr, u.typ, "zasieg")) {
             u.sciezka.clear()
             if (u.cd <= 0f) {
-                if (wj != null) uderz(u, wj.x, wj.y, wj.typ, Osada.JEDN[wj.typ]!!.obrona) { dmg -> wj.hp -= dmg; if (wj.hp <= 0f) { wj.zyje = false; if (wj.dr == 0) alarm("Straciłeś jednostkę.") } }
+                if (wj != null) uderz(u, wj.x, wj.y, wj.typ, st(wj.dr, wj.typ, "obrona")) { dmg -> wj.hp -= dmg; if (wj.hp <= 0f) { wj.zyje = false; if (wj.dr == 0) alarm("Straciłeś jednostkę.") } }
                 else uderz(u, wb!!.x + wb.w / 2f, wb.y + wb.h / 2f, wb.typ, wb.t.obrona) { dmg -> wb.hp -= dmg; if (wb.hp <= 0f) { wb.zyje = false; if (wb.dr == 0) alarm(wb.t.nazwa + " zniszczony!") } }
                 if (wj != null && wj.dr == 0 && wj.zyje) alarm("Jesteś atakowany!")
                 if (wb != null && wb.dr == 0 && wb.zyje) alarm("Atakują budynek!")
@@ -576,7 +642,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
             for (w in jedn.values) { if (w.dr == b.dr || !w.zyje) continue; val d = (w.x - cx) * (w.x - cx) + (w.y - cy) * (w.y - cy); if (d < nd) { nd = d; naj = w } }
             if (naj != null) {
                 b.cdAtak = 1.5f
-                naj.hp -= Math.max(1f, 6f - Osada.JEDN[naj.typ]!!.obrona)
+                naj.hp -= Math.max(1f, 6f - st(naj.dr, naj.typ, "obrona"))
                 strzaly.add(floatArrayOf(cx, cy, naj.x, naj.y, n.toFloat()))
                 if (naj.hp <= 0f) naj.zyje = false
             }
@@ -643,11 +709,18 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
             val z = najblizszyZasob(typ, rx.toFloat(), ry.toFloat(), 40f) ?: najblizszyZasob("drewno", rx.toFloat(), ry.toFloat(), 60f)
             if (z != null) { rozkazZbieraj(listOf(w.id), z.id); licz[z.typ] = (licz[z.typ] ?: 0) + 1 }
         }
+        // epoki i badania komputera
+        if (czas >= p.pierwszaFala) {
+            val e = era[1]
+            if (e < 3 && !badania[1].containsKey("ratusz") && czas >= (Epoki.AI_AWANS[poziom]!![e]).toFloat()) awansuj(1, true)
+            if (czas >= badAi) for (uid in Epoki.KOLEJNOSC_AI) { if (badania[1].containsKey(Epoki.ULEP[uid]!!.budynek)) continue; if (zbadaj(1, uid, true) == null) { badAi = czas + Epoki.AI_PRZERWA[poziom]!!; break } }
+        }
         // wojsko
+        val dozw = Osada.WOJSKO.filter { (Epoki.JEDN_EPOKA[it] ?: 0) <= era[1] }
         val kosz = gotowe.filter { it.typ == "koszary" }
         for (k in kosz) {
             if (k.kolejka.size >= 2 || ludnosc(d) >= limit(d)) continue
-            val typ = Osada.WOJSKO[cyklWojska % 3]
+            val typ = dozw[cyklWojska % dozw.size]
             if (stac(d, Osada.JEDN[typ]!!.koszt)) { if (szkol(d, k.id, typ) == null) cyklWojska++ }
             else if (!stac(d, Osada.JEDN["wloczink"]!!.koszt)) {}
         }

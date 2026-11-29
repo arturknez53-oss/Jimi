@@ -105,7 +105,7 @@ class OsadaView(c: Context) : View(c) {
             if (b.id == budWybr) p.strokeWidth = 6f
             cv.drawRoundRect(r, cs * 0.12f, cs * 0.12f, p)
             p.style = Paint.Style.FILL; p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true; p.textSize = cs * 0.8f
-            val ety = when (b.typ) { "ratusz" -> "R"; "dom" -> "D"; "spichlerz" -> "S"; "farma" -> "F"; "koszary" -> "K"; else -> "W" }
+            val ety = when (b.typ) { "ratusz" -> "R"; "dom" -> "D"; "spichlerz" -> "S"; "farma" -> "F"; "koszary" -> "K"; "kuznia" -> "Kz"; "strzelnica" -> "St"; else -> "W" }
             cv.drawText(ety, r.centerX(), r.centerY() + cs * 0.28f, p); p.isFakeBoldText = false
             if (!b.gotowy) { p.color = Color.argb(200, 0, 0, 0); cv.drawRect(r.left, r.bottom - cs * 0.18f, r.right, r.bottom, p); p.color = Color.rgb(250, 214, 60); cv.drawRect(r.left, r.bottom - cs * 0.18f, r.left + (r.width()) * b.postep, r.bottom, p) }
             else if (b.hp < b.hpmax) pasek(cv, r.left, r.top - cs * 0.14f, r.width(), b.hp / b.hpmax)
