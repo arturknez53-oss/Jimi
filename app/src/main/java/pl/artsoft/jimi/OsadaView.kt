@@ -138,11 +138,11 @@ class OsadaView(c: Context) : View(c) {
         return if (brzeg) mix(c, Color.rgb(150, 200, 225), 0.35f) else c
     }
 
-    private val DRZEWA = arrayOf("r_a", "r_c", "r_f", "r_d", "r_g", "r_h", "r_cj", "r_e", "r_i", "r_j", "r_k", "r_b", "r_l", "r_m", "r_fj", "r_c", "r_gz", "r_d", "r_hj", "r_k", "r_iz", "r_jj", "r_e", "r_g")
+    private val DRZEWA = arrayOf("r_a", "r_c", "r_f", "r_d", "r_g", "r_h", "r_cj", "r_e", "r_i", "r_j", "r_k", "r_b", "r_l", "r_m", "r_fj", "r_c", "r_gz", "r_d", "r_hj", "r_k", "r_iz", "r_jj", "r_e", "r_g", "p_cyp", "p_drz1", "p_drz6", "p_cyp")
     private val TRAWY = arrayOf("k_trawa1", "k_trawa2", "k_trawa3", "k_trawa4")
     private val KWIATY = arrayOf("k_kw_cz", "k_kw_zo", "k_kw_fi", "k_kw_zo2")
     private val PALMY = arrayOf("d_palma", "d_palma2")
-    private val KRZAKI = arrayOf("k_krzak1", "k_krzak2", "k_krzak3", "k_krzak4")
+    private val KRZAKI = arrayOf("p_krzak1", "p_krzak2", "p_krzak3", "p_krzak4", "p_krzak5", "p_krzak6", "p_krzak7", "p_krzak4")
     private val DROBNE = arrayOf("k_kam1", "k_kam2", "k_kam3", "k_grzyb", "k_pien", "k_kloda")
     private fun dekor(cv: Canvas, nazwa: String, cx: Float, cy: Float, sk: Float, cien: Float) {
         val bm = spr.drzewo(nazwa) ?: return; val an = spr.drz[nazwa] ?: return
@@ -326,7 +326,7 @@ class OsadaView(c: Context) : View(c) {
             else if (s.ter[c].toInt() == 0 && s.budId[c] == 0 && Math.min(Math.hypot(x - 6.0, y - 6.0), Math.hypot(x - 41.0, y - 41.0)) > 9.0) {
                 val hd = hasz(x * 3 + 1, y * 7 + 2)
                 if (sasiadWody(s, x, y)) { if (hd % 3 == 0) items.add(It(x + y + 1f, 11, Triple(PALMY[(hd / 3) % 2], x, y))) }
-                else when (hd % 31) { 0, 1, 2 -> items.add(It(x + y + 1f, 11, Triple(KRZAKI[(hd / 31) % 4], x, y))); 3 -> items.add(It(x + y + 1f, 11, Triple(DROBNE[(hd / 31) % 6], x, y))); else -> {} }
+                else when (hd % 31) { 0, 1, 2 -> items.add(It(x + y + 1f, 11, Triple(KRZAKI[(hd / 31) % 8], x, y))); 3 -> items.add(It(x + y + 1f, 11, Triple(DROBNE[(hd / 31) % 6], x, y))); else -> {} }
             }
         }
         for (k in poza) {
@@ -368,7 +368,7 @@ class OsadaView(c: Context) : View(c) {
                    drzewoSprite(cv, nm, sxw(x + 0.5f + ((h / 3) % 5) * 0.08f - 0.16f, y + 0.5f), syw(x + 0.5f, y + 0.5f), sk) }
             7 -> { val a = it.o as FloatArray; plotek(cv, a[0], a[1]); if (a[2] == 0f) szczebel(cv, a[0], a[1], a[0], a[1] + 1f) else szczebel(cv, a[0], a[1], a[0] + 1f, a[1]) }
             11 -> { val tr = it.o as Triple<*, *, *>; val nm = tr.first as String; val x = tr.second as Int; val y = tr.third as Int; val h = hasz(x, y)
-                   dekor(cv, nm, sxw(x + 0.5f + ((h / 3) % 5) * 0.06f - 0.12f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 0.9f + (h / 7 % 4) * 0.07f, if (nm.startsWith("d_palma")) 14f else if (nm.startsWith("k_krzak")) 12f else 0f) }
+                   dekor(cv, nm, sxw(x + 0.5f + ((h / 3) % 5) * 0.06f - 0.12f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 0.9f + (h / 7 % 4) * 0.07f, if (nm.startsWith("d_palma")) 14f else if (nm.startsWith("k_krzak") || nm.startsWith("p_krzak")) 16f else 0f) }
             8 -> { val a = it.o as FloatArray; ognisko(cv, a[0], a[1]) }
             9 -> { val a = it.o as FloatArray; if (a[2] == 1f) beczka(cv, a[0], a[1]) else worek(cv, a[0], a[1], if (a[2] == 0f) Color.rgb(214, 196, 150) else Color.rgb(196, 176, 130)) }
             10 -> { val a = it.o as FloatArray; sztandar(cv, a[0], a[1], if (a[2] == 0f) Color.rgb(46, 100, 210) else Color.rgb(200, 56, 52)) }
