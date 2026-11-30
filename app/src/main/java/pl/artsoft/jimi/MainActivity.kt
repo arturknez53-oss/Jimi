@@ -444,6 +444,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         tloWideo?.wznow()
+        NasluchUsluga.appWidoczna = true
         NasluchUsluga.stop(this)
         reczneMikrofon = false
         if (Ustawienia.czuwanie(this) &&
@@ -457,6 +458,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         tloWideo?.wstrzymaj()
+        NasluchUsluga.appWidoczna = false
         nasluch?.stop()
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // po zgaszeniu ekranu lub wyjściu z aplikacji czuwanie przejmuje usługa w tle

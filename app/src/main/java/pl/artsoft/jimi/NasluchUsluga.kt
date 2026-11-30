@@ -28,12 +28,31 @@ class NasluchUsluga : Service() {
         private const val KANAL = "czuwanie"
         private const val ID = 77
 
+        /** Czy usługa żyje w tym procesie (po zabiciu procesu wraca do false). */
+        @Volatile var zyje = false
+
+        /** Czy okno Jimiego jest na ekranie (wtedy nasłuch prowadzi MainActivity). */
+        @Volatile var appWidoczna = false
+
         fun start(c: Context) {
             try {
                 val i = Intent(c, NasluchUsluga::class.java)
                 if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
             } catch (e: Exception) {
                 // system nie pozwolił uruchomić usługi (np. aplikacja już nie jest na ekranie)
+                Ustawienia.zapisz(c, "czuw_blad_startu", CzuwanieStraznik.czas() + " " + e.javaClass.simpleName)
+            }
+        }
+
+        /** Start z tła (strażnik, restart telefonu). Zwraca false, gdy Android odmówił. */
+        fun startZeStrazy(c: Context): Boolean {
+            return try {
+                val i = Intent(c, NasluchUsluga::class.java)
+                if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+                true
+            } catch (e: Exception) {
+                Ustawienia.zapisz(c, "czuw_blad_startu", CzuwanieStraznik.czas() + " " + e.javaClass.simpleName)
+                false
             }
         }
 
@@ -51,8 +70,17 @@ class NasluchUsluga : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var blokada: PowerManager.WakeLock? = null
+
     override fun onCreate() {
         super.onCreate()
+        // jeśli poprzednia instancja zniknęła bez onDestroy, system zabił proces
+        if (Ustawienia.pobierz(this, "czuw_zywa", "") == "1") {
+            Ustawienia.zapisz(this, "czuw_zabita", CzuwanieStraznik.czas())
+            Ustawienia.zapisz(this, "czuw_zabita_ile", ((Ustawienia.pobierz(this, "czuw_zabita_ile", "0").toIntOrNull() ?: 0) + 1).toString())
+        }
+        Ustawienia.zapisz(this, "czuw_zywa", "1")
+        zyje = true
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(NotificationChannel(KANAL, "Czuwanie Jimiego", NotificationManager.IMPORTANCE_LOW))
@@ -65,11 +93,28 @@ class NasluchUsluga : Service() {
             .setContentIntent(otworz)
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        } else {
-            startForeground(ID, n)
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(ID, n)
+            }
+        } catch (e: Exception) {
+            Ustawienia.zapisz(this, "czuw_blad_startu", CzuwanieStraznik.czas() + " " + e.javaClass.simpleName)
+            CzuwanieStraznik.powiadom(this)
+            Ustawienia.zapisz(this, "czuw_zywa", "0")
+            zyje = false
+            stopSelf()
+            return
         }
+        // procesor nie zasypia między kolejnymi sesjami rozpoznawania (ustawienie w Czuwaniu, domyślnie włączone)
+        if (Ustawienia.pobierz(this, "czuw_wakelock", "1") == "1") {
+            try {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                blokada = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jimi:czuwanie").also { it.setReferenceCounted(false); it.acquire() }
+            } catch (e: Exception) { }
+        }
+        CzuwanieStraznik.zaplanuj(this)
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
@@ -88,10 +133,13 @@ class NasluchUsluga : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         nasluch?.start()
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onDestroy() {
+        zyje = false
+        Ustawienia.zapisz(this, "czuw_zywa", "0")
+        try { blokada?.let { if (it.isHeld) it.release() } } catch (e: Exception) { }
         nasluch?.stop()
         tts?.stop()
         tts?.shutdown()

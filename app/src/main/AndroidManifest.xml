@@ -181,6 +181,10 @@
         </service>
 
         <receiver
+            android:name=".CzuwanieStraznik"
+            android:exported="false" />
+
+        <receiver
             android:name=".PrzypomnienieOdbiornik"
             android:exported="false">
             <intent-filter>

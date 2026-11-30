@@ -40,6 +40,22 @@ class Nasluch(
     private var wynikow = 0
     private var ostatniTekst = ""
     private var startow = 0
+    private var ostatniaPetla = 0L
+    private var reanimacji = 0
+
+    /** Gdy pętla nasłuchu stanęła (system uśpił rozpoznawanie), odtwarzamy rozpoznawanie od zera. */
+    private val straznik = object : Runnable {
+        override fun run() {
+            if (!dziala) return
+            if (!pauza && ostatniaPetla > 0 && System.currentTimeMillis() - ostatniaPetla > 90_000L) {
+                reanimacji++
+                Ustawienia.zapisz(akt, "czuw_reanimacji", ((Ustawienia.pobierz(akt, "czuw_reanimacji", "0").toIntOrNull() ?: 0) + 1).toString())
+                stworz()
+                sluchajZnowu()
+            }
+            ui.postDelayed(this, 30_000L)
+        }
+    }
 
     /** Diagnoza słuchania: co robi rozpoznawanie mowy. */
     fun opis(): String =
@@ -112,6 +128,9 @@ class Nasluch(
         if (!dostepne(akt)) return
         dziala = true
         pauza = false
+        ostatniaPetla = System.currentTimeMillis()
+        ui.removeCallbacks(straznik)
+        ui.postDelayed(straznik, 30_000L)
         naStan(czuwa)
         Mikrofon.uzyjPoczekaj(akt) {
             if (dziala) {
@@ -123,6 +142,7 @@ class Nasluch(
 
     fun stop() {
         dziala = false
+        ui.removeCallbacks(straznik)
         Mikrofon.uzyj(akt, false)
         odcisz()
         ui.removeCallbacks(ponow)
@@ -203,6 +223,7 @@ class Nasluch(
             override fun onEvent(eventType: Int, params: Bundle?) {}
 
             override fun onResults(wyniki: Bundle?) {
+                ostatniaPetla = System.currentTimeMillis()
                 zamknijStrumien()
                 val tekst = wyniki?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (!tekst.isNullOrBlank()) { wynikow++; ostatniTekst = tekst; przetworz(tekst) }
@@ -213,6 +234,7 @@ class Nasluch(
             }
 
             override fun onError(blad: Int) {
+                ostatniaPetla = System.currentTimeMillis()
                 ostatniBlad = blad
                 if (blad != SpeechRecognizer.ERROR_NO_MATCH && blad != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) bledow++
                 zamknijStrumien()
@@ -251,6 +273,7 @@ class Nasluch(
 
     private fun sluchajZnowu() {
         if (!dziala || pauza) return
+        ostatniaPetla = System.currentTimeMillis()
         // Każde uruchomienie rozpoznawania zabiera fokus audio i wstrzymuje muzykę lub radio, co ciągle ją przerywa.
         // Gdy coś gra, nie słuchamy (muzyka i tak zagłuszyłaby hasło) i sprawdzamy ponownie za chwilę.
         if (!tylkoStop && (dzwiek.isMusicActive || Odtwarzacz.graRadio())) {

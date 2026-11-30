@@ -208,6 +208,15 @@ class UstawieniaActivity : Activity() {
         // Czuwanie
         dzial("czuwanie", "👂  Czuwanie") { k ->
             opis(k, "Żeby Jimi słyszał hasło „Jimi”, gdy ekran jest wyłączony lub używasz innej aplikacji, włącz czuwanie (👂 na górze ekranu) i nadaj dwa uprawnienia poniżej. Bez nich system Samsunga może wyłączyć nasłuch w tle.")
+            val wl = Switch(this)
+            wl.text = "Trzymaj procesor aktywny podczas czuwania (pewniejsze hasło przy zgaszonym ekranie, większe zużycie baterii)"
+            styl(wl)
+            wl.textSize = 16f
+            wl.isChecked = Ustawienia.pobierz(this, "czuw_wakelock", "1") == "1"
+            wl.setOnCheckedChangeListener { _, v -> Ustawienia.zapisz(this, "czuw_wakelock", if (v) "1" else "0") }
+            val lpw = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lpw.topMargin = dp(10)
+            k.addView(wl, lpw)
             przycisk(k, "🔍  Sprawdź, czy system usypia Jimiego") {
                 val t = Uspienie.raport(this)
                 android.app.AlertDialog.Builder(this).setTitle("Uśpienie i bateria").setMessage(t)
