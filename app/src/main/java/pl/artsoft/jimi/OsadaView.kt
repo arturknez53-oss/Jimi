@@ -563,8 +563,11 @@ class OsadaView(c: Context) : View(c) {
             "jedzenie" -> {
                 val h0 = hasz(zz.x, zz.y); dekor(cv, if (h0 % 2 == 0) "p_krzak4" else "p_krzak5", cx, cy, 0.85f, 14f)
                 p.style = Paint.Style.FILL
-                val bx = floatArrayOf(-9f, 3f, 10f, -3f, 7f, -11f); val by = floatArrayOf(-14f, -20f, -12f, -9f, -23f, -7f)
-                for (i in bx.indices) { p.color = Color.rgb(196, 30, 52); cv.drawCircle(cx + bx[i] * z, cy + by[i] * z, 2.4f * z, p); p.color = Color.argb(170, 255, 200, 200); cv.drawCircle(cx + (bx[i] - 0.7f) * z, cy + (by[i] - 0.8f) * z, 0.8f * z, p) }
+                val rs = java.util.Random(h0.toLong())
+                for (i in 0 until 14) { val ang = rs.nextFloat() * 6.283f; val rr0 = Math.sqrt(rs.nextFloat().toDouble()).toFloat(); val fx = cx + Math.cos(ang.toDouble()).toFloat() * 11f * rr0 * z; val fy = cy - 15f * z + Math.sin(ang.toDouble()).toFloat() * 8f * rr0 * z
+                    p.color = Color.rgb(184, 28, 40); cv.drawCircle(fx, fy, 1.6f * z, p); p.color = Color.argb(150, 255, 190, 170); cv.drawCircle(fx - 0.5f * z, fy - 0.5f * z, 0.5f * z, p) }
+                for (i in 0 until 7) { val ang = rs.nextFloat() * 6.283f; val d = 10f + rs.nextFloat() * 9f; val fx = cx + Math.cos(ang.toDouble()).toFloat() * d * z; val fy = cy + 1f * z + Math.sin(ang.toDouble()).toFloat() * d * 0.5f * z
+                    p.color = Color.rgb(160, 30, 36); cv.drawCircle(fx, fy, 1.5f * z, p) }
             }
             "zwierzyna" -> {
                 val h = hasz(zz.x, zz.y); val baza = if (h % 5 < 3) "sarna" else "owca"
