@@ -654,7 +654,8 @@ class OsadaView(c: Context) : View(c) {
         if (u.id in ids) { p.style = Paint.Style.STROKE; p.strokeWidth = 3f * d / 2.6f + 1.5f; p.color = Color.rgb(250, 214, 60); rr.set(fx - 15 * z, fy - 7 * z, fx + 15 * z, fy + 7 * z); cv.drawOval(rr, p) }
         val bm = if (mu != null) spr.pasek(baza, anim, SEKT[kd], u.dr == 1) else null
         var gora = fy - 40 * z
-        val zbieranie = praca && !rusza && u.rozkaz == 2 && zbieranieReka(u.typZ)
+        val budowa = praca && !rusza && u.rozkaz == 3
+        val zbieranie = (praca && !rusza && u.rozkaz == 2 && zbieranieReka(u.typZ)) || budowa
         val tsx = sxw(tgx, tgy); val tsy = syw(tgx, tgy)
         val strona = if (tsx >= fx) 1f else -1f
         val czas = SystemClock.uptimeMillis()
@@ -665,7 +666,7 @@ class OsadaView(c: Context) : View(c) {
             if (zbieranie) {
                 // własna animacja: przysiad i schylenie (nogi ściśnięte, tułów obracany w biodrach), podniesienie, pauza
                 val ph = ((czas + u.id * 211) % 1200) / 1200f
-                val b = when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }
+                val b = if (budowa) 0.75f else when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }
                 val k = z * skala; val lewo = fx - mu.ax * k
                 val knee = 53f; val hip = 44f
                 // kierunek schylania = w strone celu: bok ekranu -> obrot, do/od widza -> przysiad (kolana do przodu)
@@ -692,7 +693,19 @@ class OsadaView(c: Context) : View(c) {
                 cv.save(); cv.translate(hx2 - fx, hy2 - h0y); cv.rotate(a3, fx, h0y); cv.drawBitmap(bm, src, rr, pb); cv.restore()
                 cv.restore()
                 // ręka sięgająca po krzak / zwierzynę (jak u człowieka zbierającego jagody)
-                if (b > 0.05f) {
+                if (budowa) {
+                    // kleczy na jednym kolanie, młotek unosi nad głowę i opuszcza w stronę budowy
+                    val ra = Math.toRadians(a3.toDouble())
+                    val sx = hx2 + 12 * k * Math.sin(ra).toFloat(); val sy = uy + (hy2 - 12 * k * Math.cos(ra).toFloat() - uy) * sq
+                    val sw = Math.sin((czas + u.id * 97) / 140.0).toFloat() * 0.5f + 0.5f
+                    val ex = sx + strona * (6 + 10 * (1 - sw)) * k; val ey = sy - (14 * sw - 2) * k
+                    p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+                    p.strokeWidth = 3.4f * k; p.color = Color.rgb(236, 238, 242); cv.drawLine(sx, sy, ex, ey, p)
+                    p.strokeWidth = 1.6f * k; p.color = Color.rgb(110, 75, 40); cv.drawLine(ex, ey, ex + strona * 5 * k, ey - 8 * k * (0.4f + 0.6f * sw), p)
+                    p.style = Paint.Style.FILL; p.color = Color.rgb(90, 92, 98)
+                    cv.drawRect(ex + strona * 5 * k - 3 * k, ey - 8 * k * (0.4f + 0.6f * sw) - 2 * k, ex + strona * 5 * k + 3 * k, ey - 8 * k * (0.4f + 0.6f * sw) + 1.5f * k, p)
+                    p.strokeCap = Paint.Cap.BUTT
+                } else if (b > 0.05f) {
                     val ra = Math.toRadians(a3.toDouble())
                     val sx = hx2 + 15 * k * Math.sin(ra).toFloat(); val sy = uy + (hy2 + 0f - 15 * k * Math.cos(ra).toFloat() - uy) * sq
                     var ex = fx + (tsx - fx) * 0.5f; var ey = fy + (tsy - fy) * 0.5f + 1 * z
