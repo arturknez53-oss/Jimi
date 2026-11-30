@@ -66,6 +66,7 @@ class OsadaView(c: Context) : View(c) {
     private var dystans0 = 0f; private var z0 = 1f
     private var dwa = false
     private var dlugi = false
+    private var boxDlugi = false
     private var markX = -1f; private var markY = -1f; private var markT = 0L
     private val dlugiAkcja = Runnable { dlugoNacisniety() }
 
@@ -964,7 +965,17 @@ class OsadaView(c: Context) : View(c) {
     // ------------------------------------------------------------ dotyk
     private fun dlugoNacisniety() {
         val s = sw ?: return
-        if (ruszono || dwa || ids.isEmpty() || budowa != null) return
+        if (ruszono || dwa || budowa != null) return
+        val wlasna = trafJedn(dx0, dy0, false)
+        if (wlasna != null) {   // dluzsze przytrzymanie wlasnej jednostki: dodaj/odejmij z zaznaczenia
+            dlugi = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); budWybr = 0
+            if (wlasna.id in ids) ids.remove(wlasna.id) else ids.add(wlasna.id)
+            naKomunikat("Zaznaczono: " + ids.size); invalidate(); naZmiana(); return
+        }
+        if (ids.isEmpty()) {   // przytrzymanie pustego miejsca bez zaznaczenia: rysuj ramke przeciagnieciem
+            trybRamka = true; boxDlugi = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            naKomunikat("Przeciągnij, aby zaznaczyć wiele postaci."); return
+        }
         dlugi = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         val x = wx(dx0, dy0).coerceIn(0.5f, 47.5f); val y = wy(dx0, dy0).coerceIn(0.5f, 47.5f)
         s.rozkazIdz(ids.toList(), x, y, true); markX = x; markY = y; markT = System.currentTimeMillis()
@@ -975,7 +986,7 @@ class OsadaView(c: Context) : View(c) {
         sw ?: return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                dx0 = e.x; dy0 = e.y; ruszono = false; dwa = false; dlugi = false; rx0 = e.x; ry0 = e.y; rx1 = e.x; ry1 = e.y
+                dx0 = e.x; dy0 = e.y; ruszono = false; dwa = false; dlugi = false; boxDlugi = false; rx0 = e.x; ry0 = e.y; rx1 = e.x; ry1 = e.y
                 uchwyt.postDelayed(dlugiAkcja, 480)
             }
             MotionEvent.ACTION_POINTER_DOWN -> { uchwyt.removeCallbacks(dlugiAkcja); if (e.pointerCount == 2) { dwa = true; dystans0 = rozstaw(e); z0 = zoom } }
@@ -1002,7 +1013,7 @@ class OsadaView(c: Context) : View(c) {
                 uchwyt.removeCallbacks(dlugiAkcja)
                 if (dwa) { dwa = false; return true }
                 if (dlugi) return true
-                if (!ruszono) tap(e.x, e.y)
+                if (!ruszono) { if (boxDlugi) { trybRamka = false; boxDlugi = false; invalidate() } else tap(e.x, e.y) }
                 else if (trybRamka) { ramka(); trybRamka = false; invalidate(); naZmiana() }
             }
             MotionEvent.ACTION_CANCEL -> uchwyt.removeCallbacks(dlugiAkcja)
