@@ -108,6 +108,7 @@ class OsadaView(c: Context) : View(c) {
     private var brzegDla: OSwiat? = null
     private var mPlaza: Bitmap? = null; private var mWoda: Bitmap? = null; private var mPiana: Bitmap? = null
     private val BR = 8
+    private val upadl = HashMap<Int, Long>()
     private fun zbudujBrzeg(s: OSwiat) {
         val n = 48 * BR; val w = FloatArray(n * n)
         for (py in 0 until n) for (px in 0 until n) w[py * n + px] = if (s.ter[s.i(px / BR, py / BR)].toInt() == 1) 1f else 0f
@@ -618,10 +619,19 @@ class OsadaView(c: Context) : View(c) {
             }
             "zwierzyna" -> {
                 val h = hasz(zz.x, zz.y); val baza = if (h % 5 < 3) "sarna" else "owca"
-                val mu = spr.jed[baza]; val anim = if ((h / 7) % 2 == 0) "graze" else "idle"
+                val mu = spr.jed[baza]
+                val ranna = zz.ile < 146f
+                if (ranna && !upadl.containsKey(zz.id)) upadl[zz.id] = SystemClock.uptimeMillis()
+                val tPad = if (ranna) (SystemClock.uptimeMillis() - (upadl[zz.id] ?: 0L)) else 0L
+                if (ranna) {
+                    val kr = Math.min(1f, tPad / 4000f); val rr0 = (6f + 10f * kr) * z
+                    p.style = Paint.Style.FILL; p.color = Color.argb(150, 120, 12, 18); rr.set(cx - rr0 * 1.3f, cy - rr0 * 0.45f, cx + rr0 * 1.3f, cy + rr0 * 0.55f); cv.drawOval(rr, p)
+                    p.color = Color.argb(170, 150, 18, 24); rr.set(cx - rr0 * 0.8f, cy - rr0 * 0.25f, cx + rr0 * 0.8f, cy + rr0 * 0.35f); cv.drawOval(rr, p)
+                }
+                val anim = if (ranna) "die" else if ((h / 7) % 2 == 0) "graze" else "idle"
                 val bm = spr.pasek(baza, anim, SEKT[(h / 13) % 8], false)
                 if (mu != null && bm != null) {
-                    val n = mu.anims[anim] ?: 4; val f = klatka(n, h % 17, 180)
+                    val n = mu.anims[anim] ?: 4; val f = if (ranna) Math.min(n - 1, (tPad / 150L).toInt()) else klatka(n, h % 17, 180)
                     src.set(f * mu.f, 0, (f + 1) * mu.f, mu.f); rr.set(cx - mu.ax * z, cy - mu.ay * z, cx - mu.ax * z + mu.f * z, cy - mu.ay * z + mu.f * z); cv.drawBitmap(bm, src, rr, pb)
                 } else { p.style = Paint.Style.FILL; p.color = Color.rgb(196, 150, 96); rr.set(cx - 12 * z, cy - 10 * z, cx + 10 * z, cy); cv.drawOval(rr, p) }
             }
