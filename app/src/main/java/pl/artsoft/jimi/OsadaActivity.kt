@@ -286,7 +286,7 @@ class OsadaActivity : Activity() {
 
     private fun menu() {
         pauza = true; przebuduj()
-        AlertDialog.Builder(this).setTitle("Osada").setItems(arrayOf("Wróć do gry", "Zapisz grę", "Wczytaj grę", "Nowa gra", "Kampania", "Jak grać", "O programie")) { _, i ->
+        AlertDialog.Builder(this).setTitle("Osada").setItems(arrayOf("Wróć do gry", "Zapisz grę", "Wczytaj grę", "Nowa gra", "Kampania", "Jak grać", "O programie", if (prefs.getBoolean("muzyka", true)) "Muzyka: włączona (wyłącz)" else "Muzyka: wyłączona (włącz)", if (prefs.getBoolean("dzwieki", true)) "Dźwięki: włączone (wyłącz)" else "Dźwięki: wyłączone (włącz)")) { _, i ->
             when (i) {
                 0 -> { pauza = false; przebuduj() }
                 1 -> { zapisz(); pauza = false; przebuduj() }
@@ -295,6 +295,8 @@ class OsadaActivity : Activity() {
                 4 -> kampaniaMenu()
                 5 -> { AlertDialog.Builder(this).setTitle("Jak grać").setMessage(
                     "Cel: zniszczyć wszystkie budynki komputera.\n\n• Dotknij wieśniaka, potem drzewo/jagody/kamień/złoto – zbiera.\n• Wieśniak + przycisk budynku, dotknij mapy, potem zielone pole – buduje.\n• Dotknij budynku – szkolenie, awans epoki, badania.\n• Wojsko: dotknij, potem wroga lub miejsce. Atak-idź = atakuje po drodze.\n• Włócznik bije jeźdźca, jeździec łucznika, łucznik włócznika.\n• Przeciągnij mapę, szczypnij – zoom; minimapa w rogu.\n• Dom zwiększa limit ludności.").setPositiveButton("OK") { _, _ -> pauza = false; przebuduj() }.show() }
+                7 -> { prefs.edit().putBoolean("muzyka", !prefs.getBoolean("muzyka", true)).apply(); muzyka(true); pauza = false; przebuduj() }
+                8 -> { prefs.edit().putBoolean("dzwieki", !prefs.getBoolean("dzwieki", true)).apply(); widok.dzwieki = prefs.getBoolean("dzwieki", true); pauza = false; przebuduj() }
                 6 -> { AlertDialog.Builder(this).setTitle("O programie").setMessage(
                     "Osada – strategia czasu rzeczywistego\n\nAutor: Artur Knez\n© Artur Knez. Wszelkie prawa zastrzeżone.\n\nGrafika (licencje): zwierzęta i budynki Quaternius (CC0), elementy przyrody Kenney (CC0), tekstura trawy (CC BY 3.0, OpenGameArt), drzewa i krzaki: Designed by Freepik.\n\nSzczegóły w pliku docs/CREDITS.md w repozytorium projektu.")
                     .setPositiveButton("OK") { _, _ -> pauza = false; przebuduj() }.setOnCancelListener { pauza = false; przebuduj() }.show() }
@@ -340,6 +342,19 @@ class OsadaActivity : Activity() {
         if (sig != ostPrzeb) { ostPrzeb = sig; przebuduj() }
     }
 
-    override fun onResume() { super.onResume(); ostatni = System.currentTimeMillis(); h.post(petla) }
-    override fun onPause() { super.onPause(); h.removeCallbacks(petla); val s = sw; if (s != null && s.koniec == null) prefs.edit().putString("auto", s.doJson()).apply() }
+    private var muz: android.media.MediaPlayer? = null; private var muzNr = 0
+    private fun muzyka(wl: Boolean) {
+        widok.dzwieki = prefs.getBoolean("dzwieki", true)
+        if (!wl || !prefs.getBoolean("muzyka", true)) { try { muz?.pause() } catch (_: Exception) {}; return }
+        try {
+            if (muz == null) {
+                val m = android.media.MediaPlayer.create(this, if (muzNr % 2 == 0) R.raw.osada_muz1 else R.raw.osada_muz2) ?: return
+                m.setVolume(0.45f, 0.45f); m.setOnCompletionListener { it.release(); muz = null; muzNr++; muzyka(true) }; muz = m
+            }
+            muz?.start()
+        } catch (_: Exception) {}
+    }
+    override fun onResume() { super.onResume(); ostatni = System.currentTimeMillis(); h.post(petla); muzyka(true) }
+    override fun onDestroy() { super.onDestroy(); try { muz?.release() } catch (_: Exception) {}; muz = null }
+    override fun onPause() { super.onPause(); muzyka(false); h.removeCallbacks(petla); val s = sw; if (s != null && s.koniec == null) prefs.edit().putString("auto", s.doJson()).apply() }
 }

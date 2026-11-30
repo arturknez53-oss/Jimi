@@ -109,6 +109,7 @@ class OsadaView(c: Context) : View(c) {
     private var mPlaza: Bitmap? = null; private var mWoda: Bitmap? = null; private var mPiana: Bitmap? = null
     private val BR = 8
     private val upadl = HashMap<Int, Long>()
+    private val upadlD = HashSet<Int>()
     private fun zbudujBrzeg(s: OSwiat) {
         val n = 48 * BR; val w = FloatArray(n * n)
         for (py in 0 until n) for (px in 0 until n) w[py * n + px] = if (s.ter[s.i(px / BR, py / BR)].toInt() == 1) 1f else 0f
@@ -623,7 +624,8 @@ class OsadaView(c: Context) : View(c) {
                 val h = hasz(zz.x, zz.y); val baza = if (h % 5 < 3) "sarna" else "owca"
                 val mu = spr.jed[baza]
                 val ranna = zz.ile < 146f
-                if (ranna && !upadl.containsKey(zz.id)) upadl[zz.id] = SystemClock.uptimeMillis()
+                if (ranna && !upadl.containsKey(zz.id)) { upadl[zz.id] = SystemClock.uptimeMillis(); graj("krzyk", 0.8f) }
+                if (ranna && (SystemClock.uptimeMillis() - (upadl[zz.id] ?: 0L)) in 350L..520L && !upadlD.contains(zz.id)) { upadlD.add(zz.id); graj("upadek", 0.8f) }
                 val tPad = if (ranna) (SystemClock.uptimeMillis() - (upadl[zz.id] ?: 0L)) else 0L
                 if (ranna) {
                     val kr = Math.min(1f, tPad / 4000f); val rr0 = (6f + 10f * kr) * z
@@ -729,6 +731,34 @@ class OsadaView(c: Context) : View(c) {
     }
 
     /** Co wieśniak niesie: kłody (drwal), mięso (myśliwy), kosz z rybami, kosz z jagodami, kosz ze złotem, kamień. */
+    // ---- dzwieki pracy i polowania ----
+    var dzwieki = true
+    private val sp = android.media.SoundPool.Builder().setMaxStreams(6).setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
+    private val sid = HashMap<String, Int>()
+    private val sOk = HashSet<Int>()
+    private val sOstatni = HashMap<Int, Long>()
+    private var sBudzet = 0L; private var sLicz = 0
+    init {
+        sp.setOnLoadCompleteListener { _, id, st -> if (st == 0) sOk.add(id) }
+        for ((k, r) in listOf("chop" to R.raw.osada_s_chop, "mine" to R.raw.osada_s_mine, "build" to R.raw.osada_s_build, "berry" to R.raw.osada_s_berry, "fish" to R.raw.osada_s_fish, "farm" to R.raw.osada_s_farm, "hunt" to R.raw.osada_s_hunt, "krzyk" to R.raw.osada_s_krzyk, "upadek" to R.raw.osada_s_upadek)) sid[k] = sp.load(c, r, 1)
+    }
+    private fun graj(nazwa: String, gl: Float = 0.5f) {
+        if (!dzwieki) return
+        val now = SystemClock.uptimeMillis(); if (now - sBudzet > 100) { sBudzet = now; sLicz = 0 }; if (sLicz >= 3) return; sLicz++
+        val id = sid[nazwa] ?: return; if (!sOk.contains(id)) return
+        sp.play(id, gl, gl, 1, 0, 0.92f + (now % 17) / 100f)
+    }
+    private fun graPracy(u: OJedn) {
+        val now = SystemClock.uptimeMillis(); val ost = sOstatni[u.id] ?: 0L
+        if (now - ost < 1250L + (u.id * 53) % 300) return; sOstatni[u.id] = now
+        val s = sw
+        val k = if (u.rozkaz == 3) "build" else if (u.rozkaz == 6) "farm" else when (u.typZ) {
+            "drewno" -> "chop"; "kamien", "zloto" -> "mine"; "ryby" -> "fish"
+            "zwierzyna" -> if ((s?.zasoby?.get(u.cel)?.ile ?: 0f) < 146f) "farm" else "hunt"
+            else -> "berry" }
+        graj(k, if (k == "hunt") 0.7f else 0.45f)
+    }
+
     private fun noszony(cv: Canvas, typ: String, ax: Float, ay: Float, z: Float) {
         val nm = when (typ) { "drewno" -> "n_drewno"; "zwierzyna" -> "n_mieso"; "ryby" -> "n_ryby"; "jedzenie" -> "n_jagody"; "zloto" -> "n_zloto"; else -> "n_kamien" }
         dekor(cv, nm, ax, ay + 3 * z, if (nm == "n_mieso") 0.5f else 1f, 0f)
@@ -888,7 +918,7 @@ class OsadaView(c: Context) : View(c) {
         } else {
             p.style = Paint.Style.FILL; p.color = if (u.dr == 0) Color.rgb(50, 115, 235) else Color.rgb(225, 65, 60); cv.drawCircle(fx, fy - 12 * z, 10 * z, p)
         }
-        if (praca && !rusza && !wojsko) efektPracy(cv, u, fx, fy, tsx, tsy, strona, czas)
+        if (praca && !rusza && !wojsko) { efektPracy(cv, u, fx, fy, tsx, tsy, strona, czas); if (fx > 0f && fx < width && fy > 0f && fy < height) graPracy(u) }
         if (u.ile > 0f) { val tz = if (u.nosi == "jedzenie") u.typZ else u.nosi; if (tz == "zwierzyna") noszony(cv, tz, fx + 10 * z, gora + 40 * z, z) else if (tz == "ryby" || tz == "jedzenie" || tz == "zloto") noszony(cv, tz, fx + 12 * z, gora + 41 * z, z) else noszony(cv, tz, fx + 9 * z, gora + 21 * z, z) }
         val hpm = s.st(u.dr, u.typ, "hp")
         if (u.hp < hpm) pasek(cv, fx - 14 * z, gora, 28 * z, u.hp / hpm)
