@@ -256,7 +256,7 @@ class OsadaActivity : Activity() {
         val m = Kampania.misja(s.misja)
         if (m == null) {
             AlertDialog.Builder(this).setTitle(if (s.koniec == "wygrana") "🏆 Wygrana!" else "💀 Przegrana")
-                .setMessage(if (s.koniec == "wygrana") "Zniszczyłeś osadę komputera." else "Stracono wszystkie budynki.").setPositiveButton("OK", null).show()
+                .setMessage(if (s.spokojny && s.koniec == "wygrana") "Osada osiągnęła epokę żelazną – wszystkie etapy rozwoju za Tobą." else if (s.koniec == "wygrana") "Zniszczyłeś osadę komputera." else "Stracono wszystkie budynki.").setPositiveButton("OK", null).show()
             return
         }
         if (s.koniec == "wygrana") {
@@ -288,8 +288,15 @@ class OsadaActivity : Activity() {
     }
 
     private fun nowaZPytaniem() {
-        val nazwy = arrayOf("Łatwy", "Średni", "Trudny"); val kl = arrayOf("latwy", "sredni", "trudny")
-        AlertDialog.Builder(this).setTitle("Nowa gra – poziom komputera").setItems(nazwy) { _, i -> poziom = kl[i]; prefs.edit().putString("poziom", poziom).apply(); nowa() }.setNegativeButton("Anuluj", null).show()
+        val nazwy = arrayOf("🕊 Spokojny (bez wroga, rozwój do epoki żelaznej)", "Łatwy", "Średni", "Trudny"); val kl = arrayOf("", "latwy", "sredni", "trudny")
+        AlertDialog.Builder(this).setTitle("Nowa gra").setItems(nazwy) { _, i ->
+            if (i == 0) {
+                val s = osadaSpokojna(System.currentTimeMillis() % 100000)
+                sw = s; widok.sw = s; widok.wyczysc(); widok.centruj(6.5f, 8f)
+                koniecPokazany = false; predkosc = 1; pauza = false; akum = 0f
+                komunikat = "Tryb spokojny: rozwijaj osadę przez kolejne epoki (Narzędziowa → Brązowa → Żelazna)."; komT = System.currentTimeMillis(); przebuduj(); widok.invalidate()
+            } else { poziom = kl[i]; prefs.edit().putString("poziom", poziom).apply(); nowa() }
+        }.setNegativeButton("Anuluj", null).show()
     }
 
     private var ostPrzeb = 0
@@ -302,7 +309,7 @@ class OsadaActivity : Activity() {
         widok.ids.retainAll(s.jedn.keys)
         val bw = s.bud[widok.budWybr]
         var t = ""
-        if (s.koniec == "wygrana") t = "🏆 WYGRAŁEŚ! Zniszczyłeś osadę komputera."
+        if (s.koniec == "wygrana") t = if (s.spokojny) "🏆 WYGRAŁEŚ! Epoka żelazna osiągnięta." else "🏆 WYGRAŁEŚ! Zniszczyłeś osadę komputera."
         else if (s.koniec == "przegrana") t = "💀 Przegrałeś – stracono wszystkie budynki."
         else if (System.currentTimeMillis() - komT < 4000 && komunikat.isNotEmpty()) t = komunikat
         else if (s.komunikaty.isNotEmpty()) t = s.komunikaty.last()

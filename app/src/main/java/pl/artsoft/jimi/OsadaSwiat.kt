@@ -128,6 +128,8 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     var misja: String? = null
     var celeOk = BooleanArray(0)
     var aiOn = true
+    var spokojny = false
+    private var ostEra = 0
     var maxEra = 3
     var czasMax = 0
     var nadp: Osada.Poziom? = null
@@ -477,7 +479,15 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         if (d == 0) komunikaty.add("Zbadano: " + Epoki.ULEP[uid]!!.nazwa)
     }
 
+    fun ostEraUstaw() { ostEra = era[0] }
+
     private fun sprawdzKoniec() {
+        if (spokojny) {
+            if (era[0] > ostEra) { ostEra = era[0]; if (era[0] > 0) komunikaty.add("Etap rozwoju " + era[0] + "/3: epoka " + Epoki.NAZWY[era[0]] + "!") }
+            if (era[0] >= 3) { koniec = "wygrana"; return }
+            if (bud.values.none { it.dr == 0 }) koniec = "przegrana"
+            return
+        }
         if (misja != null) { ocenMisje(); return }
         for (d in 0..1) if (bud.values.none { it.dr == d }) { koniec = if (d == 1) "wygrana" else "przegrana"; return }
     }
@@ -781,7 +791,7 @@ fun OSwiat.doJson(): String {
     o.put("v", 1); o.put("seed", seed); o.put("poziom", poziom); o.put("n", n); o.put("nastId", nastId)
     o.put("fale", fale); o.put("nastFala", nastFala.toDouble()); o.put("obronaDo", obronaDo); o.put("cykl", cyklWojska); o.put("badAi", badAi.toDouble())
     o.put("koniec", koniec ?: "")
-    o.put("misja", misja ?: ""); o.put("celeOk", celeOk.joinToString("") { if (it) "1" else "0" }); o.put("aiOn", aiOn); o.put("maxEra", maxEra); o.put("czasMax", czasMax)
+    o.put("misja", misja ?: ""); o.put("celeOk", celeOk.joinToString("") { if (it) "1" else "0" }); o.put("aiOn", aiOn); o.put("spokojny", spokojny); o.put("maxEra", maxEra); o.put("czasMax", czasMax)
     val np = nadp
     if (np != null) o.put("nadp", org.json.JSONArray(listOf(np.wies, np.koszaryWies, np.koszary, np.farmy, np.wieze, np.pierwszaFala, np.okres, np.fala0, np.falaPlus, np.premia.toDouble())))
     val ka = org.json.JSONArray(); for (d in 0..1) { val r = org.json.JSONArray(); for (v in kasa[d]) r.put(v.toDouble()); ka.put(r) }; o.put("kasa", ka)
@@ -817,7 +827,7 @@ fun osadaZJson(txt: String): OSwiat? = try {
     val k = o.optString("koniec", ""); s.koniec = if (k.isEmpty()) null else k
     val mm = o.optString("misja", ""); s.misja = if (mm.isEmpty()) null else mm
     val ce = o.optString("celeOk", ""); s.celeOk = BooleanArray(ce.length) { ce[it] == '1' }
-    s.aiOn = o.optBoolean("aiOn", true); s.maxEra = o.optInt("maxEra", 3); s.czasMax = o.optInt("czasMax", 0)
+    s.aiOn = o.optBoolean("aiOn", true); s.spokojny = o.optBoolean("spokojny", false); s.ostEraUstaw(); s.maxEra = o.optInt("maxEra", 3); s.czasMax = o.optInt("czasMax", 0)
     val na = o.optJSONArray("nadp")
     if (na != null) { val b = Osada.POZIOMY[s.poziom]!!; s.nadp = Osada.Poziom(b.nazwa, na.getInt(0), na.getInt(1), na.getInt(2), na.getInt(3), na.getInt(4), na.getInt(5), na.getInt(6), na.getInt(7), na.getInt(8), na.getDouble(9).toFloat(), 0) }
     val ka = o.getJSONArray("kasa"); for (d in 0..1) for (i in 0..3) s.kasa[d][i] = ka.getJSONArray(d).getDouble(i).toFloat()
@@ -843,3 +853,14 @@ fun osadaZJson(txt: String): OSwiat? = try {
     }
     s
 } catch (e: Exception) { null }
+
+
+/** Tryb spokojny: bez komputera, wygrana po osiagnieciu kolejnych etapow rozwoju (epoki do zelaznej). */
+fun osadaSpokojna(seed: Long): OSwiat {
+    val s = OSwiat(seed, "latwy")
+    s.spokojny = true; s.aiOn = false
+    s.jedn.values.filter { it.dr == 1 }.forEach { s.jedn.remove(it.id) }
+    for (b in s.bud.values.filter { it.dr == 1 }) { s.bud.remove(b.id); for (a in b.x until b.x + b.w) for (c in b.y until b.y + b.h) if (s.budId[s.i(a, c)] == b.id) s.budId[s.i(a, c)] = 0 }
+    s.ostEraUstaw()
+    return s
+}
