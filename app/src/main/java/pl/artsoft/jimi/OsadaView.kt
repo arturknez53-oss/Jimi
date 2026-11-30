@@ -138,7 +138,7 @@ class OsadaView(c: Context) : View(c) {
         return if (brzeg) mix(c, Color.rgb(150, 200, 225), 0.35f) else c
     }
 
-    private val DRZEWA = arrayOf("r_a", "r_c", "r_f", "r_d", "r_g", "r_h", "r_cj", "r_e", "r_i", "r_j", "r_k", "r_b", "r_l", "r_m", "r_fj", "r_c", "r_gz", "r_d", "r_hj", "r_k", "r_iz", "r_jj", "r_e", "r_g", "p_cyp", "p_drz1", "p_drz6", "p_cyp")
+    private val DRZEWA = arrayOf("r_a", "r_c", "r_f", "r_d", "r_g", "r_h", "r_e", "r_i", "r_j", "r_k", "r_b", "r_l", "r_m", "r_c", "r_d", "r_k", "r_e", "r_g", "r_a", "r_f")
     private val TRAWY = arrayOf("k_trawa1", "k_trawa2", "k_trawa3", "k_trawa4")
     private val KWIATY = arrayOf("k_kw_cz", "k_kw_zo", "k_kw_fi", "k_kw_zo2")
     private val PALMY = arrayOf("d_palma", "d_palma2")
@@ -307,7 +307,7 @@ class OsadaView(c: Context) : View(c) {
         for (y in y0..y1) for (x in x0..x1) {
             val c = s.i(x, y); if (!s.odk[0][c]) continue
             val hs = hasz(x, y)
-            if (s.ter[c].toInt() == 0 && s.zasId[c] == 0 && s.budId[c] == 0 && hs % 3 == 0 && !sasiadWody(s, x, y)) {
+            if (s.ter[c].toInt() == 0 && s.zasId[c] == 0 && s.budId[c] == 0 && hs % 3 == 0 && false && !sasiadWody(s, x, y)) {
                 val ox2 = 0.25f + (hs % 5) * 0.12f; val oy2 = 0.3f + ((hs / 5) % 5) * 0.1f
                 val dn = if (hs % 11 == 0) KWIATY[(hs / 11) % 4] else TRAWY[(hs / 7) % 4]
                 dekor(cv, dn, sxw(x + ox2, y + oy2), syw(x + ox2, y + oy2), 0.9f + (hs / 13 % 4) * 0.08f, 0f)
@@ -325,8 +325,8 @@ class OsadaView(c: Context) : View(c) {
             else if (s.ter[c].toInt() == 2) items.add(It(x + y + 1f, 2, c))
             else if (s.ter[c].toInt() == 0 && s.budId[c] == 0 && Math.min(Math.hypot(x - 6.0, y - 6.0), Math.hypot(x - 41.0, y - 41.0)) > 9.0) {
                 val hd = hasz(x * 3 + 1, y * 7 + 2)
-                if (sasiadWody(s, x, y)) { if (hd % 3 == 0) items.add(It(x + y + 1f, 11, Triple(PALMY[(hd / 3) % 2], x, y))) }
-                else when (hd % 31) { 0, 1, 2 -> items.add(It(x + y + 1f, 11, Triple(KRZAKI[(hd / 31) % 8], x, y))); 3 -> items.add(It(x + y + 1f, 11, Triple(DROBNE[(hd / 31) % 6], x, y))); else -> {} }
+                if (sasiadWody(s, x, y)) { }
+                else when (hd % 41) { 0 -> items.add(It(x + y + 1f, 11, Triple(KRZAKI[(hd / 41) % 4], x, y))); else -> {} }
             }
         }
         for (k in poza) {
