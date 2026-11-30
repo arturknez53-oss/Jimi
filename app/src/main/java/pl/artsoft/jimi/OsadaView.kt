@@ -104,6 +104,57 @@ class OsadaView(c: Context) : View(c) {
         shMat.setValues(floatArrayOf(32f * k, -32f * k, ox + (du - dv) * 32f * zoom, 16f * k, 16f * k, oy + (du + dv) * 16f * zoom, 0f, 0f, 1f))
         sh.setLocalMatrix(shMat)
     }
+    // ---- plynna linia brzegowa: maski (plaza, woda, piana) liczone z rozmytej mapy wody ----
+    private var brzegDla: OSwiat? = null
+    private var mPlaza: Bitmap? = null; private var mWoda: Bitmap? = null; private var mPiana: Bitmap? = null
+    private val BR = 8
+    private fun zbudujBrzeg(s: OSwiat) {
+        val n = 48 * BR; val w = FloatArray(n * n)
+        for (py in 0 until n) for (px in 0 until n) w[py * n + px] = if (s.ter[s.i(px / BR, py / BR)].toInt() == 1) 1f else 0f
+        fun blur(src: FloatArray, r: Int): FloatArray {
+            val t = FloatArray(n * n); val o = FloatArray(n * n); val k = 2 * r + 1
+            for (y in 0 until n) { var acc = 0f; for (i in -r..r) acc += src[y * n + i.coerceIn(0, n - 1)]; for (x in 0 until n) { t[y * n + x] = acc / k; acc += src[y * n + (x + r + 1).coerceIn(0, n - 1)] - src[y * n + (x - r).coerceIn(0, n - 1)] } }
+            for (x in 0 until n) { var acc = 0f; for (i in -r..r) acc += t[i.coerceIn(0, n - 1) * n + x]; for (y in 0 until n) { o[y * n + x] = acc / k; acc += t[(y + r + 1).coerceIn(0, n - 1) * n + x] - t[(y - r).coerceIn(0, n - 1) * n + x] } }
+            return o
+        }
+        val v = blur(blur(w, 5), 4)
+        val bp = ByteArray(n * n); val bw = ByteArray(n * n); val bf = ByteArray(n * n)
+        for (py in 0 until n) for (px in 0 until n) {
+            val nz = (szum(px * 0.11f, py * 0.11f, 2) - 0.5f) * 0.34f + (szum(px * 0.37f, py * 0.37f, 1) - 0.5f) * 0.12f
+            val q = v[py * n + px] + nz
+            val i = py * n + px
+            bw[i] = (((q - 0.47f) / 0.06f).coerceIn(0f, 1f) * 255f).toInt().toByte()
+            bp[i] = (((q - 0.06f) / 0.34f).coerceIn(0f, 1f) * 235f).toInt().toByte()
+            bf[i] = ((1f - Math.abs(q - 0.5f) / 0.07f).coerceIn(0f, 1f) * 150f).toInt().toByte()
+        }
+        fun mk(b: ByteArray): Bitmap { val bm = Bitmap.createBitmap(n, n, Bitmap.Config.ALPHA_8); bm.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(b)); return bm }
+        mPlaza = mk(bp); mWoda = mk(bw); mPiana = mk(bf); brzegDla = s
+    }
+    private val dstIn = Paint().apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN); isFilterBitmap = true }
+    private val pPiana = Paint().apply { isFilterBitmap = true; color = Color.argb(255, 235, 248, 255) }
+    private val mxB = Matrix()
+    private fun rysujBrzeg(cv: Canvas, s: OSwiat, shP: Shader?, shW: Shader?, x0: Int, y0: Int, x1: Int, y1: Int) {
+        if (brzegDla !== s) zbudujBrzeg(s)
+        val z = zoom
+        mxB.setValues(floatArrayOf(4f * z, -4f * z, sxw(0f, 0f), 2f * z, 2f * z, syw(0f, 0f), 0f, 0f, 1f))
+        val big = RectF(-width.toFloat(), -height.toFloat(), 2f * width, 2f * height)
+        // plaza
+        val l1 = cv.saveLayer(null, null)
+        pt.style = Paint.Style.FILL; pt.shader = shP; pt.color = Color.WHITE; cv.drawRect(big, pt); pt.shader = null
+        mPlaza?.let { cv.drawBitmap(it, mxB, dstIn) }
+        cv.restoreToCount(l1)
+        // woda
+        val l2 = cv.saveLayer(null, null)
+        pt.shader = shW; pt.color = Color.WHITE; cv.drawRect(big, pt); pt.shader = null
+        mWoda?.let { cv.drawBitmap(it, mxB, dstIn) }
+        cv.restoreToCount(l2)
+        // piana na linii brzegu
+        mPiana?.let { cv.drawBitmap(it, mxB, pPiana) }
+        // nieodkryte pola zostaja czarne
+        pt.shader = null; pt.color = Color.BLACK
+        for (y in y0..y1) for (x in x0..x1) { if (!s.odk[0][s.i(x, y)]) { path.reset(); romb(sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 32f * z + 0.7f, 16f * z + 0.4f); cv.drawPath(path, pt) } }
+    }
+
     private fun sasiadWody(s: OSwiat, x: Int, y: Int): Boolean {
         for (d in 0..3) { val a = x + (if (d == 0) 1 else if (d == 1) -1 else 0); val b = y + (if (d == 2) 1 else if (d == 3) -1 else 0); if (s.inBounds(a, b) && s.ter[s.i(a, b)].toInt() == 1) return true }
         return false
@@ -260,7 +311,7 @@ class OsadaView(c: Context) : View(c) {
             val c = s.i(x, y)
             if (!s.odk[0][c]) continue
             val t = s.ter[c].toInt(); val h = hasz(x, y) % 7 - 3
-            val sh = when (t) { 1 -> shW; 2 -> shK; else -> shG }
+            val sh = when (t) { 1 -> shP; 2 -> shK; else -> shG }
             val cx = sxw(x + 0.5f, y + 0.5f); val cy = syw(x + 0.5f, y + 0.5f)
             if (sh != null) { pt.shader = sh; pt.color = Color.WHITE } else { pt.shader = null; pt.color = when (t) { 1 -> kolorWody(x, y, s); 2 -> Color.rgb(98 + h, 104 + h, 90 + h); else -> kolorTrawy(x, y) } }
             path.reset(); romb(cx, cy, 32f * z + 0.7f, 16f * z + 0.4f); cv.drawPath(path, pt)
@@ -271,10 +322,9 @@ class OsadaView(c: Context) : View(c) {
                     if (dd < 7.5f) { val a = ((1f - dd / 7.5f) * (0.55f + szum(x * 0.55f, y * 0.55f, 2) * 0.5f) * 255f).toInt().coerceIn(0, 255); if (a > 12) { pt.shader = shZ; pt.color = Color.argb(a, 255, 255, 255); cv.drawPath(path, pt) } }
                 }
             }
-            if (t == 1) { var brzeg = false; for (dy in -1..1) for (dx in -1..1) { val a2 = x + dx; val b2 = y + dy; if (s.inBounds(a2, b2) && s.ter[s.i(a2, b2)].toInt() != 1) brzeg = true }
-                if (brzeg) { pt.shader = null; pt.color = Color.argb(80, 225, 242, 250); cv.drawPath(path, pt) } }
         }
         pt.shader = null
+        rysujBrzeg(cv, s, shP, shW, x0, y0, x1, y1)
         // las wokol mapy (dekoracja) - ciemna trawa
         val qx0 = Math.floor(xs.min().toDouble()).toInt() - 1; val qx1 = Math.ceil(xs.max().toDouble()).toInt() + 1
         val qy0 = Math.floor(ys.min().toDouble()).toInt() - 1; val qy1 = Math.ceil(ys.max().toDouble()).toInt() + 1
