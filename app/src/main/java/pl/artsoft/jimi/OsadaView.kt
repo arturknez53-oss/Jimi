@@ -604,16 +604,25 @@ class OsadaView(c: Context) : View(c) {
                 // własna animacja: przysiad i schylenie (nogi ściśnięte, tułów obracany w biodrach), podniesienie, pauza
                 val ph = ((czas + u.id * 211) % 1200) / 1200f
                 val b = when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }
-                val k = z * skala; val hip = 45f; val sq = 1f - 0.2f * b
-                val lewo = fx - mu.ax * k; val prawo = lewo + mu.f * k
-                val piv = uy + (hip - mu.ay) * k * sq
-                // nogi
-                src.set(f * mu.f, hip.toInt(), (f + 1) * mu.f, mu.f)
-                rr.set(lewo, piv, prawo, uy + (mu.f - mu.ay) * k * sq); cv.drawBitmap(bm, src, rr, pb)
-                // tułów i głowa
-                src.set(f * mu.f, 0, f * mu.f + 50, hip.toInt() + 2)
-                rr.set(lewo, piv - hip * k, lewo + 50 * k, piv + 2 * k)
-                cv.save(); cv.rotate(strona * (6f + 52f * b), fx, piv); cv.drawBitmap(bm, src, rr, pb); cv.restore()
+                val k = z * skala; val lewo = fx - mu.ax * k
+                val knee = 53f; val hip = 44f
+                val a1 = strona * 0.6f * b; val a2 = -strona * 0.95f * b; val a3 = strona * (6f + 50f * b)
+                val ls = (mu.ay - knee) * k; val lt = (knee - hip) * k
+                val kx = fx + ls * Math.sin(a1.toDouble()).toFloat(); val ky = uy - ls * Math.cos(a1.toDouble()).toFloat()
+                val hx2 = kx + lt * Math.sin(a2.toDouble()).toFloat(); val hy2 = ky - lt * Math.cos(a2.toDouble()).toFloat()
+                cienOwal(cv, fx + 5 * z, fy, 14 * z, 5 * z, 60)
+                val x0 = f * mu.f; val sz = 50
+                // goleń: obrót w kostce
+                src.set(x0, knee.toInt(), x0 + sz, mu.f); rr.set(lewo, uy + (knee - mu.ay) * k, lewo + sz * k, uy + (mu.f - mu.ay) * k)
+                cv.save(); cv.rotate(Math.toDegrees(a1.toDouble()).toFloat(), fx, uy); cv.drawBitmap(bm, src, rr, pb); cv.restore()
+                // udo: obrót w kolanie
+                val k0y = uy + (knee - mu.ay) * k
+                src.set(x0, hip.toInt(), x0 + sz, knee.toInt() + 2); rr.set(lewo, uy + (hip - mu.ay) * k, lewo + sz * k, k0y + 2 * k)
+                cv.save(); cv.translate(kx - fx, ky - k0y); cv.rotate(Math.toDegrees(a2.toDouble()).toFloat(), fx, k0y); cv.drawBitmap(bm, src, rr, pb); cv.restore()
+                // tułów i głowa: obrót w biodrach
+                val h0y = uy + (hip - mu.ay) * k
+                src.set(x0, 0, x0 + sz, hip.toInt() + 2); rr.set(lewo, uy - mu.ay * k, lewo + sz * k, h0y + 2 * k)
+                cv.save(); cv.translate(hx2 - fx, hy2 - h0y); cv.rotate(a3, fx, h0y); cv.drawBitmap(bm, src, rr, pb); cv.restore()
             } else cv.drawBitmap(bm, src, rr, pb)
             gora = uy - (mu.ay - 22) * z * skala
         } else {
