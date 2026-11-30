@@ -81,7 +81,9 @@ class OsadaActivity : Activity() {
     /** Układ pionowy (plansza u góry, przyciski na dole) albo poziomy (plansza po lewej, panel sterowania po prawej). */
     private fun uklad() {
         val poziomo = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        for (v in listOf<android.view.View>(wr, gora, widok, info, hs1, hs2, stopka)) odepnij(v)
+        for (v in listOf<android.view.View>(wr, gora, widok, info, hs1, hs2, stopka, wiersz1, wiersz2)) odepnij(v)
+        hs1.removeAllViews(); hs2.removeAllViews(); hs1.addView(wiersz1); hs2.addView(wiersz2)
+        info.setBackgroundColor(Color.TRANSPARENT); gora.setBackgroundColor(Color.TRANSPARENT); gora.setPadding(0, dp(4), 0, dp(4)); info.setPadding(0, dp(4), 0, dp(2)); info.minLines = 2; info.maxLines = Int.MAX_VALUE
         val kol = LinearLayout(this)
         kol.setBackgroundColor(Color.parseColor("#121418"))
         kol.fitsSystemWindows = true
@@ -96,17 +98,27 @@ class OsadaActivity : Activity() {
             kol.addView(hs1, LinearLayout.LayoutParams(mp, dp(50)).also { it.topMargin = dp(4) })
             kol.addView(stopka)
         } else {
-            kol.orientation = LinearLayout.HORIZONTAL
-            kol.addView(widok, LinearLayout.LayoutParams(0, mp, 1f))
-            val p = LinearLayout(this)
-            p.orientation = LinearLayout.VERTICAL
-            p.setPadding(dp(8), 0, 0, 0)
-            p.addView(wr); p.addView(gora)
-            p.addView(info, LinearLayout.LayoutParams(mp, 0, 1f))
-            p.addView(hs2, LinearLayout.LayoutParams(mp, dp(50)))
-            p.addView(hs1, LinearLayout.LayoutParams(mp, dp(50)).also { it.topMargin = dp(4) })
-            p.addView(stopka)
-            kol.addView(p, LinearLayout.LayoutParams(dp(300), mp))
+            // poziomo: plansza na calym ekranie, nakladka u gory (Wroc + zasoby + opis), na dole jeden rzad kafli
+            kol.orientation = LinearLayout.VERTICAL
+            kol.setPadding(0, 0, 0, 0)
+            val fl = android.widget.FrameLayout(this)
+            fl.addView(widok, android.widget.FrameLayout.LayoutParams(mp, mp))
+            val nak = LinearLayout(this); nak.orientation = LinearLayout.VERTICAL
+            val gw = LinearLayout(this); gw.orientation = LinearLayout.HORIZONTAL; gw.gravity = android.view.Gravity.CENTER_VERTICAL
+            gw.addView(wr)
+            gora.setBackgroundColor(Color.parseColor("#99121418")); gora.setPadding(dp(8), dp(4), dp(8), dp(4))
+            gw.addView(gora, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.leftMargin = dp(8) })
+            nak.addView(gw)
+            info.setBackgroundColor(Color.parseColor("#99121418")); info.setPadding(dp(8), dp(2), dp(8), dp(2)); info.minLines = 1; info.maxLines = 2
+            nak.addView(info, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(4) })
+            fl.addView(nak, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.leftMargin = dp(6); it.topMargin = dp(4) })
+            kol.addView(fl, LinearLayout.LayoutParams(mp, 0, 1f))
+            odepnij(wiersz1); odepnij(wiersz2)
+            val jeden = LinearLayout(this); jeden.orientation = LinearLayout.HORIZONTAL
+            jeden.addView(wiersz2); jeden.addView(wiersz1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.leftMargin = dp(8) })
+            val hs = HorizontalScrollView(this); hs.isHorizontalScrollBarEnabled = false; hs.addView(jeden)
+            hs.setPadding(dp(6), dp(3), dp(6), dp(3))
+            kol.addView(hs, LinearLayout.LayoutParams(mp, dp(56)))
         }
         setContentView(kol)
     }
