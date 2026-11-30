@@ -550,13 +550,9 @@ class OsadaView(c: Context) : View(c) {
         val z = zoom; val cx = sxw(zz.x + 0.5f, zz.y + 0.5f); val cy = syw(zz.x + 0.5f, zz.y + 0.5f)
         when (zz.typ) {
             "drewno" -> {
-                val h = hasz(zz.x, zz.y)
-                val nazwa = if (zz.ile < 34f) "r_mlody" else arrayOf("r_c", "r_f", "r_d", "r_h", "r_e", "r_k")[h % 6]
-                if (zz.ile >= 34f) { val h2 = hasz(zz.y, zz.x); drzewoSprite(cv, DRZEWA[h2 % DRZEWA.size], cx - 14 * z, cy - 6 * z, 0.8f + (h2 / 5 % 4) * 0.06f) }
-                cienOwal(cv, cx + 7 * z, cy + 1 * z, 17 * z, 6 * z, 70)
-                val bm = spr.drzewo(nazwa); val an = spr.drz[nazwa]
-                if (bm != null && an != null) { val l = cx - an.first * z; val t = cy - an.second * z; cv.drawBitmap(bm, null, RectF(l, t, l + bm.width * z, t + bm.height * z), pb) }
-                else { p.style = Paint.Style.FILL; p.color = Color.rgb(24, 80, 34); cv.drawCircle(cx, cy - 14 * z, 14 * z, p) }
+                val h2 = hasz(zz.y, zz.x); val baza = DRZEWA[h2 % DRZEWA.size]
+                val nazwa = if (zz.ile >= 70f) baza else if (zz.ile >= 34f) baza + "_p" else baza + "_g"
+                drzewoSprite(cv, nazwa, cx - 14 * z, cy - 6 * z, 0.8f + (h2 / 5 % 4) * 0.06f)
             }
             "kamien" -> rysujSkale(cv, cx, cy + 2 * z, 1, hasz(zz.x, zz.y) % 5)
             "zloto" -> rysujSkale(cv, cx, cy + 2 * z, 2, hasz(zz.x, zz.y) % 5)
