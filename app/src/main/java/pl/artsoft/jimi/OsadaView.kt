@@ -726,6 +726,33 @@ class OsadaView(c: Context) : View(c) {
         }
     }
 
+    /** Co wieśniak niesie: kłody (drwal), mięso (myśliwy), kosz z rybami, kosz z jagodami, kosz ze złotem, kamień. */
+    private fun noszony(cv: Canvas, typ: String, ax: Float, ay: Float, z: Float) {
+        p.style = Paint.Style.FILL
+        fun kosz(wnetrze: () -> Unit) {
+            wnetrze()
+            p.color = Color.rgb(160, 112, 54); path.reset(); path.moveTo(ax - 7 * z, ay - 4 * z); path.lineTo(ax + 7 * z, ay - 4 * z); path.lineTo(ax + 5 * z, ay + 5 * z); path.lineTo(ax - 5 * z, ay + 5 * z); path.close(); cv.drawPath(path, p)
+            p.color = Color.rgb(112, 74, 32); for (i in -1..1) cv.drawRect(ax - 7 * z + (i + 1) * 4.2f * z - 0.6f * z, ay - 4 * z, ax - 7 * z + (i + 1) * 4.2f * z + 0.6f * z, ay + 5 * z, p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f * z; p.color = Color.rgb(112, 74, 32); rr.set(ax - 7 * z, ay - 5 * z, ax + 7 * z, ay - 3 * z); cv.drawOval(rr, p); p.style = Paint.Style.FILL
+        }
+        when (typ) {
+            "drewno" -> {
+                for (i in 0..2) { val y0 = ay - 6 * z + i * 4.5f * z; p.color = Color.rgb(112 + i * 8, 76 + i * 6, 36); rr.set(ax - 10 * z, y0, ax + 10 * z, y0 + 4.5f * z); cv.drawRoundRect(rr, 2.2f * z, 2.2f * z, p)
+                    p.color = Color.rgb(214, 178, 120); cv.drawCircle(ax + 10 * z, y0 + 2.2f * z, 2.1f * z, p) }
+                p.color = Color.rgb(70, 50, 28); cv.drawRect(ax - 1 * z, ay - 7 * z, ax + 1 * z, ay + 9 * z, p)
+            }
+            "zwierzyna" -> {
+                p.color = Color.rgb(176, 48, 52); rr.set(ax - 9 * z, ay - 5 * z, ax + 8 * z, ay + 5 * z); cv.drawOval(rr, p)
+                p.color = Color.rgb(214, 96, 92); rr.set(ax - 6 * z, ay - 4 * z, ax + 3 * z, ay + 1 * z); cv.drawOval(rr, p)
+                p.color = Color.rgb(236, 226, 200); cv.drawCircle(ax + 9.5f * z, ay - 4 * z, 1.8f * z, p); cv.drawCircle(ax + 9.5f * z, ay + 4 * z, 1.8f * z, p); cv.drawRect(ax + 8 * z, ay - 4 * z, ax + 9.8f * z, ay + 4 * z, p)
+            }
+            "ryby" -> kosz { for (i in 0..2) { val fx2 = ax - 5 * z + i * 4.5f * z; p.color = Color.rgb(196, 214, 230); rr.set(fx2 - 2.5f * z, ay - 9 * z, fx2 + 2.5f * z, ay - 3 * z); cv.drawOval(rr, p); p.color = Color.rgb(150, 176, 200); path.reset(); path.moveTo(fx2, ay - 9 * z); path.lineTo(fx2 - 2 * z, ay - 12 * z); path.lineTo(fx2 + 2 * z, ay - 12 * z); path.close(); cv.drawPath(path, p) } }
+            "jedzenie" -> kosz { for (i in 0..3) { p.color = Color.rgb(210, 36, 62); cv.drawCircle(ax - 5 * z + i * 3.4f * z, ay - 5.5f * z - (i % 2) * 1.8f * z, 2.1f * z, p) } }
+            "zloto" -> kosz { for (i in 0..3) { p.color = Color.rgb(250, 200 - (i % 2) * 20, 40); cv.drawCircle(ax - 5 * z + i * 3.4f * z, ay - 5.5f * z - (i % 2) * 2f * z, 2.4f * z, p); p.color = Color.argb(160, 255, 250, 190); cv.drawCircle(ax - 5.6f * z + i * 3.4f * z, ay - 6.3f * z - (i % 2) * 2f * z, 0.8f * z, p) } }
+            else -> { p.color = Color.rgb(140, 140, 140); rr.set(ax - 6 * z, ay - 5 * z, ax + 6 * z, ay + 4 * z); cv.drawOval(rr, p); p.color = Color.rgb(188, 188, 188); rr.set(ax - 4 * z, ay - 4 * z, ax + 1 * z, ay); cv.drawOval(rr, p) }
+        }
+    }
+
     private fun rysujJedn(cv: Canvas, u: OJedn, s: OSwiat) {
         val z = zoom; val fx = sxw(u.x, u.y); val fy = syw(u.x, u.y)
         // kierunek
@@ -881,7 +908,7 @@ class OsadaView(c: Context) : View(c) {
             p.style = Paint.Style.FILL; p.color = if (u.dr == 0) Color.rgb(50, 115, 235) else Color.rgb(225, 65, 60); cv.drawCircle(fx, fy - 12 * z, 10 * z, p)
         }
         if (praca && !rusza && !wojsko) efektPracy(cv, u, fx, fy, tsx, tsy, strona, czas)
-        if (u.ile > 0f) { p.style = Paint.Style.FILL; p.color = when (u.nosi) { "drewno" -> Color.rgb(120, 80, 30); "jedzenie" -> Color.rgb(230, 60, 90); "kamien" -> Color.LTGRAY; else -> Color.YELLOW }; cv.drawCircle(fx + 12 * z, gora + 10 * z, 4 * z, p) }
+        if (u.ile > 0f) noszony(cv, if (u.nosi == "jedzenie") u.typZ else u.nosi, fx + 9 * z, gora + 21 * z, z)
         val hpm = s.st(u.dr, u.typ, "hp")
         if (u.hp < hpm) pasek(cv, fx - 14 * z, gora, 28 * z, u.hp / hpm)
         hitU.add(HU(u.id, RectF(fx - 15 * z, fy - 46 * z, fx + 15 * z, fy + 8 * z), u.dr))
