@@ -602,7 +602,7 @@ class OsadaView(c: Context) : View(c) {
         when (zz.typ) {
             "drewno" -> {
                 val h2 = hasz(zz.y, zz.x); val baza = DRZEWA[h2 % DRZEWA.size]
-                if (zz.ile < 12f) { dekor(cv, if (h2 % 2 == 0) "r_lezy" else "r_lezy2", cx, cy, 1f, 0f) } else {
+                if (zz.ile < 12f) { dekor(cv, baza + "_l", cx - 6 * z, cy, 0.8f + (h2 / 5 % 4) * 0.06f, 0f) } else {
                     val nazwa = if (zz.ile >= 70f) baza else if (zz.ile >= 34f) baza + "_p" else baza + "_g"
                     drzewoSprite(cv, nazwa, cx - 14 * z, cy - 6 * z, 0.8f + (h2 / 5 % 4) * 0.06f) }
             }
