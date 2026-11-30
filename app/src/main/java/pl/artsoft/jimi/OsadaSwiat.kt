@@ -654,8 +654,11 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
                 b.cd = 0f; b.kolejka.removeAt(0)
                 // pojawia sie obok budynku
                 var ok = false
-                loop@ for (r in 1..4) for (a in b.x - r until b.x + b.w + r) for (c in b.y - r until b.y + b.h + r) {
+                // najpierw z przodu budynku (dolna krawedz na ekranie: wieksze x+y), zeby jednostka nie chowala sie za nim
+                loop@ for (r in 1..4) for (front in booleanArrayOf(true, false)) for (a in b.x - r until b.x + b.w + r) for (c in b.y - r until b.y + b.h + r) {
                     if (a in b.x until b.x + b.w && c in b.y until b.y + b.h) continue
+                    val przod = a >= b.x + b.w || c >= b.y + b.h
+                    if (przod != front) continue
                     if (wolne(a, c)) { dodajJedn(typ, b.dr, a + 0.5f, c + 0.5f); ok = true; break@loop }
                 }
                 if (!ok) dodajJedn(typ, b.dr, b.x - 0.5f, b.y - 0.5f)
