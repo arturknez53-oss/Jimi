@@ -765,7 +765,7 @@ class OsadaView(c: Context) : View(c) {
                     else if (u.rozkaz == 2 && praca) when (u.typZ) {
                         "drewno" -> "chop"
                         "kamien", "zloto" -> "mine"
-                        "zwierzyna" -> if ((SystemClock.uptimeMillis() + u.id * 211) % 4800 < 2400) "hunt" else "gather_berry"
+                        "zwierzyna" -> if ((s.zasoby[u.cel]?.ile ?: 0f) < 146f) "gather_berry" else if ((SystemClock.uptimeMillis() + u.id * 211) % 4800 < 2400) "hunt" else "gather_berry"
                         else -> "gather_berry"
                     } else "idle"
             } else {
