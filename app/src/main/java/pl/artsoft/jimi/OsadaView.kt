@@ -561,8 +561,10 @@ class OsadaView(c: Context) : View(c) {
             "kamien" -> rysujSkale(cv, cx, cy + 2 * z, 1, hasz(zz.x, zz.y) % 5)
             "zloto" -> rysujSkale(cv, cx, cy + 2 * z, 2, hasz(zz.x, zz.y) % 5)
             "jedzenie" -> {
-                p.style = Paint.Style.FILL; p.color = Color.rgb(38, 104, 40); rr.set(cx - 14 * z, cy - 14 * z, cx + 14 * z, cy + 4 * z); cv.drawOval(rr, p)
-                p.color = Color.rgb(210, 40, 70); cv.drawCircle(cx - 6 * z, cy - 8 * z, 3 * z, p); cv.drawCircle(cx + 5 * z, cy - 5 * z, 3 * z, p); cv.drawCircle(cx, cy - 11 * z, 3 * z, p)
+                val h0 = hasz(zz.x, zz.y); dekor(cv, if (h0 % 2 == 0) "p_krzak4" else "p_krzak5", cx, cy, 0.85f, 14f)
+                p.style = Paint.Style.FILL
+                val bx = floatArrayOf(-9f, 3f, 10f, -3f, 7f, -11f); val by = floatArrayOf(-14f, -20f, -12f, -9f, -23f, -7f)
+                for (i in bx.indices) { p.color = Color.rgb(196, 30, 52); cv.drawCircle(cx + bx[i] * z, cy + by[i] * z, 2.4f * z, p); p.color = Color.argb(170, 255, 200, 200); cv.drawCircle(cx + (bx[i] - 0.7f) * z, cy + (by[i] - 0.8f) * z, 0.8f * z, p) }
             }
             "zwierzyna" -> {
                 val h = hasz(zz.x, zz.y); val baza = if (h % 5 < 3) "sarna" else "owca"
