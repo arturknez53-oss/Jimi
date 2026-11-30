@@ -921,7 +921,7 @@ class OsadaView(c: Context) : View(c) {
         if (praca && !rusza && !wojsko) { efektPracy(cv, u, fx, fy, tsx, tsy, strona, czas); if (fx > 0f && fx < width && fy > 0f && fy < height) graPracy(u) }
         if (u.ile > 0f) { val tz = if (u.nosi == "jedzenie") u.typZ else u.nosi; if (tz == "zwierzyna") noszony(cv, tz, fx + 10 * z, gora + 40 * z, z) else if (tz == "ryby" || tz == "jedzenie" || tz == "zloto") noszony(cv, tz, fx + 12 * z, gora + 41 * z, z) else noszony(cv, tz, fx + 9 * z, gora + 21 * z, z) }
         val hpm = s.st(u.dr, u.typ, "hp")
-        if (u.hp < hpm) pasek(cv, fx - 14 * z, gora, 28 * z, u.hp / hpm)
+        if (u.hp < hpm || ids.contains(u.id)) pasek(cv, fx - 14 * z, gora - 2 * z, 28 * z, u.hp / hpm)
         hitU.add(HU(u.id, RectF(fx - 15 * z, fy - 46 * z, fx + 15 * z, fy + 8 * z), u.dr))
     }
 
