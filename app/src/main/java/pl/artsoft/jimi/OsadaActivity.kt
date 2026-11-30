@@ -22,6 +22,10 @@ class OsadaActivity : Activity() {
     private lateinit var info: TextView
     private lateinit var wiersz1: LinearLayout
     private lateinit var wiersz2: LinearLayout
+    private lateinit var wr: android.view.View
+    private lateinit var hs1: HorizontalScrollView
+    private lateinit var hs2: HorizontalScrollView
+    private lateinit var stopka: TextView
     private var sw: OSwiat? = null
     private var poziom = "sredni"
     private var predkosc = 1
@@ -72,41 +76,71 @@ class OsadaActivity : Activity() {
         val hs = HorizontalScrollView(this); hs.isHorizontalScrollBarEnabled = false; hs.addView(w); return hs
     }
 
-    override fun onCreate(s: Bundle?) {
-        super.onCreate(s)
-        poziom = prefs.getString("poziom", "sredni") ?: "sredni"
+    private fun odepnij(v: android.view.View) { (v.parent as? ViewGroup)?.removeView(v) }
+
+    /** Układ pionowy (plansza u góry, przyciski na dole) albo poziomy (plansza po lewej, panel sterowania po prawej). */
+    private fun uklad() {
+        val poziomo = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        for (v in listOf<android.view.View>(wr, gora, widok, info, hs1, hs2, stopka)) odepnij(v)
         val kol = LinearLayout(this)
-        kol.orientation = LinearLayout.VERTICAL
         kol.setBackgroundColor(Color.parseColor("#121418"))
         kol.fitsSystemWindows = true
         kol.setPadding(dp(6), dp(4), dp(6), dp(6))
-        val wr = przyciskWroc(this, true)
-        kol.addView(wr)
+        val mp = ViewGroup.LayoutParams.MATCH_PARENT
+        if (!poziomo) {
+            kol.orientation = LinearLayout.VERTICAL
+            kol.addView(wr); kol.addView(gora)
+            kol.addView(widok, LinearLayout.LayoutParams(mp, 0, 1f))
+            kol.addView(info)
+            kol.addView(hs2, LinearLayout.LayoutParams(mp, dp(50)))
+            kol.addView(hs1, LinearLayout.LayoutParams(mp, dp(50)).also { it.topMargin = dp(4) })
+            kol.addView(stopka)
+        } else {
+            kol.orientation = LinearLayout.HORIZONTAL
+            kol.addView(widok, LinearLayout.LayoutParams(0, mp, 1f))
+            val p = LinearLayout(this)
+            p.orientation = LinearLayout.VERTICAL
+            p.setPadding(dp(8), 0, 0, 0)
+            p.addView(wr); p.addView(gora)
+            p.addView(info, LinearLayout.LayoutParams(mp, 0, 1f))
+            p.addView(hs2, LinearLayout.LayoutParams(mp, dp(50)))
+            p.addView(hs1, LinearLayout.LayoutParams(mp, dp(50)).also { it.topMargin = dp(4) })
+            p.addView(stopka)
+            kol.addView(p, LinearLayout.LayoutParams(dp(300), mp))
+        }
+        setContentView(kol)
+    }
+
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        uklad()
+        widok.invalidate()
+    }
+
+    override fun onCreate(s: Bundle?) {
+        super.onCreate(s)
+        poziom = prefs.getString("poziom", "sredni") ?: "sredni"
+        wr = przyciskWroc(this, true)
 
         gora = TextView(this)
         gora.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); gora.setTextColor(Color.WHITE); gora.setTypeface(null, Typeface.BOLD)
         gora.setPadding(0, dp(4), 0, dp(4))
         gora.maxLines = 1
         gora.setAutoSizeTextTypeUniformWithConfiguration(9, 15, 1, TypedValue.COMPLEX_UNIT_DIP)
-        kol.addView(gora)
 
         widok = OsadaView(this)
         widok.naZmiana = { przebuduj() }
         widok.naKomunikat = { komunikat = it; komT = System.currentTimeMillis() }
-        kol.addView(widok, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         info = TextView(this)
         info.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); info.setTextColor(Color.parseColor("#C9CCD2"))
         info.setPadding(0, dp(4), 0, dp(2)); info.minLines = 2
-        kol.addView(info)
 
         wiersz1 = LinearLayout(this); wiersz1.orientation = LinearLayout.HORIZONTAL; wiersz1.isBaselineAligned = false
         wiersz2 = LinearLayout(this); wiersz2.orientation = LinearLayout.HORIZONTAL; wiersz2.isBaselineAligned = false
-        kol.addView(przewijany(wiersz2), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
-        kol.addView(przewijany(wiersz1), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).also { it.topMargin = dp(4) })
-        val c = TextView(this); c.text = "© Artur Knez"; c.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); c.setTextColor(Color.parseColor("#8A8D94"))
-        kol.addView(c)
-        setContentView(kol)
+        hs2 = przewijany(wiersz2); hs1 = przewijany(wiersz1)
+        stopka = TextView(this); stopka.text = "© Artur Knez"; stopka.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); stopka.setTextColor(Color.parseColor("#8A8D94"))
+        uklad()
         nowa()
     }
 

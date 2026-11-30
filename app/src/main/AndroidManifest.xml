@@ -109,6 +109,7 @@
 
         <activity
             android:name=".OsadaActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
             android:exported="false" />
 
         <activity
