@@ -408,7 +408,7 @@ class OsadaView(c: Context) : View(c) {
         for (u in s.jedn.values) {
             val ci = s.i(u.x.toInt().coerceIn(0, 47), u.y.toInt().coerceIn(0, 47))
             if (u.dr != 0 && !s.wid[0][ci]) continue
-            items.add(It(u.x + u.y, 4, u))
+            items.add(It(if (u.typ == "wiesniak" && u.dr == 0) 1000f + u.x + u.y else u.x + u.y, 4, u))
         }
         for (m in s.smierci) if (m.typ != "wiesniak" && s.odk[0][s.i(m.x.toInt().coerceIn(0, 47), m.y.toInt().coerceIn(0, 47))]) items.add(It(m.x + m.y - 0.3f, 5, m))
         items.sortBy { it.d }
