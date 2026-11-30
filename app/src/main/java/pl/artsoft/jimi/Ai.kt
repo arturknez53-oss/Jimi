@@ -73,6 +73,8 @@ object Ai {
      * Pyta kolejnych dostawców po kolei. Gdy jeden zawiedzie (limit 429, błąd serwera, brak sieci,
      * zły klucz lub model), przechodzi do następnego. Wywoływać z wątku w tle.
      */
+    @Volatile private var geminiUnikajDo = 0L
+
     fun zapytaj(dostawcy: List<Dostawca>, historia: List<Wiad>): Odpowiedz {
         if (dostawcy.isEmpty()) {
             throw IllegalStateException("Brak kluczy API. Otwórz ustawienia (⚙) i wklej co najmniej jeden klucz.")
@@ -110,6 +112,7 @@ object Ai {
                 "NIE WYMYŚLAJ godzin ani numerów linii: jeśli ich nie znajdziesz, powiedz krótko, że nie udało się ich pobrać.]")
             dostawcy = dostawcy.sortedBy { if (it.typ == Dostawca.Typ.GEMINI) 0 else 1 }
         }
+        if (System.currentTimeMillis() < geminiUnikajDo && dostawcy.size > 1) dostawcy = dostawcy.sortedBy { if (it.typ == Dostawca.Typ.GEMINI) 1 else 0 }   // Gemini niedawno zawiodl: najpierw szybsi
         for (d in dostawcy) {
             try {
                 val w: Pair<String, List<String>> = when (d.typ) {
@@ -120,8 +123,10 @@ object Ai {
                 if (w.first.isBlank()) throw BladAi(0, "pusta odpowiedź")
                 return Odpowiedz(w.first.trim(), d.nazwa, bledy, w.second)
             } catch (e: BladAi) {
+                if (d.typ == Dostawca.Typ.GEMINI && (e.kod == 429 || e.kod in 500..599)) geminiUnikajDo = System.currentTimeMillis() + 4 * 60_000L
                 bledy.add(d.nazwa + ": " + opisBledu(e))
             } catch (e: IOException) {
+                if (d.typ == Dostawca.Typ.GEMINI) geminiUnikajDo = System.currentTimeMillis() + 4 * 60_000L
                 bledy.add(d.nazwa + ": brak połączenia (" + (e.message ?: "sieć") + ")")
             } catch (e: org.json.JSONException) {
                 bledy.add(d.nazwa + ": nieczytelna odpowiedź")
@@ -237,7 +242,7 @@ object Ai {
         }
         val inne = try { modeleGemini(d0).filter { it != d.model } } catch (e: Exception) { emptyList() }
         val proby = ArrayList<String>()
-        for (m in inne.take(4)) {
+        for (m in inne.take(1)) {
             try {
                 val dm = Dostawca(d0.nazwa, d0.typ, d0.url, d0.klucz, m)
                 val r = try { zapytajGeminiRaz(dm, historia, true) } catch (e: Exception) { zapytajGeminiRaz(dm, historia, false) }
@@ -256,7 +261,7 @@ object Ai {
         return try {
             zapytajGeminiRaz(d, historia, true)
         } catch (e: BladAi) {
-            if (e.kod == 400 || e.kod == 404 || e.kod == 429 || e.kod in 500..599) zapytajGeminiRaz(d, historia, false) else throw e
+            if (e.kod == 400 || e.kod == 404) zapytajGeminiRaz(d, historia, false) else throw e
         } catch (e: java.net.SocketTimeoutException) {
             zapytajGeminiRaz(d, historia, false) // wyszukiwanie trwało za długo: odpowiedz bez niego
         }
