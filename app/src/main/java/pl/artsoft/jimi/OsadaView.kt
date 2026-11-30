@@ -508,6 +508,46 @@ class OsadaView(c: Context) : View(c) {
         p.color = Color.rgb(250, 214, 60); cv.drawRect(x, y, x + w * f.coerceIn(0f, 1f), y + 5 * d, p)
     }
 
+    private fun zbieranieReka(typ: String) = typ == "jedzenie" || typ == "zwierzyna" || typ == "ryby"
+
+    /** Efekty pracy: jagody i mięso lecą do wieśniaka, wióry z drzewa, odłamki skały, iskry złota i budowy. */
+    private fun efektPracy(cv: Canvas, u: OJedn, fx: Float, fy: Float, tsx: Float, tsy: Float, strona: Float, czas: Long) {
+        val z = zoom
+        p.style = Paint.Style.FILL
+        if (u.rozkaz == 2 && zbieranieReka(u.typZ)) {
+            val hx = fx + strona * 10 * z; val hy = fy - 9 * z
+            val ty = tsy - 5 * z
+            val ph = ((czas + u.id * 211) % 900) / 900f
+            for (k in 0..1) {
+                val q = (ph + k * 0.5f) % 1f
+                val px = tsx + (hx - tsx) * q; val py = ty + (hy - ty) * q - Math.sin(q * Math.PI).toFloat() * 15 * z
+                when (u.typZ) {
+                    "jedzenie" -> { p.color = Color.rgb(214, 36, 70); cv.drawCircle(px, py, 2.8f * z, p); p.color = Color.argb(200, 255, 190, 200); cv.drawCircle(px - 0.8f * z, py - 0.9f * z, 0.9f * z, p) }
+                    "zwierzyna" -> { p.color = Color.rgb(196, 62, 70); rr.set(px - 3.4f * z, py - 2.4f * z, px + 3.4f * z, py + 2.4f * z); cv.drawOval(rr, p); p.color = Color.rgb(238, 150, 150); rr.set(px - 2.4f * z, py - 1.8f * z, px + 1f * z, py); cv.drawOval(rr, p) }
+                    else -> { p.color = Color.rgb(205, 220, 236); rr.set(px - 3.6f * z, py - 1.8f * z, px + 3.6f * z, py + 1.8f * z); cv.drawOval(rr, p) }
+                }
+            }
+            if (u.typZ == "zwierzyna" && ph < 0.3f) {
+                p.style = Paint.Style.STROKE; p.strokeWidth = Math.max(1.5f, 2f * z); p.color = Color.argb((255 * (1f - ph / 0.3f)).toInt(), 255, 255, 255)
+                cv.drawLine(tsx - 7 * z, ty - 12 * z, tsx + 5 * z, ty - 2 * z, p); p.style = Paint.Style.FILL
+            }
+            // koszyk w ręku przy jagodach
+            if (u.typZ == "jedzenie") { p.color = Color.rgb(150, 104, 52); rr.set(hx - 4.5f * z, hy - 1.5f * z, hx + 4.5f * z, hy + 3f * z); cv.drawOval(rr, p); p.color = Color.rgb(214, 36, 70); cv.drawCircle(hx - 1.5f * z, hy - 1.5f * z, 1.6f * z, p); cv.drawCircle(hx + 1.8f * z, hy - 1.2f * z, 1.6f * z, p) }
+            return
+        }
+        if (u.rozkaz == 6) return
+        // uderzenia narzędziem: odpryski
+        val ph = ((czas + u.id * 137) % 700) / 700f
+        if (ph > 0.55f) return
+        val q = ph / 0.55f
+        val kol = if (u.rozkaz == 3) Color.rgb(214, 170, 110) else when (u.typZ) { "drewno" -> Color.rgb(196, 150, 90); "kamien" -> Color.rgb(190, 190, 198); "zloto" -> Color.rgb(255, 224, 70); else -> Color.rgb(214, 170, 110) }
+        p.color = Color.argb((255 * (1f - q)).toInt(), Color.red(kol), Color.green(kol), Color.blue(kol))
+        for (k in 0..3) {
+            val dx = (k - 1.5f) * 6f * z * q * 1.6f
+            cv.drawCircle(tsx + dx - strona * 8 * z, tsy - 6 * z - Math.sin(q * Math.PI).toFloat() * (7 + k * 2) * z, 1.8f * z, p)
+        }
+    }
+
     private fun rysujJedn(cv: Canvas, u: OJedn, s: OSwiat) {
         val z = zoom; val fx = sxw(u.x, u.y); val fy = syw(u.x, u.y)
         // kierunek
@@ -519,15 +559,22 @@ class OsadaView(c: Context) : View(c) {
             if (u.celBud) { val b = s.bud[u.cel]; tx = (b?.x ?: 0) + (b?.w ?: 0) / 2f; ty = (b?.y ?: 0) + (b?.h ?: 0) / 2f } else { val w = s.jedn[u.cel]; tx = w?.x ?: u.x; ty = w?.y ?: u.y }
             if ((tx - u.x) * (tx - u.x) + (ty - u.y) * (ty - u.y) > 0.01f) kd = kierunek(tx - u.x, ty - u.y)
         }
-        kier[u.id] = kd; ost[u.id] = floatArrayOf(u.x, u.y)
         val wojsko = u.typ != "wiesniak"
+        // cel pracy wieśniaka (zasób, budowa, farma): patrzy w jego stronę
+        var tgx = u.x; var tgy = u.y; var praca = false
+        if (!wojsko && u.sciezka.isEmpty() && (u.rozkaz == 2 || u.rozkaz == 3 || u.rozkaz == 6)) {
+            if (u.rozkaz == 2) { val zs = s.zasoby[u.cel]; if (zs != null) { tgx = zs.x + 0.5f; tgy = zs.y + 0.5f; praca = true } }
+            else { val bb = s.bud[u.cel]; if (bb != null) { tgx = bb.x + bb.w / 2f; tgy = bb.y + bb.h / 2f; praca = true } }
+            if (praca && (tgx - u.x) * (tgx - u.x) + (tgy - u.y) * (tgy - u.y) > 0.01f) kd = kierunek(tgx - u.x, tgy - u.y)
+        }
+        kier[u.id] = kd; ost[u.id] = floatArrayOf(u.x, u.y)
         val baza = if (!wojsko) "rolnik" else if (u.typ == "lucznik") "lucznik" else "wlocznik"
         val rusza = u.sciezka.isNotEmpty() || (o != null && ((u.x - o[0]) * (u.x - o[0]) + (u.y - o[1]) * (u.y - o[1]) > 1e-5f))
         var anim = "idle"; var f = 0
         val mu = spr.jed[baza]
         if (mu != null) {
             if (!wojsko) {
-                anim = if (rusza) (if (u.ile > 0f) "walk_berry" else "walk") else if (u.rozkaz == 6) "farm" else if (u.rozkaz == 2 || u.rozkaz == 3) "gather_berry" else "idle"
+                anim = if (rusza) (if (u.ile > 0f) "walk_berry" else "walk") else if (u.rozkaz == 6 || u.rozkaz == 3) "farm" else if (u.rozkaz == 2) (if (zbieranieReka(u.typZ)) "idle" else "farm") else "idle"
             } else {
                 anim = if (u.rozkaz == 4 && !rusza && u.cd > 0f) (if (u.typ == "lucznik") "shoot" else "attack") else if (rusza) "walk" else "idle"
             }
@@ -545,13 +592,26 @@ class OsadaView(c: Context) : View(c) {
         if (u.id in ids) { p.style = Paint.Style.STROKE; p.strokeWidth = 3f * d / 2.6f + 1.5f; p.color = Color.rgb(250, 214, 60); rr.set(fx - 15 * z, fy - 7 * z, fx + 15 * z, fy + 7 * z); cv.drawOval(rr, p) }
         val bm = if (mu != null) spr.pasek(baza, anim, SEKT[kd], u.dr == 1) else null
         var gora = fy - 40 * z
+        val zbieranie = praca && !rusza && u.rozkaz == 2 && zbieranieReka(u.typZ)
+        val tsx = sxw(tgx, tgy); val tsy = syw(tgx, tgy)
+        val strona = if (tsx >= fx) 1f else -1f
+        val czas = SystemClock.uptimeMillis()
         if (mu != null && bm != null) {
             src.set(f * mu.f, 0, (f + 1) * mu.f, mu.f)
             val l = fx - mu.ax * z * skala; val t = uy - mu.ay * z * skala
-            rr.set(l, t, l + mu.f * z * skala, t + mu.f * z * skala); cv.drawBitmap(bm, src, rr, pb); gora = uy - (mu.ay - 22) * z * skala
+            rr.set(l, t, l + mu.f * z * skala, t + mu.f * z * skala)
+            if (zbieranie) {
+                // schylanie się po jagody / mięso: pochylenie ciała w stronę celu
+                val ph = ((czas + u.id * 211) % 900) / 900f
+                val kat = strona * (10f + 16f * Math.abs(Math.sin(ph * Math.PI)).toFloat())
+                cv.save(); cv.rotate(kat, fx, fy); cv.scale(1f, 1f - 0.07f * Math.sin(ph * Math.PI).toFloat(), fx, fy)
+                cv.drawBitmap(bm, src, rr, pb); cv.restore()
+            } else cv.drawBitmap(bm, src, rr, pb)
+            gora = uy - (mu.ay - 22) * z * skala
         } else {
             p.style = Paint.Style.FILL; p.color = if (u.dr == 0) Color.rgb(50, 115, 235) else Color.rgb(225, 65, 60); cv.drawCircle(fx, fy - 12 * z, 10 * z, p)
         }
+        if (praca && !rusza && !wojsko) efektPracy(cv, u, fx, fy, tsx, tsy, strona, czas)
         if (u.ile > 0f) { p.style = Paint.Style.FILL; p.color = when (u.nosi) { "drewno" -> Color.rgb(120, 80, 30); "jedzenie" -> Color.rgb(230, 60, 90); "kamien" -> Color.LTGRAY; else -> Color.YELLOW }; cv.drawCircle(fx + 12 * z, gora + 10 * z, 4 * z, p) }
         val hpm = s.st(u.dr, u.typ, "hp")
         if (u.hp < hpm) pasek(cv, fx - 14 * z, gora, 28 * z, u.hp / hpm)
