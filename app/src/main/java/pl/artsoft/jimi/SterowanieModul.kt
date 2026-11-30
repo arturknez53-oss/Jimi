@@ -815,6 +815,7 @@ object SterowanieModul : Modul {
         p("info", "^(?:jimi )?(?:ile (?:mam )?(?:wolnej )?ram|stan ram|ile ramu|wolna ram|ile mam ramu)$") { c, _ -> ram(c) },
         p("info", "^(?:jimi )?(?:jaki mam telefon|jaki to telefon|jaki model telefonu|jaka wersja androida|jaki mam android|informacje o telefonie)$") { _, _ -> telefon() },
         p("info", "^(?:jimi )?(?:czy mam internet|czy jest internet|jaka siec|jaka mam siec|stan sieci|czy dziala internet|jakie mam polaczenie|na czym jestem)$") { c, _ -> siec(c) },
+        p("info", "^(?:jimi )?(?:czy (?:jestes|jimi jest) (?:uspiony|usypiany)|czy system (?:cie )?usypia jimiego|sprawdz usypianie|czy jimi spi|diagnostyka uspienia|stan uspienia)$") { c, _ -> Uspienie.raport(c) },
         p("info", "^(?:jimi )?(?:jaka (?:jest )?temperatura baterii|czy telefon jest goracy)$") { c, _ -> tempBaterii(c) },
 
         // --- aplikacje (ogólne „otwórz X” na końcu, bo pasuje do wszystkiego) ---

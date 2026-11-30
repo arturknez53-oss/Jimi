@@ -208,6 +208,14 @@ class UstawieniaActivity : Activity() {
         // Czuwanie
         dzial("czuwanie", "👂  Czuwanie") { k ->
             opis(k, "Żeby Jimi słyszał hasło „Jimi”, gdy ekran jest wyłączony lub używasz innej aplikacji, włącz czuwanie (👂 na górze ekranu) i nadaj dwa uprawnienia poniżej. Bez nich system Samsunga może wyłączyć nasłuch w tle.")
+            przycisk(k, "🔍  Sprawdź, czy system usypia Jimiego") {
+                val t = Uspienie.raport(this)
+                android.app.AlertDialog.Builder(this).setTitle("Uśpienie i bateria").setMessage(t)
+                    .setPositiveButton("OK", null)
+                    .setNeutralButton("Informacje o aplikacji") { _, _ ->
+                        startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+                    }.show()
+            }
             przycisk(k, "Zezwól na wyświetlanie nad innymi aplikacjami") {
                 startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")))
             }
