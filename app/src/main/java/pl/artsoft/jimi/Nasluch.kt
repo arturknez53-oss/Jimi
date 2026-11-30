@@ -163,6 +163,8 @@ class Nasluch(
         ui.postDelayed(ponow, 700)
     }
 
+    fun wPauzie(): Boolean = pauza
+
     fun pauzuj() {
         tylkoStop = false
         pauza = true

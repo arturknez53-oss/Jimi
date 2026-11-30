@@ -146,9 +146,15 @@ class NasluchUsluga : Service() {
         super.onDestroy()
     }
 
+    /** Gdyby mowa nie zgłosiła końca (błąd TTS), po 25 s i tak wracamy do słuchania, żeby Jimi nie ogłuchł. */
+    private val wznowAwaryjnie = Runnable { if (nasluch?.wPauzie() == true) nasluch?.wznow() }
+
     private fun powiedz(tekst: String) {
         if (ttsGotowy) {
-            nasluch?.sluchajStopu()
+            // na czas mowy wyłączamy rozpoznawanie i odciszamy strumienie (rozpoznawanie je wyciszało, przez co głośnik milczał do naciśnięcia klawisza głośności)
+            nasluch?.pauzuj()
+            ui.removeCallbacks(wznowAwaryjnie)
+            ui.postDelayed(wznowAwaryjnie, 25_000L)
             tts?.speak(tekst, TextToSpeech.QUEUE_FLUSH, null, "jimi")
         } else {
             nasluch?.wznow()
