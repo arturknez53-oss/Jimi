@@ -667,7 +667,8 @@ class OsadaView(c: Context) : View(c) {
             if (zbieranie) {
                 // własna animacja: przysiad i schylenie (nogi ściśnięte, tułów obracany w biodrach), podniesienie, pauza
                 val ph = ((czas + u.id * 211) % 1200) / 1200f
-                val b = if (budowa) 0.75f else if (ogrod) 0.5f else when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }
+                val lowy = u.typZ == "zwierzyna" && !budowa && !ogrod && (czas + u.id * 211) % 3200 < 1500
+                val b = if (lowy) 0f else if (budowa) 0.75f else if (ogrod) 0.5f else when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }
                 val k = z * skala; val lewo = fx - mu.ax * k
                 val knee = 53f; val hip = 44f
                 // kierunek schylania = w strone celu: bok ekranu -> obrot, do/od widza -> przysiad (kolana do przodu)
@@ -694,7 +695,23 @@ class OsadaView(c: Context) : View(c) {
                 cv.save(); cv.translate(hx2 - fx, hy2 - h0y); cv.rotate(a3, fx, h0y); cv.drawBitmap(bm, src, rr, pb); cv.restore()
                 cv.restore()
                 // ręka sięgająca po krzak / zwierzynę (jak u człowieka zbierającego jagody)
-                if (ogrod) {
+                if (lowy) {
+                    // polowanie: wykrok, włócznia zamachem nad ramieniem i pchnięcie w stronę zwierzyny, druga ręka wyciągnięta
+                    val sw = ((czas + u.id * 211) % 3200) / 1500f
+                    val wyrzut = if (sw < 0.55f) sw / 0.55f else 1f - (sw - 0.55f) / 0.45f * 0.3f
+                    val sx = fx + strona * 5 * k; val sy = uy - 30 * k
+                    val dl = Math.max(1f, Math.hypot((tsx - fx).toDouble(), (tsy - fy).toDouble()).toFloat())
+                    val ux = (tsx - fx) / dl; val uy2 = (tsy - fy) / dl
+                    val bx = sx - ux * 12 * k * (1f - wyrzut) - strona * 3 * k; val by = sy - 10 * k * (1f - wyrzut) - uy2 * 6 * k
+                    val tx = bx + ux * 34 * k; val ty = by + uy2 * 17 * k - 3 * k * (1f - wyrzut)
+                    val hx = bx + ux * 8 * k; val hy = by + uy2 * 4 * k
+                    p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+                    p.strokeWidth = 1.7f * k; p.color = Color.rgb(125, 84, 44); cv.drawLine(bx - ux * 14 * k, by - uy2 * 7 * k, tx, ty, p)
+                    p.strokeWidth = 2.2f * k; p.color = Color.rgb(205, 208, 215); cv.drawLine(tx, ty, tx + ux * 5 * k, ty + uy2 * 2.5f * k, p)
+                    p.strokeWidth = 3.2f * k; p.color = Color.rgb(226, 178, 140); cv.drawLine(sx, sy, hx, hy, p)
+                    p.strokeWidth = 3.0f * k; cv.drawLine(fx - strona * 3 * k, uy - 30 * k, fx + strona * 12 * k, uy - 24 * k, p)
+                    p.strokeCap = Paint.Cap.BUTT
+                } else if (ogrod) {
                     // ogrodnik: schylony, obiema rękami motyka, rąbie ziemię; słomkowy kapelusz
                     val ra = Math.toRadians(a3.toDouble())
                     val sx = hx2 + 14 * k * Math.sin(ra).toFloat(); val sy = uy + (hy2 - 14 * k * Math.cos(ra).toFloat() - uy) * sq
