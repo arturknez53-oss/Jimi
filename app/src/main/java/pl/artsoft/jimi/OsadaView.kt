@@ -668,7 +668,7 @@ class OsadaView(c: Context) : View(c) {
                 val b = when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }
                 val k = z * skala; val lewo = fx - mu.ax * k
                 val knee = 53f; val hip = 44f
-                val a1 = strona * 0.3f * b; val a2 = -strona * 0.55f * b; val a3 = strona * (4f + 66f * b)
+                val a1 = strona * 0.42f * b; val a2 = -strona * 0.85f * b; val a3 = strona * (3f + 40f * b)
                 val ls = (mu.ay - knee) * k; val lt = (knee - hip) * k
                 val kx = fx + ls * Math.sin(a1.toDouble()).toFloat(); val ky = uy - ls * Math.cos(a1.toDouble()).toFloat()
                 val hx2 = kx + lt * Math.sin(a2.toDouble()).toFloat(); val hy2 = ky - lt * Math.cos(a2.toDouble()).toFloat()
