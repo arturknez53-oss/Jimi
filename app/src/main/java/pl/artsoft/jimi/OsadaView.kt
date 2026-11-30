@@ -515,7 +515,7 @@ class OsadaView(c: Context) : View(c) {
         val z = zoom
         p.style = Paint.Style.FILL
         if (u.rozkaz == 2 && zbieranieReka(u.typZ)) {
-            val hx = fx + strona * 10 * z; val hy = fy - 9 * z
+            val hx = fx - strona * 13 * z; val hy = fy + 1 * z
             val ty = tsy - 5 * z
             val ph = ((czas + u.id * 211) % 900) / 900f
             for (k in 0..1) {
@@ -532,7 +532,9 @@ class OsadaView(c: Context) : View(c) {
                 cv.drawLine(tsx - 7 * z, ty - 12 * z, tsx + 5 * z, ty - 2 * z, p); p.style = Paint.Style.FILL
             }
             // koszyk w ręku przy jagodach
-            if (u.typZ == "jedzenie") { p.color = Color.rgb(150, 104, 52); rr.set(hx - 4.5f * z, hy - 1.5f * z, hx + 4.5f * z, hy + 3f * z); cv.drawOval(rr, p); p.color = Color.rgb(214, 36, 70); cv.drawCircle(hx - 1.5f * z, hy - 1.5f * z, 1.6f * z, p); cv.drawCircle(hx + 1.8f * z, hy - 1.2f * z, 1.6f * z, p) }
+            if (u.typZ == "jedzenie") { p.color = Color.rgb(150, 104, 52); rr.set(hx - 6f * z, hy - 4f * z, hx + 6f * z, hy + 3.5f * z); cv.drawOval(rr, p); p.color = Color.rgb(188, 140, 80); rr.set(hx - 6f * z, hy - 4f * z, hx + 6f * z, hy - 1f * z); cv.drawOval(rr, p)
+                p.color = Color.rgb(214, 36, 70); cv.drawCircle(hx - 2f * z, hy - 3f * z, 1.9f * z, p); cv.drawCircle(hx + 1.5f * z, hy - 3.4f * z, 1.9f * z, p); cv.drawCircle(hx + 3.6f * z, hy - 2.6f * z, 1.7f * z, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = Math.max(1f, 1.2f * z); p.color = Color.rgb(120, 80, 38); rr.set(hx - 5f * z, hy - 10f * z, hx + 5f * z, hy - 1f * z); cv.drawArc(rr, 180f, 180f, false, p); p.style = Paint.Style.FILL }
             return
         }
         if (u.rozkaz == 6) return
@@ -606,7 +608,7 @@ class OsadaView(c: Context) : View(c) {
                 val b = when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }
                 val k = z * skala; val lewo = fx - mu.ax * k
                 val knee = 53f; val hip = 44f
-                val a1 = strona * 0.6f * b; val a2 = -strona * 0.95f * b; val a3 = strona * (6f + 50f * b)
+                val a1 = strona * 0.3f * b; val a2 = -strona * 0.55f * b; val a3 = strona * (4f + 66f * b)
                 val ls = (mu.ay - knee) * k; val lt = (knee - hip) * k
                 val kx = fx + ls * Math.sin(a1.toDouble()).toFloat(); val ky = uy - ls * Math.cos(a1.toDouble()).toFloat()
                 val hx2 = kx + lt * Math.sin(a2.toDouble()).toFloat(); val hy2 = ky - lt * Math.cos(a2.toDouble()).toFloat()
@@ -623,6 +625,20 @@ class OsadaView(c: Context) : View(c) {
                 val h0y = uy + (hip - mu.ay) * k
                 src.set(x0, 0, x0 + sz, hip.toInt() + 2); rr.set(lewo, uy - mu.ay * k, lewo + sz * k, h0y + 2 * k)
                 cv.save(); cv.translate(hx2 - fx, hy2 - h0y); cv.rotate(a3, fx, h0y); cv.drawBitmap(bm, src, rr, pb); cv.restore()
+                // ręka sięgająca po krzak / zwierzynę (jak u człowieka zbierającego jagody)
+                if (b > 0.05f) {
+                    val ra = Math.toRadians(a3.toDouble())
+                    val sx = hx2 + 15 * k * Math.sin(ra).toFloat(); val sy = hy2 - 15 * k * Math.cos(ra).toFloat()
+                    var ex = fx + (tsx - fx) * 0.5f; var ey = fy + (tsy - fy) * 0.5f + 1 * z
+                    val dl = Math.hypot((ex - sx).toDouble(), (ey - sy).toDouble()).toFloat(); val maks = 21 * k
+                    if (dl > maks) { ex = sx + (ex - sx) * maks / dl; ey = sy + (ey - sy) * maks / dl }
+                    val mx = (sx + ex) / 2f - strona * 2 * k * b; val my = (sy + ey) / 2f
+                    p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+                    p.strokeWidth = 3.4f * k; p.color = Color.rgb(236, 238, 242); cv.drawLine(sx, sy, mx, my, p)
+                    p.strokeWidth = 2.6f * k; p.color = Color.rgb(226, 178, 140); cv.drawLine(mx, my, ex, ey, p)
+                    p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT; p.color = Color.rgb(226, 178, 140); cv.drawCircle(ex, ey, 1.9f * k, p)
+                    if (b > 0.9f && u.typZ == "jedzenie") { p.color = Color.rgb(214, 36, 70); cv.drawCircle(ex, ey, 1.4f * k, p) }
+                }
             } else cv.drawBitmap(bm, src, rr, pb)
             gora = uy - (mu.ay - 22) * z * skala
         } else {
