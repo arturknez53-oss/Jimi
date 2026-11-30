@@ -373,6 +373,7 @@ class OsadaView(c: Context) : View(c) {
             val c = s.i(x, y); if (!s.odk[0][c]) continue
             val zz = s.zasoby[s.zasId[c]]
             if (zz != null) items.add(It(x + y + 1f, 1, zz))
+            else if (s.pnie.contains(c)) items.add(It(x + y + 0.9f, 12, c))
             else if (s.ter[c].toInt() == 2) items.add(It(x + y + 1f, 2, c))
             else if (s.ter[c].toInt() == 0 && s.budId[c] == 0 && Math.min(Math.hypot(x - 6.0, y - 6.0), Math.hypot(x - 41.0, y - 41.0)) > 9.0) {
                 val hd = hasz(x * 3 + 1, y * 7 + 2)
@@ -424,6 +425,7 @@ class OsadaView(c: Context) : View(c) {
             9 -> { val a = it.o as FloatArray; if (a[2] == 1f) beczka(cv, a[0], a[1]) else worek(cv, a[0], a[1], if (a[2] == 0f) Color.rgb(214, 196, 150) else Color.rgb(196, 176, 130)) }
             10 -> { val a = it.o as FloatArray; sztandar(cv, a[0], a[1], if (a[2] == 0f) Color.rgb(46, 100, 210) else Color.rgb(200, 56, 52)) }
             1 -> rysujZasob(cv, it.o as OZas, s)
+            12 -> { val c = it.o as Int; val x = c % Osada.SZER; val y = c / Osada.SZER; val h2 = hasz(y, x); dekor(cv, DRZEWA[h2 % DRZEWA.size] + "_l", sxw(x + 0.5f, y + 0.5f) - 6 * zoom, syw(x + 0.5f, y + 0.5f), 0.8f + (h2 / 5 % 4) * 0.06f, 0f) }
             2 -> {
                 val c = it.o as Int; val x = c % 48; val y = c / 48
                 rysujSkale(cv, sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f) + 4 * zoom, 0, hasz(x, y) % 6)

@@ -100,6 +100,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     val zasId = IntArray(Osada.N)
     val budId = IntArray(Osada.N)
     val zasoby = HashMap<Int, OZas>()
+    val pnie = HashSet<Int>()   // pola, na ktorych lezy sciete drzewo
     val jedn = HashMap<Int, OJedn>()
     val bud = HashMap<Int, OBud>()
     val kasa = Array(2) { floatArrayOf(200f, 200f, 0f, 0f) }
@@ -532,7 +533,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         return naj
     }
 
-    private fun usunZasob(z: OZas) { zasoby.remove(z.id); if (zasId[i(z.x, z.y)] == z.id) zasId[i(z.x, z.y)] = 0 }
+    private fun usunZasob(z: OZas) { if (z.typ == "drewno") pnie.add(i(z.x, z.y)); zasoby.remove(z.id); if (zasId[i(z.x, z.y)] == z.id) zasId[i(z.x, z.y)] = 0 }
 
     private fun zbierz(u: OJedn, idx: Int) {
         // faza 0: do zasobu i zbieranie; faza 1: niesie do zrzutu
@@ -806,6 +807,7 @@ fun OSwiat.doJson(): String {
     val z = org.json.JSONArray()
     for (a in zasoby.values) z.put(org.json.JSONArray().put(a.id).put(a.typ).put(a.x).put(a.y).put(a.ile.toDouble()))
     o.put("zasoby", z)
+    o.put("pnie", org.json.JSONArray(pnie.toList()))
     val j = org.json.JSONArray()
     for (u in jedn.values) j.put(org.json.JSONArray().put(u.id).put(u.typ).put(u.dr).put(u.x.toDouble()).put(u.y.toDouble()).put(u.hp.toDouble()).put(u.rozkaz).put(u.cel)
         .put(u.celBud).put(u.tx.toDouble()).put(u.ty.toDouble()).put(u.faza).put(u.nosi).put(u.ile.toDouble()).put(u.typZ))
@@ -837,6 +839,7 @@ fun osadaZJson(txt: String): OSwiat? = try {
     val od = o.getJSONArray("odk"); for (d in 0..1) { val t = od.getString(d); for (i in t.indices) s.odk[d][i] = t[i] == '1' }
     val z = o.getJSONArray("zasoby")
     for (i in 0 until z.length()) { val r = z.getJSONArray(i); val a = OZas(r.getInt(0), r.getString(1), r.getInt(2), r.getInt(3), r.getDouble(4).toFloat()); s.zasoby[a.id] = a; s.zasId[s.i(a.x, a.y)] = a.id }
+    o.optJSONArray("pnie")?.let { pa -> for (i in 0 until pa.length()) s.pnie.add(pa.getInt(i)) }
     val j = o.getJSONArray("jedn")
     for (i in 0 until j.length()) {
         val r = j.getJSONArray(i); val u = OJedn(r.getInt(0), r.getString(1), r.getInt(2), r.getDouble(3).toFloat(), r.getDouble(4).toFloat())
