@@ -731,7 +731,7 @@ class OsadaView(c: Context) : View(c) {
     /** Co wieśniak niesie: kłody (drwal), mięso (myśliwy), kosz z rybami, kosz z jagodami, kosz ze złotem, kamień. */
     private fun noszony(cv: Canvas, typ: String, ax: Float, ay: Float, z: Float) {
         val nm = when (typ) { "drewno" -> "n_drewno"; "zwierzyna" -> "n_mieso"; "ryby" -> "n_ryby"; "jedzenie" -> "n_jagody"; "zloto" -> "n_zloto"; else -> "n_kamien" }
-        dekor(cv, nm, ax, ay + 3 * z, 1f, 0f)
+        dekor(cv, nm, ax, ay + 3 * z, if (nm == "n_mieso") 1.5f else 1f, 0f)
     }
 
     private fun rysujJedn(cv: Canvas, u: OJedn, s: OSwiat) {
@@ -889,7 +889,7 @@ class OsadaView(c: Context) : View(c) {
             p.style = Paint.Style.FILL; p.color = if (u.dr == 0) Color.rgb(50, 115, 235) else Color.rgb(225, 65, 60); cv.drawCircle(fx, fy - 12 * z, 10 * z, p)
         }
         if (praca && !rusza && !wojsko) efektPracy(cv, u, fx, fy, tsx, tsy, strona, czas)
-        if (u.ile > 0f) noszony(cv, if (u.nosi == "jedzenie") u.typZ else u.nosi, fx + 9 * z, gora + 21 * z, z)
+        if (u.ile > 0f) { val tz = if (u.nosi == "jedzenie") u.typZ else u.nosi; if (tz == "zwierzyna") noszony(cv, tz, fx + 2 * z, gora + 33 * z, z) else noszony(cv, tz, fx + 9 * z, gora + 21 * z, z) }
         val hpm = s.st(u.dr, u.typ, "hp")
         if (u.hp < hpm) pasek(cv, fx - 14 * z, gora, 28 * z, u.hp / hpm)
         hitU.add(HU(u.id, RectF(fx - 15 * z, fy - 46 * z, fx + 15 * z, fy + 8 * z), u.dr))
