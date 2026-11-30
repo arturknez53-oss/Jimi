@@ -68,7 +68,7 @@ object Osada {
         "dom" to OTB("Dom", 2, 2, 150, 1f, 4, 15, mapOf("drewno" to 30), emptyList(), false, "+5 do limitu ludności"),
         "spichlerz" to OTB("Spichlerz", 2, 2, 200, 1f, 5, 20, mapOf("drewno" to 60), emptyList(), true, "punkt zrzutu surowców"),
         "farma" to OTB("Farma", 3, 3, 100, 1f, 4, 15, mapOf("drewno" to 60), emptyList(), false, "jedzenie bez końca (max 2 wieśniaków)"),
-        "koszary" to OTB("Koszary", 3, 3, 400, 1f, 6, 30, mapOf("drewno" to 150, "kamien" to 30), WOJSKO, false, "szkoli wojsko"),
+        "koszary" to OTB("Koszary", 2, 2, 400, 1f, 6, 30, mapOf("drewno" to 150, "kamien" to 30), WOJSKO, false, "szkoli wojsko"),
         "wieza" to OTB("Wieża", 2, 2, 300, 2f, 8, 30, mapOf("drewno" to 50, "kamien" to 60), emptyList(), false, "strzela do wrogów (zasięg 7)"),
         "kuznia" to OTB("Kuźnia", 3, 3, 350, 1f, 5, 35, mapOf("drewno" to 150, "kamien" to 50), emptyList(), false, "badania: atak i pancerz wojska"),
         "strzelnica" to OTB("Strzelnica", 3, 3, 300, 1f, 6, 30, mapOf("drewno" to 150, "kamien" to 30), emptyList(), false, "badania: łucznicy")
