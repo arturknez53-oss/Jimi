@@ -668,11 +668,16 @@ class OsadaView(c: Context) : View(c) {
                 val b = when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }
                 val k = z * skala; val lewo = fx - mu.ax * k
                 val knee = 53f; val hip = 44f
-                val a1 = strona * 0.42f * b; val a2 = -strona * 0.85f * b; val a3 = strona * (3f + 40f * b)
+                // kierunek schylania = w strone celu: bok ekranu -> obrot, do/od widza -> przysiad (kolana do przodu)
+                val dxs = tsx - fx; val dys = tsy - fy; val dlen = Math.max(1f, Math.hypot(dxs.toDouble(), (dys * 2f).toDouble()).toFloat())
+                val hf = Math.abs(dxs) / dlen
+                val a1 = strona * 0.42f * b * hf; val a2 = -strona * 0.85f * b * hf; val a3 = strona * (3f + 40f * b) * hf
+                val sq = 1f - 0.34f * b * (1f - hf)
                 val ls = (mu.ay - knee) * k; val lt = (knee - hip) * k
                 val kx = fx + ls * Math.sin(a1.toDouble()).toFloat(); val ky = uy - ls * Math.cos(a1.toDouble()).toFloat()
                 val hx2 = kx + lt * Math.sin(a2.toDouble()).toFloat(); val hy2 = ky - lt * Math.cos(a2.toDouble()).toFloat()
                 cienOwal(cv, fx + 5 * z, fy, 14 * z, 5 * z, 60)
+                cv.save(); cv.scale(1f, sq, fx, uy)
                 val x0 = f * mu.f; val sz = 50
                 // goleń: obrót w kostce
                 src.set(x0, knee.toInt(), x0 + sz, mu.f); rr.set(lewo, uy + (knee - mu.ay) * k, lewo + sz * k, uy + (mu.f - mu.ay) * k)
@@ -685,10 +690,11 @@ class OsadaView(c: Context) : View(c) {
                 val h0y = uy + (hip - mu.ay) * k
                 src.set(x0, 0, x0 + sz, hip.toInt() + 2); rr.set(lewo, uy - mu.ay * k, lewo + sz * k, h0y + 2 * k)
                 cv.save(); cv.translate(hx2 - fx, hy2 - h0y); cv.rotate(a3, fx, h0y); cv.drawBitmap(bm, src, rr, pb); cv.restore()
+                cv.restore()
                 // ręka sięgająca po krzak / zwierzynę (jak u człowieka zbierającego jagody)
                 if (b > 0.05f) {
                     val ra = Math.toRadians(a3.toDouble())
-                    val sx = hx2 + 15 * k * Math.sin(ra).toFloat(); val sy = hy2 - 15 * k * Math.cos(ra).toFloat()
+                    val sx = hx2 + 15 * k * Math.sin(ra).toFloat(); val sy = uy + (hy2 + 0f - 15 * k * Math.cos(ra).toFloat() - uy) * sq
                     var ex = fx + (tsx - fx) * 0.5f; var ey = fy + (tsy - fy) * 0.5f + 1 * z
                     val dl = Math.hypot((ex - sx).toDouble(), (ey - sy).toDouble()).toFloat(); val maks = 21 * k
                     if (dl > maks) { ex = sx + (ex - sx) * maks / dl; ey = sy + (ey - sy) * maks / dl }
