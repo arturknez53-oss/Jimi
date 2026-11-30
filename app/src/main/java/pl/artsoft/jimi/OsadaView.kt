@@ -138,7 +138,19 @@ class OsadaView(c: Context) : View(c) {
         return if (brzeg) mix(c, Color.rgb(150, 200, 225), 0.35f) else c
     }
 
-    private val DRZEWA = arrayOf("swierk_niski_1", "swierk_sredni_1", "swierk_sredni_2", "swierk_wysoki_1", "swierk_wysoki_2", "swierk_mlody_1")
+    private val DRZEWA = arrayOf("d_dab", "d_buk", "d_gruby", "d_sosna", "d_dab", "d_buk_j", "d_swierk", "d_buk", "d_dab_j", "d_sosna2", "d_gruby", "d_gruby_j", "d_mlody", "d_dab")
+    private val TRAWY = arrayOf("k_trawa1", "k_trawa2", "k_trawa3", "k_trawa4")
+    private val KWIATY = arrayOf("k_kw_cz", "k_kw_zo", "k_kw_fi", "k_kw_zo2")
+    private val PALMY = arrayOf("d_palma", "d_palma2")
+    private val KRZAKI = arrayOf("k_krzak1", "k_krzak2", "k_krzak3", "k_krzak4")
+    private val DROBNE = arrayOf("k_kam1", "k_kam2", "k_kam3", "k_grzyb", "k_pien", "k_kloda")
+    private fun dekor(cv: Canvas, nazwa: String, cx: Float, cy: Float, sk: Float, cien: Float) {
+        val bm = spr.drzewo(nazwa) ?: return; val an = spr.drz[nazwa] ?: return
+        val z = zoom * sk
+        if (cien > 0f) cienOwal(cv, cx + 3 * z, cy + 1 * z, cien * z, cien * 0.38f * z, 56)
+        val l = cx - an.first * z; val t = cy - an.second * z
+        cv.drawBitmap(bm, null, RectF(l, t, l + bm.width * z, t + bm.height * z), pb)
+    }
 
     private fun drzewoSprite(cv: Canvas, nazwa: String, cx: Float, cy: Float, sk: Float) {
         val bm = spr.drzewo(nazwa); val an = spr.drz[nazwa] ?: return
@@ -289,16 +301,16 @@ class OsadaView(c: Context) : View(c) {
             }
             p.strokeCap = Paint.Cap.BUTT; p.shader = null
         }
-        // kepki trawy i blyski wody
+        // kepki trawy, kwiaty i blyski wody
         p.style = Paint.Style.STROKE; p.strokeWidth = Math.max(1.5f, 1.6f * z)
         val tt = (SystemClock.uptimeMillis() / 500).toInt()
         for (y in y0..y1) for (x in x0..x1) {
             val c = s.i(x, y); if (!s.odk[0][c]) continue
             val hs = hasz(x, y)
-            if (s.ter[c].toInt() == 0 && s.zasId[c] == 0 && s.budId[c] == 0 && hs % 4 == 0) {
-                val cx = sxw(x + 0.3f + (hs % 5) * 0.1f, y + 0.5f); val cy = syw(x + 0.3f + (hs % 5) * 0.1f, y + 0.5f)
-                p.color = Color.argb(150, 120, 176, 70); cv.drawLine(cx, cy, cx - 3 * z, cy - 7 * z, p); cv.drawLine(cx, cy, cx + 1 * z, cy - 8 * z, p); cv.drawLine(cx, cy, cx + 4 * z, cy - 6 * z, p)
-                if (hs % 11 == 0) { p.style = Paint.Style.FILL; p.color = when ((hs / 11) % 3) { 0 -> Color.rgb(250, 246, 230); 1 -> Color.rgb(250, 210, 70); else -> Color.rgb(190, 130, 220) }; cv.drawCircle(cx + 5 * z, cy - 3 * z, 1.8f * z, p); p.style = Paint.Style.STROKE }
+            if (s.ter[c].toInt() == 0 && s.zasId[c] == 0 && s.budId[c] == 0 && hs % 3 == 0 && !sasiadWody(s, x, y)) {
+                val ox2 = 0.25f + (hs % 5) * 0.12f; val oy2 = 0.3f + ((hs / 5) % 5) * 0.1f
+                val dn = if (hs % 11 == 0) KWIATY[(hs / 11) % 4] else TRAWY[(hs / 7) % 4]
+                dekor(cv, dn, sxw(x + ox2, y + oy2), syw(x + ox2, y + oy2), 0.9f + (hs / 13 % 4) * 0.08f, 0f)
             } else if (s.ter[c].toInt() == 1 && (hs + tt) % 9 == 0) {
                 val cx = sxw(x + 0.5f, y + 0.5f); val cy = syw(x + 0.5f, y + 0.5f)
                 p.color = Color.argb(110, 210, 235, 255); cv.drawLine(cx - 8 * z, cy, cx + 6 * z, cy, p)
@@ -311,6 +323,11 @@ class OsadaView(c: Context) : View(c) {
             val zz = s.zasoby[s.zasId[c]]
             if (zz != null) items.add(It(x + y + 1f, 1, zz))
             else if (s.ter[c].toInt() == 2) items.add(It(x + y + 1f, 2, c))
+            else if (s.ter[c].toInt() == 0 && s.budId[c] == 0 && Math.min(Math.hypot(x - 6.0, y - 6.0), Math.hypot(x - 41.0, y - 41.0)) > 9.0) {
+                val hd = hasz(x * 3 + 1, y * 7 + 2)
+                if (sasiadWody(s, x, y)) { if (hd % 3 == 0) items.add(It(x + y + 1f, 11, Triple(PALMY[(hd / 3) % 2], x, y))) }
+                else when (hd % 31) { 0, 1, 2 -> items.add(It(x + y + 1f, 11, Triple(KRZAKI[(hd / 31) % 4], x, y))); 3 -> items.add(It(x + y + 1f, 11, Triple(DROBNE[(hd / 31) % 6], x, y))); else -> {} }
+            }
         }
         for (k in poza) {
             val x = k / 1000 - 100; val y = k % 1000 - 100; val h = hasz(x, y)
@@ -347,9 +364,11 @@ class OsadaView(c: Context) : View(c) {
         items.sortBy { it.d }
         val tms = SystemClock.uptimeMillis()
         for (it in items) try { when (it.k) {
-            6 -> { val k = it.o as Int; val x = k / 1000 - 100; val y = k % 1000 - 100; val h = hasz(x, y); val nm = DRZEWA[h % 6]; val sk = 0.9f + (h / 7 % 5) * 0.06f
+            6 -> { val k = it.o as Int; val x = k / 1000 - 100; val y = k % 1000 - 100; val h = hasz(x, y); val nm = DRZEWA[h % DRZEWA.size]; val sk = 0.9f + (h / 7 % 5) * 0.06f
                    drzewoSprite(cv, nm, sxw(x + 0.5f + ((h / 3) % 5) * 0.08f - 0.16f, y + 0.5f), syw(x + 0.5f, y + 0.5f), sk) }
             7 -> { val a = it.o as FloatArray; plotek(cv, a[0], a[1]); if (a[2] == 0f) szczebel(cv, a[0], a[1], a[0], a[1] + 1f) else szczebel(cv, a[0], a[1], a[0] + 1f, a[1]) }
+            11 -> { val tr = it.o as Triple<*, *, *>; val nm = tr.first as String; val x = tr.second as Int; val y = tr.third as Int; val h = hasz(x, y)
+                   dekor(cv, nm, sxw(x + 0.5f + ((h / 3) % 5) * 0.06f - 0.12f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 0.9f + (h / 7 % 4) * 0.07f, if (nm.startsWith("d_palma")) 14f else if (nm.startsWith("k_krzak")) 12f else 0f) }
             8 -> { val a = it.o as FloatArray; ognisko(cv, a[0], a[1]) }
             9 -> { val a = it.o as FloatArray; if (a[2] == 1f) beczka(cv, a[0], a[1]) else worek(cv, a[0], a[1], if (a[2] == 0f) Color.rgb(214, 196, 150) else Color.rgb(196, 176, 130)) }
             10 -> { val a = it.o as FloatArray; sztandar(cv, a[0], a[1], if (a[2] == 0f) Color.rgb(46, 100, 210) else Color.rgb(200, 56, 52)) }
@@ -532,8 +551,8 @@ class OsadaView(c: Context) : View(c) {
         when (zz.typ) {
             "drewno" -> {
                 val h = hasz(zz.x, zz.y)
-                val nazwa = if (zz.ile < 34f) "swierk_mlody_1" else arrayOf("swierk_niski_1", "swierk_sredni_1", "swierk_sredni_2", "swierk_wysoki_1", "swierk_wysoki_2", "swierk_mlody_1")[h % 6]
-                if (zz.ile >= 34f) { val h2 = hasz(zz.y, zz.x); drzewoSprite(cv, DRZEWA[h2 % 6], cx - 14 * z, cy - 6 * z, 0.8f + (h2 / 5 % 4) * 0.06f) }
+                val nazwa = if (zz.ile < 34f) "d_mlody" else arrayOf("d_dab", "d_buk", "d_gruby", "d_sosna", "d_buk_j", "d_swierk")[h % 6]
+                if (zz.ile >= 34f) { val h2 = hasz(zz.y, zz.x); drzewoSprite(cv, DRZEWA[h2 % DRZEWA.size], cx - 14 * z, cy - 6 * z, 0.8f + (h2 / 5 % 4) * 0.06f) }
                 cienOwal(cv, cx + 7 * z, cy + 1 * z, 17 * z, 6 * z, 70)
                 val bm = spr.drzewo(nazwa); val an = spr.drz[nazwa]
                 if (bm != null && an != null) { val l = cx - an.first * z; val t = cy - an.second * z; cv.drawBitmap(bm, null, RectF(l, t, l + bm.width * z, t + bm.height * z), pb) }
