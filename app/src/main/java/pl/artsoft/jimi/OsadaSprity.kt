@@ -37,6 +37,7 @@ class OSprity(private val ctx: Context) {
         cache[sciezka] = b; return b
     }
 
+    fun tekstura(nazwa: String): Bitmap? = wczytaj("osada/g/$nazwa.jpg")
     fun budynek(nazwa: String, red: Boolean): Bitmap? = wczytaj("osada/b/" + nazwa + (if (red) "_r" else "") + ".webp")
     fun drzewo(nazwa: String): Bitmap? = wczytaj("osada/t/$nazwa.webp")
     /** Pasek klatek (jedna animacja, jeden kierunek). Zwierzeta nie maja wariantu czerwonego. */

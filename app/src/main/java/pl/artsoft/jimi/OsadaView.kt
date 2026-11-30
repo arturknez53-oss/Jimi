@@ -90,6 +90,24 @@ class OsadaView(c: Context) : View(c) {
     fun wyczysc() { ids.clear(); budWybr = 0; budowa = null; duchX = -1; trybRamka = false; kier.clear(); ost.clear(); invalidate() }
 
     // ------------------------------------------------------------ rysowanie
+    private val shMat = Matrix()
+    private val shCache = HashMap<String, android.graphics.BitmapShader?>()
+    private fun shader(nazwa: String): android.graphics.BitmapShader? {
+        if (shCache.containsKey(nazwa)) return shCache[nazwa]
+        val b = spr.tekstura(nazwa)
+        val sh = if (b != null) android.graphics.BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT) else null
+        shCache[nazwa] = sh; return sh
+    }
+    /** Tekstura 1024 px pokrywa 24 kafle swiata; rzut izometryczny jak sxw/syw. du,dv - przesuniecie w kaflach. */
+    private fun ustawSh(sh: android.graphics.BitmapShader, du: Float, dv: Float) {
+        val k = zoom / (1024f / 24f)
+        shMat.setValues(floatArrayOf(32f * k, -32f * k, ox + (du - dv) * 32f * zoom, 16f * k, 16f * k, oy + (du + dv) * 16f * zoom, 0f, 0f, 1f))
+        sh.setLocalMatrix(shMat)
+    }
+    private fun sasiadWody(s: OSwiat, x: Int, y: Int): Boolean {
+        for (d in 0..3) { val a = x + (if (d == 0) 1 else if (d == 1) -1 else 0); val b = y + (if (d == 2) 1 else if (d == 3) -1 else 0); if (s.inBounds(a, b) && s.ter[s.i(a, b)].toInt() == 1) return true }
+        return false
+    }
     private fun hasz(x: Int, y: Int): Int { var h = x * 73856093 xor y * 19349663; h = h xor (h ushr 13); return h and 0x7fffffff }
 
     private fun gl(x: Int, y: Int, sd: Int): Float = (hasz(x + sd * 131, y - sd * 71) % 1000) / 1000f
@@ -220,15 +238,31 @@ class OsadaView(c: Context) : View(c) {
         val ys = floatArrayOf(wy(0f, 0f), wy(width.toFloat(), 0f), wy(0f, height.toFloat()), wy(width.toFloat(), height.toFloat()))
         val x0 = Math.max(0, Math.floor(xs.min().toDouble()).toInt() - 1); val x1 = Math.min(47, Math.ceil(xs.max().toDouble()).toInt() + 1)
         val y0 = Math.max(0, Math.floor(ys.min().toDouble()).toInt() - 1); val y1 = Math.min(47, Math.ceil(ys.max().toDouble()).toInt() + 1)
-        // teren
+        // teren (tekstury rzutowane izometrycznie - ciagle, bez szwow miedzy kaflami)
         pt.style = Paint.Style.FILL
+        val shG = shader("trawa"); val shW = shader("woda"); val shK = shader("kamien"); val shP = shader("piasek"); val shZ = shader("ziemia"); val shL = shader("las")
+        val anim = SystemClock.uptimeMillis() / 1000f
+        shG?.let { ustawSh(it, 0f, 0f) }; shK?.let { ustawSh(it, 0f, 0f) }; shP?.let { ustawSh(it, 0f, 0f) }; shZ?.let { ustawSh(it, 0f, 0f) }; shL?.let { ustawSh(it, 0f, 0f) }
+        shW?.let { ustawSh(it, anim * 0.30f, anim * 0.10f) }
         for (y in y0..y1) for (x in x0..x1) {
             val c = s.i(x, y)
             if (!s.odk[0][c]) continue
             val t = s.ter[c].toInt(); val h = hasz(x, y) % 7 - 3
-            pt.color = when (t) { 1 -> kolorWody(x, y, s); 2 -> Color.rgb(98 + h, 104 + h, 90 + h); else -> kolorTrawy(x, y) }
-            path.reset(); romb(sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 32f * z + 0.7f, 16f * z + 0.4f); cv.drawPath(path, pt)
+            val sh = when (t) { 1 -> shW; 2 -> shK; else -> shG }
+            val cx = sxw(x + 0.5f, y + 0.5f); val cy = syw(x + 0.5f, y + 0.5f)
+            if (sh != null) { pt.shader = sh; pt.color = Color.WHITE } else { pt.shader = null; pt.color = when (t) { 1 -> kolorWody(x, y, s); 2 -> Color.rgb(98 + h, 104 + h, 90 + h); else -> kolorTrawy(x, y) } }
+            path.reset(); romb(cx, cy, 32f * z + 0.7f, 16f * z + 0.4f); cv.drawPath(path, pt)
+            if (sh != null && t == 0) {
+                if (shP != null && sasiadWody(s, x, y)) { pt.shader = shP; pt.color = Color.WHITE; cv.drawPath(path, pt) }
+                else if (shZ != null) {
+                    val dd = Math.min(Math.hypot(x - 6.0, y - 6.0), Math.hypot(x - 41.0, y - 41.0)).toFloat()
+                    if (dd < 7.5f) { val a = ((1f - dd / 7.5f) * (0.55f + szum(x * 0.55f, y * 0.55f, 2) * 0.5f) * 255f).toInt().coerceIn(0, 255); if (a > 12) { pt.shader = shZ; pt.color = Color.argb(a, 255, 255, 255); cv.drawPath(path, pt) } }
+                }
+            }
+            if (t == 1) { var brzeg = false; for (dy in -1..1) for (dx in -1..1) { val a2 = x + dx; val b2 = y + dy; if (s.inBounds(a2, b2) && s.ter[s.i(a2, b2)].toInt() != 1) brzeg = true }
+                if (brzeg) { pt.shader = null; pt.color = Color.argb(80, 225, 242, 250); cv.drawPath(path, pt) } }
         }
+        pt.shader = null
         // las wokol mapy (dekoracja) - ciemna trawa
         val qx0 = Math.floor(xs.min().toDouble()).toInt() - 1; val qx1 = Math.ceil(xs.max().toDouble()).toInt() + 1
         val qy0 = Math.floor(ys.min().toDouble()).toInt() - 1; val qy1 = Math.ceil(ys.max().toDouble()).toInt() + 1
@@ -238,21 +272,22 @@ class OsadaView(c: Context) : View(c) {
             if (x in 0..47 && y in 0..47) continue
             if (x < -14 || x > 61 || y < -14 || y > 61) continue
             val h = hasz(x, y) % 7 - 3
-            pt.color = Color.rgb(38 + h, 82 + h * 2, 36 + h)
+            if (shL != null) { pt.shader = shL; pt.color = Color.WHITE } else { pt.shader = null; pt.color = Color.rgb(38 + h, 82 + h * 2, 36 + h) }
             path.reset(); romb(sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 32f * z + 0.7f, 16f * z + 0.4f); cv.drawPath(path, pt)
             poza.add((x + 100) * 1000 + (y + 100))
         }
+        pt.shader = null
         // drogi ubitej ziemi miedzy Ratuszem a budynkami
         val rat = s.bud.values.firstOrNull { it.dr == 0 && it.typ == "ratusz" }
         if (rat != null) {
-            p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 26f * z; p.color = Color.argb(150, 160, 134, 90)
+            p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = 26f * z; if (shZ != null) { p.shader = shZ; p.color = Color.argb(215, 255, 255, 255) } else p.color = Color.argb(150, 160, 134, 90)
             val rx = rat.x + 1.5f; val ry = rat.y + 1.5f
             for (b in s.bud.values) {
                 if (b.dr != 0 || b === rat || !b.gotowy) continue
                 val bx = b.x + b.w / 2f; val by = b.y + b.h / 2f
                 path.reset(); path.moveTo(sxw(rx, ry), syw(rx, ry)); path.lineTo(sxw(bx, by), syw(bx, by)); cv.drawPath(path, p)
             }
-            p.strokeCap = Paint.Cap.BUTT
+            p.strokeCap = Paint.Cap.BUTT; p.shader = null
         }
         // kepki trawy i blyski wody
         p.style = Paint.Style.STROKE; p.strokeWidth = Math.max(1.5f, 1.6f * z)

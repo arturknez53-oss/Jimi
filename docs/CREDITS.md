@@ -4,4 +4,5 @@
 - Model konia: „Horse” autorstwa mirada (ro.me), dołączony do przykładów three.js (`examples/models/gltf/Horse.glb`); wykorzystany jako siatka z klatkami morph. Licencję modelu (prawdopodobnie CC-BY) warto potwierdzić przed publikacją aplikacji.
 - Owca i dzik: siatki „Sheep” i „Pig” z paczki zwierząt Quaternius (kopia w przykładach threejsfundamentals); dzik powstał z modelu świni (nowe kolory, kły, grzywa). Paczka Quaternius jest udostępniana jako CC0 — warto potwierdzić przed publikacją aplikacji.
 - Budynki (dom, ratusz, spichlerz, koszary, wieża): modele „Ultimate Fantasy RTS” Quaternius (CC0, kopia w repozytorium pashaydev/RTS), cztery epoki = First/Second Age poziom 1 i 3; sprite'y renderowane własnym rendererem (tools/gstat.py).
+- Tekstura trawy: „grasslight-big” z przykładów three.js (źródło: OpenGameArt „dark grass”/„backgrounds topdown games”), licencja CC BY 3.0 (autor wg strony OpenGameArt); w grze przetworzona (plamy, piasek, ziemia, kamień, las).
 © Artur Knez
