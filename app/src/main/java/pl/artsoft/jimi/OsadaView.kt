@@ -138,7 +138,7 @@ class OsadaView(c: Context) : View(c) {
         return if (brzeg) mix(c, Color.rgb(150, 200, 225), 0.35f) else c
     }
 
-    private val DRZEWA = arrayOf("d_dab", "d_buk", "d_gruby", "d_sosna", "d_dab", "d_buk_j", "d_swierk", "d_buk", "d_dab_j", "d_sosna2", "d_gruby", "d_gruby_j", "d_mlody", "d_dab")
+    private val DRZEWA = arrayOf("r_a", "r_c", "r_f", "r_d", "r_g", "r_h", "r_cj", "r_e", "r_i", "r_j", "r_k", "r_b", "r_l", "r_m", "r_fj", "r_c", "r_gz", "r_d", "r_hj", "r_k", "r_iz", "r_jj", "r_e", "r_g")
     private val TRAWY = arrayOf("k_trawa1", "k_trawa2", "k_trawa3", "k_trawa4")
     private val KWIATY = arrayOf("k_kw_cz", "k_kw_zo", "k_kw_fi", "k_kw_zo2")
     private val PALMY = arrayOf("d_palma", "d_palma2")
@@ -156,7 +156,7 @@ class OsadaView(c: Context) : View(c) {
         val bm = spr.drzewo(nazwa); val an = spr.drz[nazwa] ?: return
         if (bm == null) return
         val z = zoom * sk
-        cienOwal(cv, cx + 7 * z, cy + 1 * z, 17 * z, 6 * z, 64)
+        cienOwal(cv, cx + 9 * z, cy + 1 * z, 26 * z, 8 * z, 70)
         val l = cx - an.first * z; val t = cy - an.second * z
         cv.drawBitmap(bm, null, RectF(l, t, l + bm.width * z, t + bm.height * z), pb)
     }
@@ -551,7 +551,7 @@ class OsadaView(c: Context) : View(c) {
         when (zz.typ) {
             "drewno" -> {
                 val h = hasz(zz.x, zz.y)
-                val nazwa = if (zz.ile < 34f) "d_mlody" else arrayOf("d_dab", "d_buk", "d_gruby", "d_sosna", "d_buk_j", "d_swierk")[h % 6]
+                val nazwa = if (zz.ile < 34f) "r_mlody" else arrayOf("r_c", "r_f", "r_d", "r_h", "r_e", "r_k")[h % 6]
                 if (zz.ile >= 34f) { val h2 = hasz(zz.y, zz.x); drzewoSprite(cv, DRZEWA[h2 % DRZEWA.size], cx - 14 * z, cy - 6 * z, 0.8f + (h2 / 5 % 4) * 0.06f) }
                 cienOwal(cv, cx + 7 * z, cy + 1 * z, 17 * z, 6 * z, 70)
                 val bm = spr.drzewo(nazwa); val an = spr.drz[nazwa]
