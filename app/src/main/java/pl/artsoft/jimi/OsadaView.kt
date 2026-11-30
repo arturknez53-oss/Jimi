@@ -369,7 +369,7 @@ class OsadaView(c: Context) : View(c) {
             path.lineTo(sxw((gx + t.w).toFloat(), (gy + t.h).toFloat()), syw((gx + t.w).toFloat(), (gy + t.h).toFloat())); path.lineTo(sxw(gx.toFloat(), (gy + t.h).toFloat()), syw(gx.toFloat(), (gy + t.h).toFloat())); path.close()
             cv.drawPath(path, p)
             val sk = if (bt == "kuznia" || bt == "strzelnica") "koszary" else bt
-            val mb = spr.bud[sk + "_e3"]; val bm = spr.budynek(sk + "_e3", false)
+            val sn = if (sk == "farma") "farma_e3" else sk + "_a" + s.era[0].coerceIn(0, 3); val mb = spr.bud[sn]; val bm = spr.budynek(sn, false)
             if (mb != null && bm != null) {
                 val l = sxw(gx.toFloat(), gy.toFloat()) - mb.ax * z; val tp = syw(gx.toFloat(), gy.toFloat()) - mb.ay * z
                 pb.alpha = 150; cv.drawBitmap(bm, null, RectF(l, tp, l + bm.width * z, tp + bm.height * z), pb); pb.alpha = 255
@@ -531,7 +531,7 @@ class OsadaView(c: Context) : View(c) {
         val z = zoom
         val typ = if (b.typ == "kuznia" || b.typ == "strzelnica") "koszary" else b.typ
         val nazwa = if (!b.gotowy) { if (b.postep < 0.33f) "fundament_${b.w}x${b.h}" else if (b.postep < 0.66f) (if (b.typ == "farma") "farma_e1" else typ + "_e1") else (if (b.typ == "farma") "farma_e2" else typ + "_e2") }
-                    else typ + "_e3"
+                    else if (typ == "farma") "farma_e3" else typ + "_a" + s.era[b.dr].coerceIn(0, 3)
         val nz = if (!b.gotowy && b.postep < 0.33f && b.typ == "farma") "farma_e0" else nazwa
         val mb = spr.bud[nz]; val bm = spr.budynek(nz, b.dr == 1)
         val tx = sxw(b.x.toFloat(), b.y.toFloat()); val ty = syw(b.x.toFloat(), b.y.toFloat())
