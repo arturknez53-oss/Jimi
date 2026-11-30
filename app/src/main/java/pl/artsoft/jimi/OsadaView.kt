@@ -226,7 +226,7 @@ class OsadaView(c: Context) : View(c) {
             val c = s.i(x, y)
             if (!s.odk[0][c]) continue
             val t = s.ter[c].toInt(); val h = hasz(x, y) % 7 - 3
-            pt.color = when (t) { 1 -> kolorWody(x, y, s); 2 -> Color.rgb(108 + h, 106 + h, 112 + h); else -> kolorTrawy(x, y) }
+            pt.color = when (t) { 1 -> kolorWody(x, y, s); 2 -> Color.rgb(98 + h, 104 + h, 90 + h); else -> kolorTrawy(x, y) }
             path.reset(); romb(sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 32f * z + 0.7f, 16f * z + 0.4f); cv.drawPath(path, pt)
         }
         // las wokol mapy (dekoracja) - ciemna trawa
@@ -319,7 +319,13 @@ class OsadaView(c: Context) : View(c) {
             9 -> { val a = it.o as FloatArray; if (a[2] == 1f) beczka(cv, a[0], a[1]) else worek(cv, a[0], a[1], if (a[2] == 0f) Color.rgb(214, 196, 150) else Color.rgb(196, 176, 130)) }
             10 -> { val a = it.o as FloatArray; sztandar(cv, a[0], a[1], if (a[2] == 0f) Color.rgb(46, 100, 210) else Color.rgb(200, 56, 52)) }
             1 -> rysujZasob(cv, it.o as OZas, s)
-            2 -> { val c = it.o as Int; val x = c % 48; val y = c / 48; pryzma(cv, sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f), 0.9f, 10f + (hasz(x, y) % 6), Color.rgb(150, 150, 158), Color.rgb(104, 104, 112), Color.rgb(86, 86, 94)) }
+            2 -> {
+                val c = it.o as Int; val x = c % 48; val y = c / 48; val hh = hasz(x, y); val zz2 = zoom
+                val bx = sxw(x + 0.5f, y + 0.5f); val by = syw(x + 0.5f, y + 0.5f)
+                glaz(cv, bx - 8 * zz2, by + 3 * zz2, (11 + hh % 4) * zz2, hh, Color.rgb(176, 176, 184), Color.rgb(96, 96, 106))
+                glaz(cv, bx + 10 * zz2, by + 4 * zz2, (9 + hh / 3 % 4) * zz2, hh + 5, Color.rgb(168, 168, 176), Color.rgb(92, 92, 102))
+                glaz(cv, bx + 1 * zz2, by - 2 * zz2, (15 + hh / 7 % 5) * zz2, hh + 9, Color.rgb(190, 190, 198), Color.rgb(100, 100, 110))
+            }
             3 -> rysujBud(cv, it.o as OBud, s)
             4 -> rysujJedn(cv, it.o as OJedn, s)
             5 -> {
@@ -380,6 +386,41 @@ class OsadaView(c: Context) : View(c) {
         rysujMinimape(cv, s)
     }
 
+    private fun rnd(sd: Int, i: Int): Float = (((sd * 73856093) xor (i * 19349663)) ushr 5 and 255) / 255f
+
+    /** Nieregularny głaz z cieniem, ciemniejszą dolną ścianą i połyskiem. */
+    private fun glaz(cv: Canvas, cx: Float, cy: Float, r: Float, seed: Int, jasny: Int, ciemny: Int) {
+        p.style = Paint.Style.FILL; p.shader = null; p.color = Color.argb(70, 0, 0, 0)
+        rr.set(cx - r * 1.05f, cy - r * 0.3f, cx + r * 1.3f, cy + r * 0.3f); cv.drawOval(rr, p)
+        val mx = cx; val my = cy - r * 0.5f; val n = 9
+        val px = FloatArray(n); val py = FloatArray(n)
+        path.reset()
+        for (i in 0 until n) {
+            val a = (i * 2.0 * Math.PI / n) + rnd(seed, 50) * 0.5
+            val rad = r * (0.78f + 0.3f * rnd(seed, i))
+            px[i] = mx + Math.cos(a).toFloat() * rad
+            py[i] = my + Math.sin(a).toFloat() * rad * 0.74f
+            if (i == 0) path.moveTo(px[i], py[i]) else path.lineTo(px[i], py[i])
+        }
+        path.close()
+        p.shader = android.graphics.LinearGradient(mx - r, my - r * 0.7f, mx + r * 0.8f, my + r * 0.8f, jasny, ciemny, Shader.TileMode.CLAMP)
+        cv.drawPath(path, p); p.shader = null
+        val d = Path()
+        d.moveTo(px[0], py[0]); for (i in 1..4) d.lineTo(px[i], py[i]); d.lineTo(mx - r * 0.1f, my + r * 0.1f); d.close()
+        p.color = Color.argb(60, 0, 0, 0); cv.drawPath(d, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = Math.max(1f, zoom * 1.2f); p.color = Color.argb(80, 0, 0, 0); cv.drawPath(path, p)
+        p.style = Paint.Style.FILL; p.color = Color.argb(85, 255, 255, 255)
+        rr.set(mx - r * 0.6f, my - r * 0.52f, mx - r * 0.05f, my - r * 0.2f); cv.drawOval(rr, p)
+    }
+
+    private fun samorodek(cv: Canvas, x: Float, y: Float, r: Float) {
+        p.style = Paint.Style.FILL
+        p.shader = android.graphics.RadialGradient(x - r * 0.3f, y - r * 0.3f, r * 1.3f, Color.rgb(255, 242, 150), Color.rgb(186, 134, 16), Shader.TileMode.CLAMP)
+        rr.set(x - r, y - r * 0.78f, x + r, y + r * 0.78f); cv.drawOval(rr, p); p.shader = null
+        p.style = Paint.Style.STROKE; p.strokeWidth = Math.max(1f, zoom); p.color = Color.argb(110, 110, 70, 0); cv.drawOval(rr, p)
+        p.style = Paint.Style.FILL; p.color = Color.WHITE; cv.drawCircle(x - r * 0.35f, y - r * 0.35f, Math.max(1f, r * 0.2f), p)
+    }
+
     private fun rysujZasob(cv: Canvas, zz: OZas, s: OSwiat) {
         val z = zoom; val cx = sxw(zz.x + 0.5f, zz.y + 0.5f); val cy = syw(zz.x + 0.5f, zz.y + 0.5f)
         when (zz.typ) {
@@ -392,8 +433,19 @@ class OsadaView(c: Context) : View(c) {
                 if (bm != null && an != null) { val l = cx - an.first * z; val t = cy - an.second * z; cv.drawBitmap(bm, null, RectF(l, t, l + bm.width * z, t + bm.height * z), pb) }
                 else { p.style = Paint.Style.FILL; p.color = Color.rgb(24, 80, 34); cv.drawCircle(cx, cy - 14 * z, 14 * z, p) }
             }
-            "kamien" -> { pryzma(cv, cx - 8 * z, cy, 0.5f, 10f, Color.rgb(190, 190, 198), Color.rgb(130, 130, 138), Color.rgb(104, 104, 112)); pryzma(cv, cx + 9 * z, cy + 3 * z, 0.4f, 7f, Color.rgb(176, 176, 184), Color.rgb(120, 120, 128), Color.rgb(96, 96, 104)) }
-            "zloto" -> pryzma(cv, cx, cy, 0.55f, 9f, Color.rgb(252, 214, 60), Color.rgb(170, 128, 20), Color.rgb(130, 96, 14))
+            "kamien" -> {
+                val h = hasz(zz.x, zz.y)
+                glaz(cv, cx + 1 * z, cy - 5 * z, 9 * z, h, Color.rgb(196, 196, 204), Color.rgb(112, 112, 122))
+                glaz(cv, cx - 9 * z, cy + 1 * z, 11 * z, h + 1, Color.rgb(208, 208, 214), Color.rgb(118, 118, 128))
+                glaz(cv, cx + 9 * z, cy + 3 * z, 8 * z, h + 2, Color.rgb(188, 188, 196), Color.rgb(104, 104, 114))
+            }
+            "zloto" -> {
+                val h = hasz(zz.x, zz.y)
+                glaz(cv, cx - 3 * z, cy - 2 * z, 12 * z, h, Color.rgb(150, 138, 120), Color.rgb(78, 70, 62))
+                samorodek(cv, cx - 7 * z, cy - 9 * z, 4.5f * z); samorodek(cv, cx + 1 * z, cy - 5 * z, 5f * z)
+                samorodek(cv, cx - 4 * z, cy - 1 * z, 3.5f * z); samorodek(cv, cx + 9 * z, cy + 3 * z, 4.5f * z)
+                samorodek(cv, cx + 3 * z, cy + 5 * z, 3.5f * z); samorodek(cv, cx - 12 * z, cy + 4 * z, 3f * z)
+            }
             "jedzenie" -> {
                 p.style = Paint.Style.FILL; p.color = Color.rgb(38, 104, 40); rr.set(cx - 14 * z, cy - 14 * z, cx + 14 * z, cy + 4 * z); cv.drawOval(rr, p)
                 p.color = Color.rgb(210, 40, 70); cv.drawCircle(cx - 6 * z, cy - 8 * z, 3 * z, p); cv.drawCircle(cx + 5 * z, cy - 5 * z, 3 * z, p); cv.drawCircle(cx, cy - 11 * z, 3 * z, p)

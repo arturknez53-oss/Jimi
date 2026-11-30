@@ -1,6 +1,14 @@
 package pl.artsoft.jimi
 
+import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -31,6 +39,7 @@ class UstawieniaActivity : Activity() {
     private lateinit var notatkiAi: Switch
     private lateinit var mikBt: Switch
     private val sluchawkiStatus by lazy { TextView(this) }
+    private val sterStatus by lazy { TextView(this) }
 
     private val TLO = Color.parseColor("#121418")
     private val KAFEL = Color.parseColor("#1E2330")
@@ -87,6 +96,8 @@ class UstawieniaActivity : Activity() {
         wiersz("👂", "Czuwanie przy wyłączonym ekranie", "uprawnienia i bateria") { pokaz("czuwanie") }
         wiersz("🔒", "Prywatność notatek", if (notatkiAi.isChecked) "notatki wysyłane do AI" else "notatki tylko w telefonie") { pokaz("prywatnosc") }
         wiersz("📱", "Aplikacje na telefonie", "nawigacja, muzyka") { pokaz("apki") }
+        val gw = SterowanieModul.GRUPY.count { Ustawienia.sterWl(this, it.id) }
+        wiersz("🎛", "Sterowanie telefonem", "grupy poleceń: $gw z " + SterowanieModul.GRUPY.size + ", uprawnienia") { pokaz("ster") }
         wiersz("ℹ", "O programie", "Wersja " + Wersja.numer(this)) { pokaz("info") }
 
         val zam = TextView(this)
@@ -101,6 +112,20 @@ class UstawieniaActivity : Activity() {
         val d = Mikrofon.urzadzenie(this)
         sluchawkiStatus.text = if (d != null) "🎧  Słuchawki: " + (d.productName?.toString()?.ifBlank { null } ?: "Bluetooth (bez nazwy)") + "\nPodłączone — Jimi użyje ich mikrofonu."
         else "🎧  Nie ma sparowanych słuchawek.\nJimi używa mikrofonu i głośnika telefonu."
+    }
+
+    private fun odswiezSter() {
+        fun ok(b: Boolean) = if (b) "✅" else "⬜"
+        val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val tel = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        sterStatus.text = ok(JimiDostepnosc.dziala() || JimiDostepnosc.wlaczona(this)) + "  Usługa dostępności\n" +
+            ok(JimiPowiadomienia.wlaczony(this)) + "  Dostęp do powiadomień\n" +
+            ok(Settings.System.canWrite(this)) + "  Zmiana ustawień systemu\n" +
+            ok(nm.isNotificationPolicyAccessGranted) + "  Nie przeszkadzać\n" +
+            ok(tel) + "  Kontakty, telefon, odbieranie\n" +
+            ok(JimiDostepnosc.maUprawnienieSecure(this)) + "  Uprawnienie ADB (automatyczne włączanie)"
     }
 
     private fun dostawcyStatus(): String {
@@ -214,6 +239,77 @@ class UstawieniaActivity : Activity() {
             m.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             k.addView(m)
         }
+        // Sterowanie telefonem
+        dzial("ster", "🎛  Sterowanie telefonem") { k ->
+            opis(k, "Jimi steruje telefonem poleceniami głosowymi i pisanymi. Tu włączasz grupy poleceń i nadajesz zgody, których wymaga Android. Wyłączona grupa nie reaguje na polecenia.")
+            sterStatus.textSize = 16f
+            sterStatus.setTextColor(Color.WHITE)
+            sterStatus.setPadding(dp(16), dp(14), dp(16), dp(14))
+            sterStatus.background = tlo(KAFEL)
+            k.addView(sterStatus)
+            odswiezSter()
+            naglowek(k, "Zgody systemowe")
+            przycisk(k, "♿  Usługa dostępności (klikanie, przyciski, przełączniki)") {
+                if (JimiDostepnosc.wlaczAuto(this)) {
+                    Toast.makeText(this, "Usługa włączona.", Toast.LENGTH_SHORT).show(); odswiezSter()
+                } else startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            przycisk(k, "🔔  Dostęp do powiadomień (czytanie powiadomień)") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            przycisk(k, "💡  Zmiana ustawień systemu (jasność, wygaszanie, autoobrót)") {
+                startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
+            }
+            przycisk(k, "🔕  Nie przeszkadzać (tryb cichy)") { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+            przycisk(k, "📞  Kontakty, telefon i odbieranie połączeń") {
+                startActivity(Intent(this, UprawnienieActivity::class.java).putExtra("uprawnienia",
+                    arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.ANSWER_PHONE_CALLS)))
+            }
+            przycisk(k, "🔧  Skopiuj polecenie ADB (automatyczne włączanie usługi)") {
+                val cmd = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+                (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("adb", cmd))
+                Toast.makeText(this, "Skopiowano: $cmd", Toast.LENGTH_LONG).show()
+            }
+            opis(k, "Polecenie ADB jest opcjonalne: po jednorazowym wykonaniu z komputera Jimi sam włącza swoją usługę dostępności (np. po aktualizacji aplikacji), bez klikania w ustawieniach.")
+            naglowek(k, "Grupy poleceń")
+            for (g in SterowanieModul.GRUPY) {
+                val sw = Switch(this)
+                sw.text = g.ikona + "  " + g.nazwa + "\n" + g.opis
+                styl(sw)
+                sw.textSize = 16f
+                sw.isChecked = Ustawienia.sterWl(this, g.id)
+                sw.setOnCheckedChangeListener { _, v -> Ustawienia.ustawSter(this, g.id, v) }
+                val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                lp.topMargin = dp(8)
+                k.addView(sw, lp)
+            }
+            naglowek(k, "Test polecenia")
+            val test = EditText(this)
+            test.hint = "np. jasność na 40 procent"
+            test.setHintTextColor(Color.parseColor("#8A8F98"))
+            test.setTextColor(Color.WHITE)
+            test.textSize = 17f
+            test.setSingleLine(true)
+            k.addView(test)
+            przycisk(k, "▶  Wykonaj polecenie") {
+                val t = test.text.toString().trim()
+                if (t.isNotEmpty()) {
+                    val app = applicationContext
+                    Thread {
+                        val w = try {
+                            Moduly.sprobuj(app, t)
+                        } catch (e: Exception) {
+                            "Błąd: " + e.message
+                        }
+                        runOnUiThread {
+                            android.app.AlertDialog.Builder(this)
+                                .setTitle("Wynik")
+                                .setMessage(w ?: "Żaden moduł lokalny nie rozpoznał polecenia (w czacie poszłoby do AI).")
+                                .setPositiveButton("OK", null).show()
+                        }
+                    }.start()
+                }
+            }
+            przycisk(k, "📋  Lista poleceń sterowania") { Moduly.pokazPrzyklady(this, SterowanieModul) }
+        }
         // Info
         dzial("info", "ℹ  O programie") { k ->
             val t = TextView(this)
@@ -263,6 +359,7 @@ class UstawieniaActivity : Activity() {
             kontener.addView(dzialy["__menu"]!!.widok)
         } else {
             if (id == "mik") odswiezSluchawki()
+            if (id == "ster") odswiezSter()
             val w = dzialy[id]!!.widok
             (w.parent as? ViewGroup)?.removeView(w)
             kontener.addView(w)
@@ -277,6 +374,7 @@ class UstawieniaActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (otwarty == "mik") odswiezSluchawki()
+        if (otwarty == "ster") odswiezSter()
     }
 
     override fun onPause() {

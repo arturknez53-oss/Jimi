@@ -49,6 +49,13 @@ object Ustawienia {
         p(c).edit().putBoolean("mik_bt", v).apply()
     }
 
+    /** Czy grupa poleceń sterowania telefonem (np. "apki", "dostep") jest włączona. Domyślnie tak. */
+    fun sterWl(c: Context, grupa: String): Boolean = p(c).getBoolean("ster_$grupa", true)
+
+    fun ustawSter(c: Context, grupa: String, v: Boolean) {
+        p(c).edit().putBoolean("ster_$grupa", v).apply()
+    }
+
     /** Kolejność: Claude (jeśli jest klucz), Groq, Gemini, OpenRouter, Mistral. Dostawcy bez klucza są pomijani. */
     fun dostawcy(c: Context): List<Dostawca> {
         val lista = ArrayList<Dostawca>()

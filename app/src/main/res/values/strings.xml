@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dostepnosc_opis">Pozwala Jimiemu wykonywać Twoje polecenia na telefonie: przyciski systemu (wstecz, ekran główny), klikanie po nazwie, przewijanie, wpisywanie tekstu, odczyt ekranu i przełączanie kafelków szybkich ustawień. Jimi działa tylko na Twoje polecenie i nie wysyła zawartości ekranu do internetu.</string>
+</resources>

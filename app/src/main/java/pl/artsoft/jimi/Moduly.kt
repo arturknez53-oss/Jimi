@@ -60,6 +60,7 @@ object Moduly {
         CzasModul,
         PogodaModul,
         WiadomosciModul,
+        SterowanieModul,
         TelefonModul,
         KalendarzModul,
         WiedzaModul,

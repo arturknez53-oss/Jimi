@@ -67,12 +67,12 @@ object TelefonModul : Modul {
         return "Otwieram $opis. Android nie pozwala aplikacji przełączać tego samodzielnie."
     }
 
-    private fun brakUprawnien(c: Context): String {
+    internal fun brakUprawnien(c: Context): String {
         c.startActivity(Intent(c, UprawnienieActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return "Potrzebuję uprawnień do kontaktów i telefonu. Zezwól na ekranie i powtórz polecenie."
     }
 
-    private fun ma(c: Context, p: String) = c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+    internal fun ma(c: Context, p: String) = c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
     private fun zgodne(a: String, b: String): Boolean {
         val l = Math.min(a.length, b.length)
@@ -83,7 +83,7 @@ object TelefonModul : Modul {
         return i >= need
     }
 
-    private fun znajdzNumer(c: Context, imie: String): Pair<String, String>? {
+    internal fun znajdzNumer(c: Context, imie: String): Pair<String, String>? {
         val q = Tekst.slowa(imie)
         if (q.isEmpty()) return null
         val k = c.contentResolver.query(
