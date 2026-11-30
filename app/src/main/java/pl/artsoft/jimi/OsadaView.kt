@@ -630,7 +630,7 @@ class OsadaView(c: Context) : View(c) {
             if (praca && (tgx - u.x) * (tgx - u.x) + (tgy - u.y) * (tgy - u.y) > 0.01f) kd = kierunek(tgx - u.x, tgy - u.y)
         }
         kier[u.id] = kd; ost[u.id] = floatArrayOf(u.x, u.y)
-        val baza = if (!wojsko) "rolnik" else if (u.typ == "lucznik") "lucznik" else "wlocznik"
+        val baza = if (!wojsko) "rolnik" else if (u.typ == "lucznik") "lucznik" else if (u.typ == "jezdziec") "jezdziec" else "wlocznik"
         val rusza = u.sciezka.isNotEmpty() || (o != null && ((u.x - o[0]) * (u.x - o[0]) + (u.y - o[1]) * (u.y - o[1]) > 1e-5f))
         var anim = "idle"; var f = 0
         val mu = spr.jed[baza]
@@ -650,7 +650,7 @@ class OsadaView(c: Context) : View(c) {
             val n = mu.anims[anim] ?: 1
             f = if (anim == "attack" || anim == "shoot") { val t = Osada.JEDN[u.typ]!!.tempo; ((1f - u.cd / t).coerceIn(0f, 0.999f) * n).toInt() } else klatka(n, u.id, if (anim == "idle") 220 else 100)
         }
-        val jezdziec = u.typ == "jezdziec"
+        val jezdziec = false
         val skala = if (jezdziec) 1.15f else 1f
         val uy = if (jezdziec) fy - 9 * z else fy
         if (jezdziec) {
