@@ -601,11 +601,19 @@ class OsadaView(c: Context) : View(c) {
             val l = fx - mu.ax * z * skala; val t = uy - mu.ay * z * skala
             rr.set(l, t, l + mu.f * z * skala, t + mu.f * z * skala)
             if (zbieranie) {
-                // schylanie się po jagody / mięso: pochylenie ciała w stronę celu
-                val ph = ((czas + u.id * 211) % 900) / 900f
-                val kat = strona * (10f + 16f * Math.abs(Math.sin(ph * Math.PI)).toFloat())
-                cv.save(); cv.rotate(kat, fx, fy); cv.scale(1f, 1f - 0.07f * Math.sin(ph * Math.PI).toFloat(), fx, fy)
-                cv.drawBitmap(bm, src, rr, pb); cv.restore()
+                // własna animacja: przysiad i schylenie (nogi ściśnięte, tułów obracany w biodrach), podniesienie, pauza
+                val ph = ((czas + u.id * 211) % 1200) / 1200f
+                val b = when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }
+                val k = z * skala; val hip = 45f; val sq = 1f - 0.2f * b
+                val lewo = fx - mu.ax * k; val prawo = lewo + mu.f * k
+                val piv = uy + (hip - mu.ay) * k * sq
+                // nogi
+                src.set(f * mu.f, hip.toInt(), (f + 1) * mu.f, mu.f)
+                rr.set(lewo, piv, prawo, uy + (mu.f - mu.ay) * k * sq); cv.drawBitmap(bm, src, rr, pb)
+                // tułów i głowa
+                src.set(f * mu.f, 0, f * mu.f + 50, hip.toInt() + 2)
+                rr.set(lewo, piv - hip * k, lewo + 50 * k, piv + 2 * k)
+                cv.save(); cv.rotate(strona * (6f + 52f * b), fx, piv); cv.drawBitmap(bm, src, rr, pb); cv.restore()
             } else cv.drawBitmap(bm, src, rr, pb)
             gora = uy - (mu.ay - 22) * z * skala
         } else {
