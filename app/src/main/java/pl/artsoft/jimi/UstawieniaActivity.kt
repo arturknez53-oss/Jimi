@@ -248,6 +248,7 @@ class UstawieniaActivity : Activity() {
             sterStatus.background = tlo(KAFEL)
             k.addView(sterStatus)
             odswiezSter()
+            przycisk(k, "🎛  Otwórz dotykowy panel sterowania") { startActivity(Intent(this, SterowanieActivity::class.java)) }
             naglowek(k, "Zgody systemowe")
             przycisk(k, "♿  Usługa dostępności (klikanie, przyciski, przełączniki)") {
                 if (JimiDostepnosc.wlaczAuto(this)) {

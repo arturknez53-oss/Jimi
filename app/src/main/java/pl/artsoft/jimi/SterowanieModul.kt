@@ -74,6 +74,10 @@ object SterowanieModul : Modul {
         "ile mam miejsca / ile mam RAM / jaki mam telefon / czy mam internet"
     )
 
+    override fun otworz(a: android.app.Activity) {
+        a.startActivity(Intent(a, SterowanieActivity::class.java))
+    }
+
     private val nazwyGrup: Map<String, String> = GRUPY.associate { it.id to it.nazwa }
 
     private fun p(g: String, re: String, f: (Context, Dane) -> String?): Polecenie = Polecenie(Regex(re)) { c, d ->

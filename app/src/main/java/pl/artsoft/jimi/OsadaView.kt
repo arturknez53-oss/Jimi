@@ -320,11 +320,8 @@ class OsadaView(c: Context) : View(c) {
             10 -> { val a = it.o as FloatArray; sztandar(cv, a[0], a[1], if (a[2] == 0f) Color.rgb(46, 100, 210) else Color.rgb(200, 56, 52)) }
             1 -> rysujZasob(cv, it.o as OZas, s)
             2 -> {
-                val c = it.o as Int; val x = c % 48; val y = c / 48; val hh = hasz(x, y); val zz2 = zoom
-                val bx = sxw(x + 0.5f, y + 0.5f); val by = syw(x + 0.5f, y + 0.5f)
-                glaz(cv, bx - 8 * zz2, by + 3 * zz2, (11 + hh % 4) * zz2, hh, Color.rgb(176, 176, 184), Color.rgb(96, 96, 106))
-                glaz(cv, bx + 10 * zz2, by + 4 * zz2, (9 + hh / 3 % 4) * zz2, hh + 5, Color.rgb(168, 168, 176), Color.rgb(92, 92, 102))
-                glaz(cv, bx + 1 * zz2, by - 2 * zz2, (15 + hh / 7 % 5) * zz2, hh + 9, Color.rgb(190, 190, 198), Color.rgb(100, 100, 110))
+                val c = it.o as Int; val x = c % 48; val y = c / 48
+                rysujSkale(cv, sxw(x + 0.5f, y + 0.5f), syw(x + 0.5f, y + 0.5f) + 4 * zoom, 0, hasz(x, y) % 6)
             }
             3 -> rysujBud(cv, it.o as OBud, s)
             4 -> rysujJedn(cv, it.o as OJedn, s)
@@ -386,6 +383,80 @@ class OsadaView(c: Context) : View(c) {
         rysujMinimape(cv, s)
     }
 
+    private val skalaCache = HashMap<Int, Bitmap>()
+    private fun skalaBmp(typ: Int, wr: Int): Bitmap = skalaCache.getOrPut(typ * 100 + wr) { budujSkale(typ, wr) }
+
+    /** Ścięte, kanciaste głazy z cieniowaniem od światła z lewej-góry (typ 0 pole skalne, 1 kamień, 2 złoto). Rysowane raz, potem skalowane. */
+    private fun budujSkale(typ: Int, wr: Int): Bitmap {
+        val w = if (typ == 0) 144 else 96; val hh = if (typ == 0) 112 else 76
+        val rng = java.util.Random((typ * 1000 + wr * 77 + 5).toLong())
+        val n = if (typ == 0) 6 else 4
+        val bx = FloatArray(n); val by = FloatArray(n); val brx = FloatArray(n); val bry = FloatArray(n); val bh = FloatArray(n)
+        val kat = Array(n) { FloatArray(7) }; val rk = Array(n) { FloatArray(7) }
+        for (i in 0 until n) {
+            val ang = rng.nextFloat() * 6.2832f; val rad = rng.nextFloat() * (if (typ == 0) 0.6f else 0.42f)
+            bx[i] = w / 2f + Math.cos(ang.toDouble()).toFloat() * rad * w * 0.45f
+            by[i] = hh * 0.64f + Math.sin(ang.toDouble()).toFloat() * rad * hh * 0.22f
+            brx[i] = w * ((if (typ == 0) 0.12f else 0.17f) + rng.nextFloat() * 0.09f)
+            bry[i] = brx[i] * (0.6f + rng.nextFloat() * 0.2f)
+            bh[i] = brx[i] * (0.7f + rng.nextFloat() * 0.5f)
+            for (k in 0 until 7) { kat[i][k] = k * 0.8976f + rng.nextFloat() * 0.5f; rk[i][k] = 0.82f + rng.nextFloat() * 0.3f }
+        }
+        val h = FloatArray(w * hh); val idx = IntArray(w * hh)
+        for (y in 0 until hh) for (x in 0 until w) {
+            var best = 0f; var bi = -1
+            for (i in 0 until n) {
+                val dx = (x - bx[i]) / brx[i]; val dy = (y - by[i]) / brx[i] / (bry[i] / brx[i])
+                var d = 0f
+                for (k in 0 until 7) { val v = (dx * Math.cos(kat[i][k].toDouble()).toFloat() + dy * Math.sin(kat[i][k].toDouble()).toFloat()) / rk[i][k]; if (v > d) d = v }
+                if (d < 1f) { val hv = bh[i] * Math.pow((1f - d).toDouble(), 0.75).toFloat(); if (hv > best) { best = hv; bi = i } }
+            }
+            h[y * w + x] = best; idx[y * w + x] = bi
+        }
+        val bm = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888)
+        val lx = -0.5f; val ly = -0.6f; val lz = 0.62f
+        val baza = if (typ == 2) intArrayOf(128, 114, 96) else intArrayOf(158, 158, 166)
+        for (y in 1 until hh - 1) for (x in 1 until w - 1) {
+            val c = y * w + x; val hv = h[c]
+            if (hv <= 0f) continue
+            val gx = (h[c + 1] - h[c - 1]) / 2f; val gy = (h[c + w] - h[c - w]) / 2f
+            val nl = Math.sqrt((gx * gx + gy * gy + 1f).toDouble()).toFloat()
+            var sh = ((-gx * lx - gy * ly + lz) / nl).coerceIn(0f, 1.2f)
+            val hs = (x * 73856093 xor y * 19349663) ushr 4 and 255
+            val ns = 1f + ((hs / 255f) - 0.5f) * 0.16f
+            val ao = 0.62f + 0.38f * Math.min(1f, hv / 9f)
+            val f = (0.34f + 0.78f * sh) * ns * ao
+            val tint = if (idx[c] >= 0) (idx[c] % 3 - 1) * 5 else 0
+            val r = ((baza[0] + tint) * f).toInt().coerceIn(0, 255); val g = ((baza[1] + tint) * f).toInt().coerceIn(0, 255); val b = ((baza[2] + tint + 2) * f).toInt().coerceIn(0, 255)
+            val al = Math.min(255, (hv * 70f).toInt())
+            bm.setPixel(x, y, Color.argb(al, r, g, b))
+        }
+        if (typ == 2) {
+            val cv2 = Canvas(bm); val pg = Paint(Paint.ANTI_ALIAS_FLAG)
+            for (i in 0 until 9) {
+                var tx = 0; var ty = 0; var ok = false
+                for (t in 0 until 30) { tx = (w * 0.2f + rng.nextFloat() * w * 0.6f).toInt(); ty = (hh * 0.3f + rng.nextFloat() * hh * 0.55f).toInt(); if (h[ty * w + tx] > 3f) { ok = true; break } }
+                if (!ok) continue
+                val r = 4.5f + rng.nextFloat() * 4f
+                pg.style = Paint.Style.FILL
+                pg.shader = RadialGradient(tx - r * 0.35f, ty - r * 0.35f, r * 1.4f, Color.rgb(255, 244, 160), Color.rgb(184, 130, 14), Shader.TileMode.CLAMP)
+                cv2.drawOval(RectF(tx - r, ty - r * 0.8f, tx + r, ty + r * 0.8f), pg); pg.shader = null
+                pg.style = Paint.Style.STROKE; pg.strokeWidth = 1f; pg.color = Color.argb(140, 96, 60, 0)
+                cv2.drawOval(RectF(tx - r, ty - r * 0.8f, tx + r, ty + r * 0.8f), pg)
+                pg.style = Paint.Style.FILL; pg.color = Color.WHITE; cv2.drawCircle(tx - r * 0.35f, ty - r * 0.4f, 1.3f, pg)
+            }
+        }
+        return bm
+    }
+
+    private fun rysujSkale(cv: Canvas, bx: Float, by: Float, typ: Int, wr: Int) {
+        val bm = skalaBmp(typ, wr)
+        val k = zoom * 0.5f; val w = bm.width * k; val hh = bm.height * k
+        cienOwal(cv, bx + 4 * zoom, by + 3 * zoom, w * 0.32f, w * 0.1f, 70)
+        rr.set(bx - w / 2f, by - hh * 0.64f, bx + w / 2f, by - hh * 0.64f + hh)
+        cv.drawBitmap(bm, null, rr, pb)
+    }
+
     private fun rnd(sd: Int, i: Int): Float = (((sd * 73856093) xor (i * 19349663)) ushr 5 and 255) / 255f
 
     /** Nieregularny głaz z cieniem, ciemniejszą dolną ścianą i połyskiem. */
@@ -433,19 +504,8 @@ class OsadaView(c: Context) : View(c) {
                 if (bm != null && an != null) { val l = cx - an.first * z; val t = cy - an.second * z; cv.drawBitmap(bm, null, RectF(l, t, l + bm.width * z, t + bm.height * z), pb) }
                 else { p.style = Paint.Style.FILL; p.color = Color.rgb(24, 80, 34); cv.drawCircle(cx, cy - 14 * z, 14 * z, p) }
             }
-            "kamien" -> {
-                val h = hasz(zz.x, zz.y)
-                glaz(cv, cx + 1 * z, cy - 5 * z, 9 * z, h, Color.rgb(196, 196, 204), Color.rgb(112, 112, 122))
-                glaz(cv, cx - 9 * z, cy + 1 * z, 11 * z, h + 1, Color.rgb(208, 208, 214), Color.rgb(118, 118, 128))
-                glaz(cv, cx + 9 * z, cy + 3 * z, 8 * z, h + 2, Color.rgb(188, 188, 196), Color.rgb(104, 104, 114))
-            }
-            "zloto" -> {
-                val h = hasz(zz.x, zz.y)
-                glaz(cv, cx - 3 * z, cy - 2 * z, 12 * z, h, Color.rgb(150, 138, 120), Color.rgb(78, 70, 62))
-                samorodek(cv, cx - 7 * z, cy - 9 * z, 4.5f * z); samorodek(cv, cx + 1 * z, cy - 5 * z, 5f * z)
-                samorodek(cv, cx - 4 * z, cy - 1 * z, 3.5f * z); samorodek(cv, cx + 9 * z, cy + 3 * z, 4.5f * z)
-                samorodek(cv, cx + 3 * z, cy + 5 * z, 3.5f * z); samorodek(cv, cx - 12 * z, cy + 4 * z, 3f * z)
-            }
+            "kamien" -> rysujSkale(cv, cx, cy + 2 * z, 1, hasz(zz.x, zz.y) % 5)
+            "zloto" -> rysujSkale(cv, cx, cy + 2 * z, 2, hasz(zz.x, zz.y) % 5)
             "jedzenie" -> {
                 p.style = Paint.Style.FILL; p.color = Color.rgb(38, 104, 40); rr.set(cx - 14 * z, cy - 14 * z, cx + 14 * z, cy + 4 * z); cv.drawOval(rr, p)
                 p.color = Color.rgb(210, 40, 70); cv.drawCircle(cx - 6 * z, cy - 8 * z, 3 * z, p); cv.drawCircle(cx + 5 * z, cy - 5 * z, 3 * z, p); cv.drawCircle(cx, cy - 11 * z, 3 * z, p)

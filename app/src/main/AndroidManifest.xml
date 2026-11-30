@@ -112,6 +112,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".SterowanieActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".KomendyActivity"
             android:exported="false" />
 
