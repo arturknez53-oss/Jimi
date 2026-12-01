@@ -217,6 +217,21 @@ class UstawieniaActivity : Activity() {
             val lpw = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lpw.topMargin = dp(10)
             k.addView(wl, lpw)
+            val auto = Switch(this)
+            auto.text = "Uruchamiaj Jimiego ze startem telefonu (po restarcie otworzy się sam i wznowi nasłuch)"
+            styl(auto)
+            auto.textSize = 16f
+            auto.isChecked = Ustawienia.pobierz(this, "autostart", "1") == "1"
+            auto.setOnCheckedChangeListener { _, v ->
+                Ustawienia.zapisz(this, "autostart", if (v) "1" else "0")
+                if (v && !android.provider.Settings.canDrawOverlays(this)) {
+                    android.widget.Toast.makeText(this, "Włącz Jimiemu „Wyświetlaj nad innymi aplikacjami”, bez tego Android nie pozwoli otworzyć się po restarcie.", android.widget.Toast.LENGTH_LONG).show()
+                    try { startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (e: Exception) { }
+                }
+            }
+            val lpa = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lpa.topMargin = dp(10)
+            k.addView(auto, lpa)
             przycisk(k, "🔍  Sprawdź, czy system usypia Jimiego") {
                 val t = Uspienie.raport(this)
                 android.app.AlertDialog.Builder(this).setTitle("Uśpienie i bateria").setMessage(t)
