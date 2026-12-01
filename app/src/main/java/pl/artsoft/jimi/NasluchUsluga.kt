@@ -34,7 +34,11 @@ class NasluchUsluga : Service() {
         /** Czy okno Jimiego jest na ekranie (wtedy nasłuch prowadzi MainActivity). */
         @Volatile var appWidoczna = false
 
+        /** Chwila ostatniego startForegroundService: stopService przed startForeground() kończy się awarią systemu. */
+        @Volatile private var startMs = 0L
+
         fun start(c: Context) {
+            startMs = System.currentTimeMillis()
             try {
                 val i = Intent(c, NasluchUsluga::class.java)
                 if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
@@ -46,6 +50,7 @@ class NasluchUsluga : Service() {
 
         /** Start z tła (strażnik, restart telefonu). Zwraca false, gdy Android odmówił. */
         fun startZeStrazy(c: Context): Boolean {
+            startMs = System.currentTimeMillis()
             return try {
                 val i = Intent(c, NasluchUsluga::class.java)
                 if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
@@ -57,7 +62,12 @@ class NasluchUsluga : Service() {
         }
 
         fun stop(c: Context) {
-            try { c.stopService(Intent(c, NasluchUsluga::class.java)) } catch (e: Exception) { }
+            // usługa jest dopiero uruchamiana (nie zdążyła wywołać startForeground): zatrzymujemy ją chwilę później
+            val swiezy = !zyje && System.currentTimeMillis() - startMs < 6000
+            val zatrzymaj = Runnable {
+                try { c.stopService(Intent(c, NasluchUsluga::class.java)) } catch (e: Exception) { }
+            }
+            if (swiezy) Handler(Looper.getMainLooper()).postDelayed(zatrzymaj, 2500) else zatrzymaj.run()
         }
     }
 
