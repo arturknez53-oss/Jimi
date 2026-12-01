@@ -4,7 +4,7 @@ import android.content.Context
 import java.util.zip.GZIPInputStream
 
 /**
- * Wbudowana instrukcja serwisowa Suzuki Grand Vitara II (angielska, ok. 6900 stron) w assets/podrecznik.
+ * Wbudowana instrukcja serwisowa Suzuki Grand Vitara II JB420 2.0 benzyna (angielska) w assets/podrecznik.
  * Przy pytaniu o samochód: AI podaje angielskie słowa kluczowe, tu szukamy najlepszych stron (ważone rzadkością słowa)
  * i dokładamy je do polecenia systemowego. Działa bez pobierania. © Artur Knez
  */
@@ -14,7 +14,6 @@ object Podrecznik {
     private val zrodla = listOf(
         Zrodlo("a_64J00.gz", "Service Manual Grand Vitara JB416/JB420 (99500-64J00)"),
         Zrodlo("b_64J10.gz", "Service Manual Grand Vitara JB416/JB420, wydanie uzupełnione (99500-64J10)"),
-        Zrodlo("c_66J00.gz", "Service Manual Grand Vitara JB627 (99500-66J00)"),
         Zrodlo("d_esp.gz", "Suplement ESP (99501-64J00)")
     )
 
