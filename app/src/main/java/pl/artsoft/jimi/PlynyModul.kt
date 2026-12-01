@@ -74,11 +74,12 @@ object PlynyModul : Modul {
         budowa = true
         Thread {
             var dodane = 0
+            var bledy = 0
             try {
                 for (m in POPULARNE) {
                     val k = kluczBazy(m)
                     if (cache(c).optString(k).contains("Filtron")) continue
-                    val dost = Ustawienia.dostawcy(c).sortedBy { if (it.typ == Dostawca.Typ.GEMINI) 0 else 1 }
+                    val dost = Ustawienia.dostawcy(c).filter { it.typ == Dostawca.Typ.GEMINI }   // tylko Gemini: baza nie zjada limitów Groq i OpenRouter
                     if (dost.isEmpty()) break
                     val polecenie = "Dobierz WSZYSTKIE oleje i płyny eksploatacyjne dla: $m (wersja europejska). Korzystaj z wyszukiwania, w pierwszej kolejności z rekomendacji selektorów TotalEnergies i Mobil, potem z instrukcji producenta. Nie zgaduj. " +
                         "Pozycje: olej silnikowy (lepkość, norma, ilość z filtrem), olej skrzyni, przekładnia rozdzielcza/most/reduktor (jeśli jest), płyn chłodniczy, hamulcowy, wspomagania, sprzęgła. Przy niepewnej pozycji napisz: do sprawdzenia w instrukcji. " +
@@ -88,7 +89,7 @@ object PlynyModul : Modul {
                         if (w.isNotEmpty() && !w.endsWith("?") && w.length > 60 && w.contains("Filtron")) {
                             val ca = cache(c); ca.put(k, "$m (najczęstsza wersja):\n$w"); plik(c).writeText(ca.toString()); dodane++
                         }
-                    } catch (e: Exception) { }
+                    } catch (e: Exception) { if (++bledy >= 5) break }
                     Thread.sleep(4000)   // oszczędzamy limit darmowego klucza
                 }
             } finally { budowa = false }
