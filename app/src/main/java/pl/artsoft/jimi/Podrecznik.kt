@@ -15,8 +15,7 @@ object Podrecznik {
         Zrodlo("a_64J00.gz", "Service Manual Grand Vitara JB416/JB420 (99500-64J00)"),
         Zrodlo("b_64J10.gz", "Service Manual Grand Vitara JB416/JB420, wydanie uzupełnione (99500-64J10)"),
         Zrodlo("c_66J00.gz", "Service Manual Grand Vitara JB627 (99500-66J00)"),
-        Zrodlo("d_esp.gz", "Suplement ESP (99501-64J00)"),
-        Zrodlo("e_f9q.gz", "Suplement silnik F9Q diesel JB419 (99501-67J00)")
+        Zrodlo("d_esp.gz", "Suplement ESP (99501-64J00)")
     )
 
     private val AUTO = Regex("\\b(suzuki|vitar\\w*|grand|samochod\\w*|auto|autem|silnik\\w*|olej\\w*|hamulc\\w*|klock\\w*|tarcz\\w*|zawieszen\\w*|amortyzator\\w*|skrzyni\\w*|sprzegl\\w*|rozrzad\\w*|filtr\\w*|swiec\\w*|akumulator\\w*|kontrolk\\w*|bezpiecznik\\w*|dokrecani\\w*|naped\\w*|reduktor\\w*|plyn\\w*|chlodnic\\w*|wtrysk\\w*|alternator\\w*|rozrusznik\\w*|opon\\w*|geometri\\w*|klimatyzac\\w*|instrukcj\\w*|serwis\\w*|usterk\\w*|czujnik\\w*|sonda|lambda|katalizator\\w*|dpf|turbo\\w*|pasek|paska|paski|rozrzadu|ucho|uszczelk\\w*|p0\\d{3})\\b")
