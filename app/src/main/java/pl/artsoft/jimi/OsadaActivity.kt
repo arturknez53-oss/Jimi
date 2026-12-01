@@ -10,6 +10,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -48,10 +51,76 @@ class OsadaActivity : Activity() {
             }
             ostatni = now
             odswiez()
+            if (panel) oznaczPanel()
             widok.invalidate()
             } catch (e: Throwable) { JimiApp.zapiszBlad(this@OsadaActivity, e); pauza = true; komunikat = "Błąd: " + e.javaClass.simpleName + " " + (e.message ?: ""); komT = System.currentTimeMillis() + 60000 }
             h.postDelayed(this, 50)
         }
+    }
+
+
+    // ------------------------------------------------------------ pad (Xbox One S i inne)
+    private var panel = false
+    private var panRz = 0
+    private var panKol = 0
+    private var hatX = 0
+    private var hatY = 0
+
+    private fun wierszPanelu() = if (panRz == 0) wiersz1 else wiersz2
+
+    private fun oznaczPanel() {
+        for (w in arrayOf(wiersz1, wiersz2)) for (i in 0 until w.childCount) w.getChildAt(i).foreground = null
+        if (!panel) return
+        var w = wierszPanelu()
+        if (w.childCount == 0) { panRz = 0; w = wiersz1 }
+        if (w.childCount == 0) return
+        panKol = panKol.coerceIn(0, w.childCount - 1)
+        val v = w.getChildAt(panKol)
+        v.foreground = android.graphics.drawable.ColorDrawable(0x77FFEB3B)
+        (if (panRz == 0) hs1 else hs2).smoothScrollTo(Math.max(0, v.left - dp(40)), 0)
+    }
+
+    private fun padKlawisz(kod: Int): Boolean {
+        if (kod == KeyEvent.KEYCODE_BUTTON_START) { menu(); return true }
+        if (kod == KeyEvent.KEYCODE_BUTTON_Y) {
+            panel = !panel; panRz = 0; panKol = 0
+            komunikat = if (panel) "Panel: strzałki wybierają, A klika, B/Y wyjście." else "Mapa: lewy drążek = kursor, A = dotknij."; komT = System.currentTimeMillis()
+            oznaczPanel(); return true
+        }
+        if (!panel) return widok.padKlawisz(kod)
+        when (kod) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> panKol--
+            KeyEvent.KEYCODE_DPAD_RIGHT -> panKol++
+            KeyEvent.KEYCODE_DPAD_UP -> { panRz = 0; panKol = panKol.coerceAtMost(wiersz1.childCount - 1) }
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (wiersz2.childCount > 0) { panRz = 1; panKol = panKol.coerceAtMost(wiersz2.childCount - 1) }
+            KeyEvent.KEYCODE_BUTTON_A -> { val w = wierszPanelu(); if (panKol in 0 until w.childCount) w.getChildAt(panKol).performClick() }
+            KeyEvent.KEYCODE_BUTTON_B -> panel = false
+            else -> return false
+        }
+        oznaczPanel(); return true
+    }
+
+    private fun jestPad(src: Int) = (src and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
+        (src and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK || (src and InputDevice.SOURCE_DPAD) == InputDevice.SOURCE_DPAD
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (jestPad(e.source) && e.keyCode != KeyEvent.KEYCODE_BACK) {
+            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && padKlawisz(e.keyCode)) return true
+            if (e.action == KeyEvent.ACTION_UP && e.keyCode in intArrayOf(96, 97, 99, 100, 102, 103, 108, 109, 19, 20, 21, 22)) return true
+        }
+        return super.dispatchKeyEvent(e)
+    }
+
+    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
+        if ((e.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK && e.action == MotionEvent.ACTION_MOVE) {
+            // krzyżak jako oś (część padów nie wysyła go jako klawisze)
+            val hx = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_X)); val hy = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_Y))
+            if (hx != hatX) { hatX = hx; if (hx < 0) padKlawisz(KeyEvent.KEYCODE_DPAD_LEFT) else if (hx > 0) padKlawisz(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            if (hy != hatY) { hatY = hy; if (hy < 0) padKlawisz(KeyEvent.KEYCODE_DPAD_UP) else if (hy > 0) padKlawisz(KeyEvent.KEYCODE_DPAD_DOWN) }
+            if (!panel) widok.padOs(e)
+            return true
+        }
+        return super.dispatchGenericMotionEvent(e)
     }
 
     private fun dp(x: Int) = (x * resources.displayMetrics.density).toInt()

@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 
@@ -962,6 +963,102 @@ class OsadaView(c: Context) : View(c) {
         return x in 0f..48f && y in 0f..48f
     }
 
+
+    // ------------------------------------------------------------ pad (Xbox One S i inne)
+    var padAktywny = false
+    private var kx = -1f; private var ky = -1f
+    private var pLx = 0f; private var pLy = 0f; private var pRx = 0f; private var pRy = 0f; private var pLt = 0f; private var pRt = 0f
+    private var padT = 0L
+    private var padBiegnie = false
+
+    private fun mart(v: Float) = if (Math.abs(v) < 0.2f) 0f else v
+
+    private fun kursorSrodek() { kx = width / 2f; ky = height / 2f }
+
+    private val padTick = object : Runnable {
+        override fun run() {
+            val now = System.nanoTime(); val dt = ((now - padT) / 1e9f).coerceIn(0f, 0.05f); padT = now
+            if (kx < 0f) kursorSrodek()
+            if (pLx != 0f || pLy != 0f) {
+                kx = (kx + pLx * 650f * d * dt).coerceIn(0f, width - 1f); ky = (ky + pLy * 650f * d * dt).coerceIn(0f, height - 1f)
+                val m = 36f * d; val vv = 520f * d * dt
+                if (kx < m && pLx < 0f) ox += vv * -pLx
+                if (kx > width - m && pLx > 0f) ox -= vv * pLx
+                if (ky < m && pLy < 0f) oy += vv * -pLy
+                if (ky > height - m && pLy > 0f) oy -= vv * pLy
+            }
+            if (pRx != 0f || pRy != 0f) { ox -= pRx * 700f * d * dt; oy -= pRy * 700f * d * dt }
+            val zz = pRt - pLt
+            if (zz != 0f) zoomWokol(zoom * (1f + zz * 1.4f * dt))
+            ogranicz(); invalidate()
+            if (pLx != 0f || pLy != 0f || pRx != 0f || pRy != 0f || zz != 0f) postOnAnimation(this) else padBiegnie = false
+        }
+    }
+
+    private fun zoomWokol(nowy: Float) {
+        val wxx = wx(kx, ky); val wyy = wy(kx, ky)
+        zoom = nowy.coerceIn(0.6f, 2.6f)
+        ox = kx - (wxx - wyy) * 32f * zoom; oy = ky - (wxx + wyy) * 16f * zoom
+    }
+
+    /** Drążki i spusty: lewy = kursor, prawy = przesuwanie mapy, LT/RT = zoom. Zwraca true, gdy zdarzenie było z pada. */
+    fun padOs(e: MotionEvent): Boolean {
+        pLx = mart(e.getAxisValue(MotionEvent.AXIS_X)); pLy = mart(e.getAxisValue(MotionEvent.AXIS_Y))
+        pRx = mart(e.getAxisValue(MotionEvent.AXIS_Z)); pRy = mart(e.getAxisValue(MotionEvent.AXIS_RZ))
+        pLt = mart(Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)))
+        pRt = mart(Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS)))
+        if (pLx != 0f || pLy != 0f || pRx != 0f || pRy != 0f || pLt != 0f || pRt != 0f) {
+            padAktywny = true
+            if (!padBiegnie) { padBiegnie = true; padT = System.nanoTime(); postOnAnimation(padTick) }
+        }
+        return true
+    }
+
+    private fun wlasne() = (sw?.jedn?.values ?: emptyList<OJedn>()).filter { it.dr == 0 }.sortedBy { it.id }
+
+    /** Przyciski pada na mapie. Zwraca true, gdy obsłużono. */
+    fun padKlawisz(kod: Int): Boolean {
+        val s = sw ?: return false
+        padAktywny = true
+        if (kx < 0f) kursorSrodek()
+        when (kod) {
+            KeyEvent.KEYCODE_BUTTON_A -> tap(kx, ky)
+            KeyEvent.KEYCODE_BUTTON_B -> { ids.clear(); budWybr = 0; budowa = null; duchX = -1; trybRamka = false; naZmiana() }
+            KeyEvent.KEYCODE_BUTTON_X -> { dx0 = kx; dy0 = ky; ruszono = false; dwa = false; dlugi = false; boxDlugi = false; dlugoNacisniety() }
+            KeyEvent.KEYCODE_BUTTON_L1 -> zoomWokol(zoom / 1.2f)
+            KeyEvent.KEYCODE_BUTTON_R1 -> zoomWokol(zoom * 1.2f)
+            KeyEvent.KEYCODE_BUTTON_SELECT -> {
+                ids.clear(); budWybr = 0
+                for (u in wlasne()) if (sxw(u.x, u.y) in 0f..width.toFloat() && syw(u.x, u.y) in 0f..height.toFloat()) ids.add(u.id)
+                naKomunikat("Zaznaczono: " + ids.size); naZmiana()
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                val l = wlasne(); if (l.isEmpty()) return true
+                val cur = ids.singleOrNull(); val i = l.indexOfFirst { it.id == cur }
+                val n = if (kod == KeyEvent.KEYCODE_DPAD_RIGHT) (i + 1) % l.size else (if (i <= 0) l.size - 1 else i - 1)
+                val u = l[n]; ids.clear(); ids.add(u.id); budWybr = 0; budowa = null; centruj(u.x, u.y); kursorSrodek(); naZmiana()
+            }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                val l = s.bud.values.filter { it.dr == 0 }.sortedBy { it.id }; if (l.isEmpty()) return true
+                val i = l.indexOfFirst { it.id == budWybr }
+                val n = if (kod == KeyEvent.KEYCODE_DPAD_DOWN) (i + 1) % l.size else (if (i <= 0) l.size - 1 else i - 1)
+                val b = l[n]; ids.clear(); budWybr = b.id; budowa = null; centruj(b.x + b.t.w / 2f, b.y + b.t.h / 2f); kursorSrodek(); naZmiana()
+            }
+            else -> return false
+        }
+        invalidate(); return true
+    }
+
+    override fun onDrawForeground(cv: Canvas) {
+        super.onDrawForeground(cv)
+        if (!padAktywny || kx < 0f) return
+        val r = 13f * d
+        p.style = Paint.Style.STROKE; p.strokeWidth = 5f * d; p.color = Color.BLACK
+        cv.drawCircle(kx, ky, r, p); cv.drawLine(kx - r * 1.6f, ky, kx + r * 1.6f, ky, p); cv.drawLine(kx, ky - r * 1.6f, kx, ky + r * 1.6f, p)
+        p.strokeWidth = 2.5f * d; p.color = Color.WHITE
+        cv.drawCircle(kx, ky, r, p); cv.drawLine(kx - r * 1.6f, ky, kx + r * 1.6f, ky, p); cv.drawLine(kx, ky - r * 1.6f, kx, ky + r * 1.6f, p)
+    }
+
     // ------------------------------------------------------------ dotyk
     private fun dlugoNacisniety() {
         val s = sw ?: return
@@ -986,6 +1083,7 @@ class OsadaView(c: Context) : View(c) {
         sw ?: return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                padAktywny = false
                 dx0 = e.x; dy0 = e.y; ruszono = false; dwa = false; dlugi = false; boxDlugi = false; rx0 = e.x; ry0 = e.y; rx1 = e.x; ry1 = e.y
                 uchwyt.postDelayed(dlugiAkcja, 480)
             }
