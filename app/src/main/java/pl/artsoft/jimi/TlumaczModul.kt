@@ -74,7 +74,7 @@ object TlumaczModul : Modul {
         Polecenie(Regex("^(?:jimi )?naucz sie (?:jezyka )?angiel\\w*$")) { c, _ ->
             if (Ustawienia.dostawcy(c).isEmpty()) return@Polecenie "Do nauki potrzebny jest klucz API (⚙)."
             ustawTryb(c, "en")
-            "Zaczynamy. Od teraz rozmawiam z tobą po angielsku, z polskim tłumaczeniem. " +
+            "Uczę się angielskiego. Od teraz rozmawiam z tobą po angielsku, z polskim tłumaczeniem. " +
                 "Zapytaj: jak jest po angielsku i twój tekst. Żeby wrócić, powiedz: wróć do polskiego."
         },
         Polecenie(Regex("^(?:jimi )?(?:wroc do polskiego|mow po polsku|koniec nauki|zakoncz nauke|rozmawiajmy po polsku)$")) { c, _ ->

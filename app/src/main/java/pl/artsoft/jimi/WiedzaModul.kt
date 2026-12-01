@@ -121,6 +121,8 @@ object WiedzaModul : Modul {
 
     /** „Naucz się X”: pobiera kilka pełnych artykułów (pl + en) o temacie i zapisuje je jako wiedzę dziedzinową. */
     private fun uczDziedziny(c: Context, temat: String): String {
+        // od razu potwierdzamy głosem, nauka (pobieranie) trwa kilka sekund
+        Mowa.powiedz(c, "Uczę się $temat", java.util.Locale("pl", "PL"))
         val frag = JSONArray()
         var znaki = 0
         try {
