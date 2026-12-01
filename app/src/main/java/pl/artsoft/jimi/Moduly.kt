@@ -55,6 +55,8 @@ object Moduly {
         AutostartModul,
         ZegarekModul,
         ObrazModul,
+        YtModul,
+        Mp3Modul,
         PrzegladarkaModul,
         OdtwarzaczMediaModul,
         PlynyModul,

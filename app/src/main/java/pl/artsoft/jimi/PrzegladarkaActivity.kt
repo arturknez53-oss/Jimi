@@ -116,6 +116,8 @@ class PrzegladarkaActivity : Activity() {
     private fun otworz(u: Uri) {
         tytul.text = "Wczytuję…"
         Thread {
+            val internet = u.scheme == "http" || u.scheme == "https"
+            if (internet) Postep.start("plik", "Pobieram plik")
             try {
                 val tmp = File(cacheDir, "przegladarka.bin")
                 if (u.scheme == "http" || u.scheme == "https") URL(u.toString()).openStream().use { i -> tmp.outputStream().use { i.copyTo(it) } }
@@ -134,6 +136,7 @@ class PrzegladarkaActivity : Activity() {
                     }
                 }
             } catch (e: Exception) { runOnUiThread { tytul.text = "Nie udało się otworzyć: " + (e.message ?: "błąd") } }
+            finally { Postep.koniec("plik") }
         }.start()
     }
 

@@ -99,10 +99,12 @@ object PlynyModul : Modul {
             var bledy = 0
             var przerwane = ""
             postepGotowe = 0
+            Postep.start("baza", "Budowa bazy olejów", POPULARNE.size)
             try {
                 for (m in POPULARNE) {
                     val k = kluczBazy(m)
                     postepAktualne = m
+                    Postep.ustaw("baza", postepGotowe, -1, m)
                     if (cache(c).optString(k).contains("Filtron")) { postepGotowe++; continue }
                     pasek(c, "Teraz: $m", false)
                     val dost = Ustawienia.dostawcy(c).filter { it.typ == Dostawca.Typ.GEMINI }   // tylko Gemini: baza nie zjada limitów Groq i OpenRouter
@@ -119,7 +121,7 @@ object PlynyModul : Modul {
                     postepGotowe++
                     Thread.sleep(4000)   // oszczędzamy limit darmowego klucza
                 }
-            } finally { budowa = false; postepAktualne = "" }
+            } finally { budowa = false; postepAktualne = ""; Postep.koniec("baza") }
             val koniec = if (przerwane.isEmpty()) "Gotowe. Dodano $dodane aut." else "Przerwano: $przerwane. Powiedz „zbuduj bazę olejów”, by dokończyć."
             pasek(c, koniec, true)
             try { Mowa.powiedz(c, if (przerwane.isEmpty()) "Baza olejów gotowa. Dodałem $dodane aut." else "Budowa bazy olejów przerwana. $przerwane.") } catch (e: Exception) { }

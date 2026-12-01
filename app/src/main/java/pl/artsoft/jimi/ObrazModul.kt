@@ -57,7 +57,7 @@ object ObrazModul : Modul {
     }
 
     override val polecenia: List<Polecenie> = listOf(
-        Polecenie(Regex("^(?:jimi )?(?:pokaz|wyswietl|znajdz|wyszukaj|daj|wstaw) (?:mi )?(?:zdjecie|zdjecia|obraz|obrazek|fotke|fotografie|grafike|rysunek|foto) (?!z telefonu|z galerii)(.{2,})$")) { _, d ->
+        Polecenie(Regex("^(?:jimi )?(?:pokaz|wyswietl|znajdz|wyszukaj|daj|wstaw) (?:mi )?(?:zdjecie|zdjecia|obraz|obrazek|fotke|fotografie|grafike|rysunek|foto) (?!z telefonu|z galerii|https?)(.{2,})$")) { _, d ->
             val temat = d.reszta(1).trim()
             val r = try { szukaj("pl", temat) ?: szukaj("en", temat) } catch (e: Exception) { null }
                 ?: return@Polecenie "Nie znalazłem zdjęcia: $temat."

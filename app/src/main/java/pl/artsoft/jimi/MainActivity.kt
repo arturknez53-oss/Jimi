@@ -272,6 +272,93 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private val widokiWeb = ArrayList<android.webkit.WebView>()
+
+    /** Film z YouTube w czacie: oficjalny odtwarzacz osadzony; podpis otwiera film w aplikacji YouTube. */
+    @android.annotation.SuppressLint("SetJavaScriptEnabled")
+    private fun dodajFilm(f: YtModul.Film) {
+        val wv = android.webkit.WebView(this)
+        wv.settings.javaScriptEnabled = true
+        wv.settings.mediaPlaybackRequiresUserGesture = true
+        wv.setBackgroundColor(Color.BLACK)
+        wv.webChromeClient = android.webkit.WebChromeClient()
+        val szer = (resources.displayMetrics.widthPixels * 0.92).toInt()
+        val lp = LinearLayout.LayoutParams(szer, szer * 9 / 16)
+        lp.topMargin = dp(6); lp.gravity = Gravity.START
+        lista.addView(wv, lp)
+        widokiWeb.add(wv)
+        val html = "<html><body style='margin:0;background:#000'><iframe width='100%' height='100%' style='border:0' " +
+            "src='https://www.youtube.com/embed/${f.id}?playsinline=1&rel=0' allow='accelerometer; autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe></body></html>"
+        wv.loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "utf-8", null)
+        val t = TextView(this)
+        t.text = "▶ " + f.tytul + " (YouTube) · stuknij, by otworzyć w aplikacji"
+        t.textSize = 13f; t.setTextColor(Color.parseColor("#8AB4F8")); t.setPadding(dp(6), dp(2), dp(6), 0)
+        t.setOnClickListener { try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=" + f.id))) } catch (e: Exception) { } }
+        lista.addView(t)
+        przewinNaDol()
+    }
+
+    private fun wybierzMp3() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE); i.type = "audio/*"
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        try { startActivityForResult(i, 92) } catch (e: Exception) { Toast.makeText(this, "Brak wyboru plików", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun nazwaPliku(u: android.net.Uri): String = try {
+        contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    } catch (e: Exception) { null } ?: (u.lastPathSegment ?: "utwór")
+
+    /** Prosty odtwarzacz w czacie: ⏮ ⏯ ⏭, tytuł i suwak. Gra także po wyjściu z aplikacji (usługa odtwarzania). */
+    private fun dodajOdtwarzacz(uris: List<android.net.Uri>) {
+        val app = applicationContext
+        try { app.startService(Intent(app, PlayerService::class.java)) } catch (e: Exception) { }
+        val p = Odtwarzacz.gracz(app)
+        val pozycje = uris.map { it to nazwaPliku(it).removeSuffix(".mp3") }.sortedBy { it.second.lowercase() }
+        p.setMediaItems(pozycje.map { (u, n) ->
+            androidx.media3.common.MediaItem.Builder().setUri(u).setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(n).setArtist("Jimi").build()).build()
+        })
+        p.prepare(); p.playWhenReady = true
+        val karta = LinearLayout(this); karta.orientation = LinearLayout.VERTICAL
+        karta.setPadding(dp(14), dp(10), dp(14), dp(10))
+        val tlo = GradientDrawable(); tlo.cornerRadius = dp(16).toFloat(); tlo.setColor(Color.parseColor("#2A2F38")); karta.background = tlo
+        val tyt = TextView(this); tyt.setTextColor(Color.WHITE); tyt.textSize = 17f; tyt.text = "🎵 " + pozycje[0].second
+        val suw = android.widget.SeekBar(this)
+        val czas = TextView(this); czas.setTextColor(Color.parseColor("#B8C2CC")); czas.textSize = 13f
+        val rzad = LinearLayout(this); rzad.orientation = LinearLayout.HORIZONTAL
+        fun bt(t: String, k: () -> Unit): Button {
+            val b = Button(this); b.text = t; b.textSize = 22f; b.setTextColor(Color.WHITE); b.isAllCaps = false
+            val g = GradientDrawable(); g.setColor(Color.parseColor("#1F4E79")); g.cornerRadius = dp(12).toFloat(); b.background = g
+            b.setOnClickListener { k() }
+            rzad.addView(b, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(4), dp(3), 0) }); return b
+        }
+        bt("⏮") { if (p.hasPreviousMediaItem() && p.currentPosition < 3000) p.seekToPreviousMediaItem() else p.seekTo(0) }
+        val gra = bt("⏸") { if (p.isPlaying) p.pause() else p.play() }
+        bt("⏭") { if (p.hasNextMediaItem()) p.seekToNextMediaItem() }
+        karta.addView(tyt); karta.addView(suw); karta.addView(czas); karta.addView(rzad)
+        val lp = LinearLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.92).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(6); lp.gravity = Gravity.START
+        lista.addView(karta, lp); przewinNaDol()
+        var przeciaga = false
+        suw.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: android.widget.SeekBar, v: Int, u: Boolean) {}
+            override fun onStartTrackingTouch(s: android.widget.SeekBar) { przeciaga = true }
+            override fun onStopTrackingTouch(s: android.widget.SeekBar) { p.seekTo(s.progress * 1000L); przeciaga = false }
+        })
+        fun f(ms: Long) = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
+        val tyk = object : Runnable {
+            override fun run() {
+                if (!karta.isAttachedToWindow) return
+                val ty = p.mediaMetadata.title?.toString()
+                if (!ty.isNullOrEmpty()) tyt.text = "🎵 " + ty + "  (" + (p.currentMediaItemIndex + 1) + "/" + p.mediaItemCount + ")"
+                gra.text = if (p.isPlaying) "⏸" else "▶"
+                if (!przeciaga && p.duration > 0) { suw.max = (p.duration / 1000).toInt(); suw.progress = (p.currentPosition / 1000).toInt(); czas.text = f(p.currentPosition) + " / " + f(p.duration) }
+                karta.postDelayed(this, 500)
+            }
+        }
+        karta.post(tyk)
+    }
+
     private fun dodajPodpis(tekst: String) {
         val t = TextView(this)
         t.text = tekst
@@ -354,6 +441,8 @@ class MainActivity : Activity() {
                         historia.add(Wiad("assistant", lokalna))
                         dodajPodpis("Wykonano w telefonie (bez AI)")
                         ObrazModul.oczekujacy?.let { ObrazModul.oczekujacy = null; dodajObraz(it) }
+                        YtModul.oczekujacy?.let { YtModul.oczekujacy = null; dodajFilm(it) }
+                        if (Mp3Modul.zadanie) { Mp3Modul.zadanie = false; wybierzMp3() }
                         if (!mow(lokalna)) nasluch?.wznow()
                         zajety = false
                     }
@@ -489,14 +578,20 @@ class MainActivity : Activity() {
     private lateinit var pasekBazy: android.widget.ProgressBar
     private val tykBazy = object : Runnable {
         override fun run() {
-            val p = PlynyModul.postep()
-            val trwa = p[0] as Boolean; val got = p[1] as Int; val razem = p[2] as Int; val akt = p[3] as String
-            if (trwa) {
-                panelBazy.visibility = View.VISIBLE
-                pasekBazy.max = razem; pasekBazy.progress = got
-                tekstBazy.text = "🛢 Budowa bazy olejów: $got z $razem" + (if (akt.isNotEmpty()) "\nTeraz: $akt" else "")
-            } else panelBazy.visibility = View.GONE
-            panelBazy.postDelayed(this, 1000)
+            val teraz = System.currentTimeMillis()
+            val z = Postep.lista().filter { teraz - it.start > 1500 }   // krótkie zadania nie migają
+            panelBazy.removeAllViews()
+            for (t in z) {
+                val tx = TextView(this@MainActivity); tx.setTextColor(Color.WHITE); tx.textSize = 16f
+                val sek = ((teraz - t.start) / 1000).toInt()
+                tx.text = "⏳ " + t.tytul + (if (t.razem > 0) ": ${t.gotowe} z ${t.razem}" else "") + (if (t.opis.isNotEmpty()) "\n" + t.opis else "") + "  (${sek} s)"
+                panelBazy.addView(tx)
+                val pb = android.widget.ProgressBar(this@MainActivity, null, android.R.attr.progressBarStyleHorizontal)
+                if (t.razem > 0) { pb.isIndeterminate = false; pb.max = t.razem; pb.progress = t.gotowe } else pb.isIndeterminate = true
+                panelBazy.addView(pb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14)))
+            }
+            panelBazy.visibility = if (z.isEmpty()) View.GONE else View.VISIBLE
+            panelBazy.postDelayed(this, 700)
         }
     }
 
@@ -550,6 +645,12 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 92 && resultCode == RESULT_OK && data != null) {
+            val u = ArrayList<android.net.Uri>()
+            data.clipData?.let { cd -> for (i in 0 until cd.itemCount) u.add(cd.getItemAt(i).uri) }
+            if (u.isEmpty()) data.data?.let { u.add(it) }
+            if (u.isNotEmpty()) dodajOdtwarzacz(u)
+        }
         if (requestCode == zadanieMowy) Mikrofon.uzyj(this, false)
         if (requestCode == zadanieMowy && resultCode == RESULT_OK) {
             val wyniki = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
@@ -559,6 +660,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        for (w in widokiWeb) try { w.destroy() } catch (e: Exception) { }
         nasluch?.stop()
         tts?.stop()
         tts?.shutdown()

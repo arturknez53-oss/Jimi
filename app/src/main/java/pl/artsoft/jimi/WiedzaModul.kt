@@ -125,11 +125,15 @@ object WiedzaModul : Modul {
         Mowa.powiedz(c, "Uczę się $temat", java.util.Locale("pl", "PL"))
         val frag = JSONArray()
         var znaki = 0
+        Postep.start("wiedza", "Uczę się: $temat")
         try {
             val lista = ArrayList<Pair<String, String>>()
             tytuly("pl", temat, 8).forEach { lista.add(Pair("pl", it)) }
             try { tytuly("en", temat, 3).forEach { lista.add(Pair("en", it)) } } catch (e: Exception) { }
+            Postep.ustaw("wiedza", 0, lista.size)
+            var nr = 0
             for ((jez, t) in lista) {
+                Postep.ustaw("wiedza", nr++, -1, t)
                 if (frag.length() >= 9 || znaki > 45000) break
                 val tekst = try { pobierzPelny(jez, t) } catch (e: Exception) { "" }
                 if (tekst.length < 200) continue
@@ -138,8 +142,10 @@ object WiedzaModul : Modul {
                 znaki += przyciety.length
             }
         } catch (e: Exception) {
+            Postep.koniec("wiedza")
             return "Nie mogę się teraz uczyć. Sprawdź internet."
         }
+        Postep.koniec("wiedza")
         if (frag.length() == 0) return "Nie znalazłem nic o: $temat."
         val o = JSONObject()
         o.put("tytul", temat)
