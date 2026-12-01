@@ -34,6 +34,17 @@ object Mowa {
         }
     }
 
+    /** Ustawia język mówienia (angielski w trybie nauki) i zwraca tekst do przeczytania (bez polskiego tłumaczenia). */
+    fun przygotuj(t: TextToSpeech, tekst: String): String {
+        return if (Ai.trybJezyka == "en") {
+            t.language = Locale.UK
+            tekst.substringBefore("PL:").trim().ifEmpty { tekst }
+        } else {
+            t.language = Locale("pl", "PL")
+            tekst
+        }
+    }
+
     @Synchronized
     fun cisza() {
         tts?.stop()

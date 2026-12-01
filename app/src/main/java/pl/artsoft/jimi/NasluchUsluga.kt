@@ -155,7 +155,7 @@ class NasluchUsluga : Service() {
             nasluch?.pauzuj()
             ui.removeCallbacks(wznowAwaryjnie)
             ui.postDelayed(wznowAwaryjnie, 25_000L)
-            tts?.speak(tekst, TextToSpeech.QUEUE_FLUSH, null, "jimi")
+            tts?.let { it.speak(Mowa.przygotuj(it, tekst), TextToSpeech.QUEUE_FLUSH, null, "jimi") }
         } else {
             nasluch?.wznow()
         }

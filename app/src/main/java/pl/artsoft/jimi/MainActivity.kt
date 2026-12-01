@@ -365,7 +365,7 @@ class MainActivity : Activity() {
     private fun mow(tekst: String): Boolean {
         if (ttsGotowy && Ustawienia.czytajNaglos(this)) {
             nasluch?.sluchajStopu()
-            tts?.speak(tekst, TextToSpeech.QUEUE_FLUSH, null, "jimi")
+            tts?.let { it.speak(Mowa.przygotuj(it, tekst), TextToSpeech.QUEUE_FLUSH, null, "jimi") }
             return true
         }
         return false

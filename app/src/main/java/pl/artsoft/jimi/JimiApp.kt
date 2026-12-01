@@ -7,6 +7,7 @@ import java.io.File
 class JimiApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        TlumaczModul.wczytajTryb(this)
         val stary = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { w, e ->
             try {
