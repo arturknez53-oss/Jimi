@@ -78,5 +78,5 @@ if __name__=='__main__':
         y=utwor(bpm,ak,me)
         np.save(f'/tmp/gen/muz{i}.npy',y)
         pcm=(y*32767).astype('<i2').tobytes()
-        p=subprocess.run(['ffmpeg','-y','-loglevel','error','-f','s16le','-ar',str(SR),'-ac','2','-i','-','-c:a','libvorbis','-q:a','4',f'/home/claude/jimi/app/src/main/res/raw/osada_muz{i}.ogg'],input=pcm)
+        p=subprocess.run(['ffmpeg','-y','-loglevel','error','-f','s16le','-ar',str(SR),'-ac','2','-i','-','-c:a','libvorbis','-q:a','4',f'/home/claude/jimi/app/src/main/res/raw/osada_muz{i+2}.ogg'],input=pcm)
         print(i,len(y)/SR,p.returncode)
