@@ -246,6 +246,32 @@ class MainActivity : Activity() {
         return t
     }
 
+    /** Obraz w czacie (miniatura z Wikipedii); stuknięcie otwiera go w przeglądarce Jimiego z powiększaniem. */
+    private fun dodajObraz(w: ObrazModul.Wynik) {
+        val iv = android.widget.ImageView(this)
+        iv.adjustViewBounds = true
+        iv.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        val szer = (resources.displayMetrics.widthPixels * 0.85).toInt()
+        val lp = LinearLayout.LayoutParams(szer, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(6); lp.gravity = Gravity.START
+        iv.setBackgroundColor(Color.parseColor("#2A2F38"))
+        iv.minimumHeight = dp(120)
+        lista.addView(iv, lp)
+        dodajPodpis(w.opis.substringAfter("\n"))
+        przewinNaDol()
+        iv.setOnClickListener {
+            startActivity(Intent(this, PrzegladarkaActivity::class.java).setData(android.net.Uri.parse(w.url)))
+        }
+        Thread {
+            try {
+                val c = java.net.URL(w.url).openConnection() as java.net.HttpURLConnection
+                c.setRequestProperty("User-Agent", "Jimi/1.0 (asystent Artura Knez; Android)")
+                val bm = android.graphics.BitmapFactory.decodeStream(c.inputStream)
+                runOnUiThread { if (bm != null) { iv.setImageBitmap(bm); przewinNaDol() } }
+            } catch (e: Exception) { runOnUiThread { dodajPodpis("Nie udało się pobrać obrazu.") } }
+        }.start()
+    }
+
     private fun dodajPodpis(tekst: String) {
         val t = TextView(this)
         t.text = tekst
@@ -327,6 +353,7 @@ class MainActivity : Activity() {
                         czekaj.text = lokalna
                         historia.add(Wiad("assistant", lokalna))
                         dodajPodpis("Wykonano w telefonie (bez AI)")
+                        ObrazModul.oczekujacy?.let { ObrazModul.oczekujacy = null; dodajObraz(it) }
                         if (!mow(lokalna)) nasluch?.wznow()
                         zajety = false
                     }
