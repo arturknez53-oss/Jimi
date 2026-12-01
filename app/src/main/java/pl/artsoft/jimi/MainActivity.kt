@@ -318,6 +318,7 @@ class MainActivity : Activity() {
                     }
                     return@Thread
                 }
+                Ai.dodatek += try { WiedzaModul.kontekst(app, tekst) } catch (e: Exception) { "" }
                 val o = Ai.zapytaj(dostawcy, kopia)
                 val w = Akcje.wyodrebnij(o.tekst)
                 val pokaz = if (w.tekst.isBlank() && w.akcje.isNotEmpty()) "Dobrze." else w.tekst
