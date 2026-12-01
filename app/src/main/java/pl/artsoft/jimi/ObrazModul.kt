@@ -14,6 +14,7 @@ object ObrazModul : Modul {
     override val id = "obraz"
     override val nazwa = "Zdjęcia w czacie"
     override val ikona = "🖼"
+    override val naLiscieProgramow = false   // ustawienia lub funkcja czatu, bez przycisku w Programach
     override val przyklady = listOf("pokaż zdjęcie konia", "pokaż obrazek Wieży Eiffla", "pokaż zdjęcie silnika Suzuki")
 
     class Wynik(val url: String, val plikStrony: String, val opis: String)

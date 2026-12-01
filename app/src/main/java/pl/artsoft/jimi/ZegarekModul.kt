@@ -19,6 +19,7 @@ object ZegarekModul : Modul {
     override val id = "zegarek"
     override val nazwa = "Zegarek Garmin"
     override val ikona = "⌚"
+    override val naLiscieProgramow = false   // ustawienia lub funkcja czatu, bez przycisku w Programach
     override val przyklady = listOf(
         "test zegarka",
         "wyślij na zegarek kup chleb",

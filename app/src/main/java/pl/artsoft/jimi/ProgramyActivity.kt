@@ -70,7 +70,7 @@ class ProgramyActivity : Activity() {
             kol.addView(g, lpg)
         }
 
-        for (m in Moduly.wszystkie.filter { it.grupa.isEmpty() }) {
+        for (m in Moduly.wszystkie.filter { it.grupa.isEmpty() && it.naLiscieProgramow }) {
             val b = Button(this)
             b.text = m.ikona + "  " + m.nazwa
             b.textSize = 22f

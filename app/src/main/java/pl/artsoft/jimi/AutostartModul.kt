@@ -13,6 +13,7 @@ object AutostartModul : Modul {
     override val id = "autostart"
     override val nazwa = "Start z systemem"
     override val ikona = "🚀"
+    override val naLiscieProgramow = false   // ustawienia lub funkcja czatu, bez przycisku w Programach
     override val przyklady = listOf(
         "włącz autostart / uruchamiaj się z systemem",
         "wyłącz autostart",

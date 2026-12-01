@@ -5,6 +5,7 @@ object GlosModul : Modul {
     override val id = "glos"
     override val nazwa = "Głos Jimiego"
     override val ikona = "🗣"
+    override val naLiscieProgramow = false   // ustawienia lub funkcja czatu, bez przycisku w Programach
     override val przyklady = listOf(
         "głos męski (obniża głos)",
         "niższy głos / wyższy głos (krok po kroku)",

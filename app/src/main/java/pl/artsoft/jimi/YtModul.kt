@@ -13,6 +13,7 @@ object YtModul : Modul {
     override val id = "youtube"
     override val nazwa = "YouTube w czacie"
     override val ikona = "▶"
+    override val naLiscieProgramow = false   // ustawienia lub funkcja czatu, bez przycisku w Programach
     override val przyklady = listOf("pokaż film z YouTube o remoncie silnika", "pokaż teledysk Perfect", "pokaż film https://youtu.be/…")
 
     class Film(val id: String, val tytul: String)

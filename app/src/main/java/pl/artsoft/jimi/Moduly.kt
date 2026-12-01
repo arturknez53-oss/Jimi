@@ -37,6 +37,9 @@ interface Modul {
     /** Grupa na ekranie „Programy” (np. "Gry"). Pusta = osobny przycisk na liście. */
     val grupa: String get() = ""
 
+    /** false = moduł działa tylko głosem lub w czacie albo jest w Ustawieniach, więc nie ma przycisku na ekranie „Programy”. */
+    val naLiscieProgramow: Boolean get() = true
+
     /** Co się dzieje po dotknięciu modułu na ekranie „Programy”. Domyślnie lista poleceń. */
     fun otworz(a: Activity) {
         Moduly.pokazPrzyklady(a, this)
