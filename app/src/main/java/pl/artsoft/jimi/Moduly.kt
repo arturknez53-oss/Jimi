@@ -51,6 +51,7 @@ object Moduly {
         TelewizjaModul,
         RadioModul,
         DowcipyModul,
+        GlosModul,
         NawigacjaModul,
         TlumaczModul,
         AngielskiModul,
