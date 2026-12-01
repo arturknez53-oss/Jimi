@@ -71,6 +71,8 @@ object PlynyModul : Modul {
 
     @Volatile private var postepGotowe = 0
     @Volatile private var postepAktualne = ""
+    /** Dla paska na ekranie czatu: (trwa, gotowe, razem, aktualne auto). */
+    fun postep(): List<Any> = listOf(budowa, postepGotowe, POPULARNE.size, postepAktualne)
     private const val KANAL_BAZY = "jimi_baza_olejow"
     private const val ID_BAZY = 6120
 

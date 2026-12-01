@@ -119,6 +119,20 @@ class MainActivity : Activity() {
         przewijanie.addView(lista)
         korzen.addView(przewijanie, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
+        // pasek postępu budowy bazy olejów (widoczny tylko gdy trwa)
+        panelBazy = LinearLayout(this)
+        panelBazy.orientation = LinearLayout.VERTICAL
+        panelBazy.setPadding(dp(14), dp(8), dp(14), dp(8))
+        panelBazy.setBackgroundColor(Color.parseColor("#CC1B2430"))
+        tekstBazy = TextView(this)
+        tekstBazy.setTextColor(Color.WHITE)
+        tekstBazy.textSize = 17f
+        pasekBazy = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        panelBazy.addView(tekstBazy)
+        panelBazy.addView(pasekBazy, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14)))
+        panelBazy.visibility = View.GONE
+        korzen.addView(panelBazy)
+
         // dół: pole, mikrofon, wyślij
         val dol = LinearLayout(this)
         dol.orientation = LinearLayout.HORIZONTAL
@@ -443,8 +457,25 @@ class MainActivity : Activity() {
         }
     }
 
+    private lateinit var panelBazy: LinearLayout
+    private lateinit var tekstBazy: TextView
+    private lateinit var pasekBazy: android.widget.ProgressBar
+    private val tykBazy = object : Runnable {
+        override fun run() {
+            val p = PlynyModul.postep()
+            val trwa = p[0] as Boolean; val got = p[1] as Int; val razem = p[2] as Int; val akt = p[3] as String
+            if (trwa) {
+                panelBazy.visibility = View.VISIBLE
+                pasekBazy.max = razem; pasekBazy.progress = got
+                tekstBazy.text = "🛢 Budowa bazy olejów: $got z $razem" + (if (akt.isNotEmpty()) "\nTeraz: $akt" else "")
+            } else panelBazy.visibility = View.GONE
+            panelBazy.postDelayed(this, 1000)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        panelBazy.removeCallbacks(tykBazy); panelBazy.post(tykBazy)
         tloWideo?.wznow()
         NasluchUsluga.appWidoczna = true
         NasluchUsluga.stop(this)
@@ -459,6 +490,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        panelBazy.removeCallbacks(tykBazy)
         tloWideo?.wstrzymaj()
         NasluchUsluga.appWidoczna = false
         nasluch?.stop()
