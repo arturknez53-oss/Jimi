@@ -1,0 +1,155 @@
+package pl.artsoft.jimi
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.SurfaceView
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+
+/**
+ * Odtwarzacz plików mp3 i filmów (z telefonu albo z adresu w internecie: mp4, mp3, strumienie m3u8). Otwiera się poleceniem
+ * „odtwórz mp3” / „film z internetu” albo z innej aplikacji („Otwórz za pomocą Jimi”). Linków YouTube nie odtwarza (otwiera je w YouTube). © Artur Knez
+ */
+class OdtwarzaczMediaActivity : Activity() {
+    private var gracz: ExoPlayer? = null
+    private lateinit var tytul: TextView
+    private lateinit var czas: TextView
+    private lateinit var suwak: SeekBar
+    private lateinit var grajBt: Button
+    private lateinit var powierzchnia: SurfaceView
+    private val h = Handler(Looper.getMainLooper())
+    private var przeciaga = false
+    private val tyk = object : Runnable {
+        override fun run() {
+            val g = gracz
+            if (g != null && !przeciaga && g.duration > 0) {
+                suwak.max = (g.duration / 1000).toInt(); suwak.progress = (g.currentPosition / 1000).toInt()
+                czas.text = fmt(g.currentPosition) + " / " + fmt(g.duration)
+            }
+            h.postDelayed(this, 500)
+        }
+    }
+    private fun fmt(ms: Long): String { val s = ms / 1000; return "%d:%02d".format(s / 60, s % 60) }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val dp = resources.displayMetrics.density
+        val root = LinearLayout(this); root.orientation = LinearLayout.VERTICAL; root.setBackgroundColor(Color.BLACK)
+        tytul = TextView(this); tytul.setTextColor(Color.WHITE); tytul.textSize = 18f; tytul.gravity = Gravity.CENTER
+        tytul.setPadding((12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt()); tytul.text = "Odtwarzacz"
+        root.addView(tytul)
+        powierzchnia = SurfaceView(this)
+        root.addView(powierzchnia, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        czas = TextView(this); czas.setTextColor(Color.parseColor("#B8C2CC")); czas.textSize = 16f; czas.gravity = Gravity.CENTER; czas.text = "0:00 / 0:00"
+        root.addView(czas)
+        suwak = SeekBar(this)
+        suwak.setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
+        suwak.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, p: Int, u: Boolean) { if (u) czas.text = fmt(p * 1000L) }
+            override fun onStartTrackingTouch(s: SeekBar) { przeciaga = true }
+            override fun onStopTrackingTouch(s: SeekBar) { gracz?.seekTo(s.progress * 1000L); przeciaga = false }
+        })
+        root.addView(suwak)
+        val pasek = LinearLayout(this); pasek.orientation = LinearLayout.HORIZONTAL; pasek.setPadding((6 * dp).toInt(), 0, (6 * dp).toInt(), (6 * dp).toInt())
+        fun bt(t: String, k: (Button) -> Unit): Button {
+            val x = Button(this); x.text = t; x.textSize = 20f; x.setTextColor(Color.WHITE); x.isAllCaps = false
+            val g = GradientDrawable(); g.setColor(Color.parseColor("#2B3440")); g.cornerRadius = 16 * dp; x.background = g
+            x.setOnClickListener { k(x) }
+            val lp = LinearLayout.LayoutParams(0, (60 * dp).toInt(), 1f); lp.setMargins((3 * dp).toInt(), 0, (3 * dp).toInt(), 0)
+            pasek.addView(x, lp); return x
+        }
+        bt("⏪10") { gracz?.let { it.seekTo((it.currentPosition - 10000).coerceAtLeast(0)) } }
+        grajBt = bt("⏸") { val g = gracz ?: return@bt; if (g.isPlaying) g.pause() else g.play() }
+        bt("10⏩") { gracz?.let { it.seekTo(it.currentPosition + 10000) } }
+        val pasek2 = LinearLayout(this); pasek2.orientation = LinearLayout.HORIZONTAL; pasek2.setPadding((6 * dp).toInt(), 0, (6 * dp).toInt(), (10 * dp).toInt())
+        root.addView(pasek)
+        val lp2 = pasek2
+        fun bt2(t: String, k: () -> Unit) {
+            val x = Button(this); x.text = t; x.textSize = 18f; x.setTextColor(Color.WHITE); x.isAllCaps = false
+            val g = GradientDrawable(); g.setColor(Color.parseColor("#1F4E79")); g.cornerRadius = 16 * dp; x.background = g
+            x.setOnClickListener { k() }
+            val lp = LinearLayout.LayoutParams(0, (56 * dp).toInt(), 1f); lp.setMargins((3 * dp).toInt(), 0, (3 * dp).toInt(), 0)
+            lp2.addView(x, lp)
+        }
+        bt2("📂 Plik") { wybierz() }
+        bt2("🌐 Adres") { pytajOAdres() }
+        root.addView(pasek2)
+        setContentView(root)
+        h.post(tyk)
+        val u = intent?.data
+        if (u != null) graj(u) else wybierz()
+    }
+
+    private fun gracz(): ExoPlayer {
+        gracz?.let { return it }
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setUserAgent("Jimi/1.0 (Android)")
+            .setConnectTimeoutMs(15000).setReadTimeoutMs(20000)
+        val p = ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http))).build()
+        p.setVideoSurfaceView(powierzchnia)
+        p.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { grajBt.text = if (isPlaying) "⏸" else "▶" }
+            override fun onPlayerError(e: PlaybackException) { tytul.text = "Błąd odtwarzania: " + (e.message ?: "nieznany") }
+        })
+        gracz = p; return p
+    }
+
+    private fun graj(u: Uri) {
+        val s = u.toString()
+        if (s.contains("youtube.com") || s.contains("youtu.be")) {
+            Toast.makeText(this, "YouTube otwieram w aplikacji YouTube", Toast.LENGTH_LONG).show()
+            try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) { }
+            return
+        }
+        val g = gracz()
+        g.setMediaItem(MediaItem.fromUri(u)); g.prepare(); g.play()
+        tytul.text = u.lastPathSegment ?: s.take(60)
+    }
+
+    private fun wybierz() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE); i.type = "*/*"
+        i.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "video/*"))
+        try { startActivityForResult(i, 78) } catch (e: Exception) { Toast.makeText(this, "Brak wyboru plików", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun pytajOAdres() {
+        val pole = EditText(this)
+        pole.hint = "https://…/film.mp4, plik.mp3 albo strumień .m3u8"
+        val schowek = (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.getItemAt(0)?.text?.toString()?.trim() ?: ""
+        if (schowek.startsWith("http")) pole.setText(schowek)
+        AlertDialog.Builder(this).setTitle("Adres filmu lub pliku mp3").setView(pole)
+            .setPositiveButton("Odtwórz") { _, _ -> val t = pole.text.toString().trim(); if (t.startsWith("http")) graj(Uri.parse(t)) else Toast.makeText(this, "Adres musi zaczynać się od http", Toast.LENGTH_LONG).show() }
+            .setNegativeButton("Anuluj", null).show()
+    }
+
+    override fun onActivityResult(rq: Int, rc: Int, d: Intent?) {
+        super.onActivityResult(rq, rc, d)
+        if (rq == 78 && rc == RESULT_OK) d?.data?.let { graj(it) }
+    }
+
+    override fun onDestroy() { h.removeCallbacks(tyk); gracz?.release(); gracz = null; super.onDestroy() }
+}
