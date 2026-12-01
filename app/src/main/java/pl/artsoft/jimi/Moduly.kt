@@ -52,6 +52,7 @@ object Moduly {
         RadioModul,
         DowcipyModul,
         GlosModul,
+        AutostartModul,
         NawigacjaModul,
         TlumaczModul,
         AngielskiModul,
