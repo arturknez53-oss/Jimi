@@ -94,6 +94,9 @@ class UstawieniaActivity : Activity() {
         wiersz("🤖", "Dostawcy AI", dostawcyStatus()) { pokaz("ai") }
         wiersz("🎙", "Mikrofon i głos", Mikrofon.urzadzenie(this)?.let { "słuchawki: " + (it.productName ?: "Bluetooth") } ?: "Nie ma sparowanych słuchawek") { pokaz("mik") }
         wiersz("👂", "Czuwanie przy wyłączonym ekranie", "uprawnienia i bateria") { pokaz("czuwanie") }
+        wiersz("⌚", "Zegarek Garmin", if (ZegarekModul.wlaczone(this)) "powiadomienia włączone" else "powiadomienia wyłączone") { pokaz("zegarek") }
+        wiersz("💾", "Kopia zapasowa", "pełna i przyrostowa") { pokaz("kopia") }
+        wiersz("📁", "Katalog Pobrane", if (PobraneModul.dostep(this)) "dostęp nadany" else "brak dostępu") { pokaz("pobrane") }
         wiersz("🔒", "Prywatność notatek", if (notatkiAi.isChecked) "notatki wysyłane do AI" else "notatki tylko w telefonie") { pokaz("prywatnosc") }
         wiersz("📱", "Aplikacje na telefonie", "nawigacja, muzyka") { pokaz("apki") }
         val gw = SterowanieModul.GRUPY.count { Ustawienia.sterWl(this, it.id) }
