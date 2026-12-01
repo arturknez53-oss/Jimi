@@ -55,7 +55,16 @@ object Mowa {
     private fun glosy(t: TextToSpeech, lang: String) =
         try { (t.voices ?: emptySet()).filter { it.locale.language == lang && !it.features.contains("notInstalled") }.sortedBy { it.name } } catch (e: Exception) { emptyList() }
 
+    /** Wysokość głosu: 1.0 = normalna, niżej = brzmi bardziej męsko. */
+    fun wysokosc(c: Context): Float = pref(c).getFloat("pitch", 1.0f)
+    fun ustawWysokosc(c: Context, p: Float): Float {
+        val w = p.coerceIn(0.5f, 1.5f)
+        pref(c).edit().putFloat("pitch", w).apply()
+        return w
+    }
+
     fun zastosujGlos(c: Context, t: TextToSpeech) {
+        try { t.setPitch(wysokosc(c)) } catch (e: Exception) { }
         try {
             val lang = t.language?.language ?: return
             val idx = pref(c).getInt("idx_$lang", -1)
