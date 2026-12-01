@@ -57,6 +57,7 @@ object Moduly {
         ObrazModul,
         YtModul,
         Mp3Modul,
+        PobraneModul,
         PrzegladarkaModul,
         OdtwarzaczMediaModul,
         PlynyModul,

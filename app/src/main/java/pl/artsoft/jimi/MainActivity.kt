@@ -360,6 +360,40 @@ class MainActivity : Activity() {
         karta.post(tyk)
     }
 
+    /** Przeglądarka katalogu w czacie: foldery wchodzą głębiej, pliki się otwierają, „⬆” wraca wyżej. Tylko odczyt. */
+    private fun dodajPrzegladPobranych(start: java.io.File) {
+        val korzen = PobraneModul.katalog()
+        val karta = LinearLayout(this); karta.orientation = LinearLayout.VERTICAL
+        karta.setPadding(dp(10), dp(8), dp(10), dp(8))
+        val tlo = GradientDrawable(); tlo.cornerRadius = dp(16).toFloat(); tlo.setColor(Color.parseColor("#2A2F38")); karta.background = tlo
+        val lp = LinearLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.92).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(6); lp.gravity = Gravity.START
+        lista.addView(karta, lp)
+        fun wiersz(t: String, kolor: String, k: () -> Unit) {
+            val v = TextView(this); v.text = t; v.textSize = 17f; v.setTextColor(Color.parseColor(kolor)); v.setPadding(dp(8), dp(9), dp(8), dp(9))
+            v.setOnClickListener { k() }; karta.addView(v)
+        }
+        fun pokaz(d: java.io.File) {
+            karta.removeAllViews()
+            val sciezka = "Pobrane" + d.path.removePrefix(korzen.path)
+            val h = TextView(this); h.text = "📁 $sciezka"; h.textSize = 15f; h.setTextColor(Color.parseColor("#B8C2CC")); h.setPadding(dp(8), dp(4), dp(8), dp(6)); karta.addView(h)
+            if (d.path != korzen.path && d.parentFile != null) wiersz("⬆  wyżej", "#8AB4F8") { pokaz(d.parentFile!!) }
+            val wpisy = PobraneModul.lista(d)
+            if (wpisy.isEmpty()) wiersz("(pusto)", "#8A8F98") { }
+            for (w in wpisy.take(80)) {
+                if (w.dir) wiersz("📁 " + w.plik.name + "  (" + w.liczba + " plików, " + PobraneModul.rozmiar(w.bajty) + ")", "#FFFFFF") { pokaz(w.plik) }
+                else wiersz("📄 " + w.plik.name + "  (" + PobraneModul.rozmiar(w.bajty) + ")", "#E6E6E6") {
+                    val roz = w.plik.extension.lowercase()
+                    val tekst = PobraneModul.otworz(applicationContext, w.plik, true)
+                    if (roz in setOf("txt", "md", "csv", "json", "log", "xml", "gpx", "html", "htm", "ini") || tekst.startsWith("Nie umiem")) dodajBabelek(tekst, false)
+                }
+            }
+            if (wpisy.size > 80) wiersz("… i " + (wpisy.size - 80) + " więcej", "#8A8F98") { }
+            przewinNaDol()
+        }
+        pokaz(start)
+    }
+
     private fun dodajPodpis(tekst: String) {
         val t = TextView(this)
         t.text = tekst
@@ -444,6 +478,7 @@ class MainActivity : Activity() {
                         ObrazModul.oczekujacy?.let { ObrazModul.oczekujacy = null; dodajObraz(it) }
                         YtModul.oczekujacy?.let { YtModul.oczekujacy = null; dodajFilm(it) }
                         if (Mp3Modul.zadanie) { Mp3Modul.zadanie = false; wybierzMp3() }
+                        PobraneModul.pokazWCzacie?.let { PobraneModul.pokazWCzacie = null; dodajPrzegladPobranych(it) }
                         if (!mow(lokalna)) nasluch?.wznow()
                         zajety = false
                     }
@@ -451,6 +486,7 @@ class MainActivity : Activity() {
                 }
                 Ai.dodatek += try { WiedzaModul.kontekst(app, tekst) } catch (e: Exception) { "" }
                 Ai.dodatek += Podrecznik.kontekst(app, tekst)
+                Ai.dodatek += try { PobraneModul.kontekst(app, tekst) } catch (e: Exception) { "" }
                 val o = Ai.zapytaj(dostawcy, kopia)
                 val w = Akcje.wyodrebnij(o.tekst)
                 val pokaz = if (w.tekst.isBlank() && w.akcje.isNotEmpty()) "Dobrze." else w.tekst

@@ -327,6 +327,13 @@ class UstawieniaActivity : Activity() {
                 try { startActivityForResult(i, 91) } catch (e: Exception) { }
             }
         }
+        dzial("pobrane", "📁  Katalog Pobrane") { k ->
+            opis(k, "Jimi może przeglądać katalog Pobrane w telefonie (tylko odczyt): pokazać jego strukturę w czacie, znaleźć plik, otworzyć PDF, zdjęcie, mp3 lub film, albo przeczytać plik tekstowy. Do tego Android wymaga uprawnienia „Dostęp do wszystkich plików”. Powiedz: „pokaż pobrane”.")
+            val stp = TextView(this); stp.setTextColor(Color.WHITE); stp.textSize = 16f
+            stp.text = if (PobraneModul.dostep(this)) "✅ Dostęp nadany" else "❌ Brak dostępu"
+            stp.setPadding(dp(4), dp(8), dp(4), dp(8)); k.addView(stp)
+            przycisk(k, "🔓  Nadaj dostęp do plików") { PobraneModul.poprosOUprawnienie(this) }
+        }
         dzial("prywatnosc", "🔒  Prywatność notatek") { k ->
             notatkiAi.text = "Wysyłaj notatki i przypomnienia do AI (pozwala pytać: co zapamiętałeś?)"
             styl(notatkiAi)
