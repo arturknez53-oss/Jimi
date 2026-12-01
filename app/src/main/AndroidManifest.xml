@@ -186,6 +186,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".ZegarekOdbiornik"
+            android:exported="false" />
+
+        <receiver
             android:name=".PrzypomnienieOdbiornik"
             android:exported="false">
             <intent-filter>

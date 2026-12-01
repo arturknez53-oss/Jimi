@@ -278,6 +278,27 @@ class UstawieniaActivity : Activity() {
             }
         }
         // Prywatność
+        dzial("zegarek", "⌚  Zegarek Garmin") { k ->
+            opis(k, "Jimi wysyła krótkie powiadomienia „Jimi” na zegarek (Fenix) przez aplikację Garmin Connect. W Garmin Connect: Urządzenie, Powiadomienia, Powiadomienia aplikacji, zaznacz Jimi. Z zegarka możesz odpowiedzieć na powiadomienie (przycisk Odpowiedz), a tekst trafi do Jimiego jako polecenie.")
+            val zsw = Switch(this)
+            zsw.text = "Jimi wysyła powiadomienia na zegarek"
+            styl(zsw)
+            zsw.textSize = 16f
+            zsw.isChecked = ZegarekModul.wlaczone(this)
+            zsw.setOnCheckedChangeListener { _, v -> Ustawienia.zapisz(this, "zegarek_on", if (v) "1" else "0") }
+            val lpz = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lpz.topMargin = dp(10)
+            k.addView(zsw, lpz)
+            przycisk(k, "🕖  Wysyłaj od godziny: " + ZegarekModul.od(this) + ":00") {
+                android.app.TimePickerDialog(this, { _, h, _ -> Ustawienia.zapisz(this, "zegarek_od", h.toString()); recreate() }, ZegarekModul.od(this), 0, true).show()
+            }
+            przycisk(k, "🕙  Wysyłaj do godziny: " + ZegarekModul.do_(this) + ":00") {
+                android.app.TimePickerDialog(this, { _, h, _ -> Ustawienia.zapisz(this, "zegarek_do", h.toString()); recreate() }, ZegarekModul.do_(this), 0, true).show()
+            }
+            przycisk(k, "📲  Wyślij test na zegarek") {
+                ZegarekModul.wyslij(this, "Test: Jimi jest połączony z zegarkiem.", true)
+            }
+        }
         dzial("prywatnosc", "🔒  Prywatność notatek") { k ->
             notatkiAi.text = "Wysyłaj notatki i przypomnienia do AI (pozwala pytać: co zapamiętałeś?)"
             styl(notatkiAi)

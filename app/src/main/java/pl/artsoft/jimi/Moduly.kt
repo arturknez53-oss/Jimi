@@ -53,6 +53,7 @@ object Moduly {
         DowcipyModul,
         GlosModul,
         AutostartModul,
+        ZegarekModul,
         PlynyModul,
         NawigacjaModul,
         TlumaczModul,
