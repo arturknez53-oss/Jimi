@@ -69,31 +69,58 @@ object PlynyModul : Modul {
     @Volatile private var budowa = false
     private fun kluczBazy(m: String) = "baza:" + Tekst.norm(m)
 
+    @Volatile private var postepGotowe = 0
+    @Volatile private var postepAktualne = ""
+    private const val KANAL_BAZY = "jimi_baza_olejow"
+    private const val ID_BAZY = 6120
+
+    private fun pasek(c: Context, tekst: String, koniec: Boolean) {
+        try {
+            val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            nm.createNotificationChannel(android.app.NotificationChannel(KANAL_BAZY, "Budowa bazy olejów", android.app.NotificationManager.IMPORTANCE_LOW))
+            val b = android.app.Notification.Builder(c, KANAL_BAZY)
+                .setSmallIcon(R.drawable.ic_jimi_stat)
+                .setContentTitle("Jimi: baza olejów " + postepGotowe + " / " + POPULARNE.size)
+                .setContentText(tekst)
+                .setContentIntent(android.app.PendingIntent.getActivity(c, 0, android.content.Intent(c, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE))
+                .setOnlyAlertOnce(true)
+            if (koniec) b.setAutoCancel(true) else b.setOngoing(true).setProgress(POPULARNE.size, postepGotowe, false)
+            nm.notify(ID_BAZY, b.build())
+        } catch (e: Exception) { }
+    }
+
     private fun budujBaze(c: Context) {
         if (budowa) return
         budowa = true
         Thread {
             var dodane = 0
             var bledy = 0
+            var przerwane = ""
+            postepGotowe = 0
             try {
                 for (m in POPULARNE) {
                     val k = kluczBazy(m)
-                    if (cache(c).optString(k).contains("Filtron")) continue
+                    postepAktualne = m
+                    if (cache(c).optString(k).contains("Filtron")) { postepGotowe++; continue }
+                    pasek(c, "Teraz: $m", false)
                     val dost = Ustawienia.dostawcy(c).filter { it.typ == Dostawca.Typ.GEMINI }   // tylko Gemini: baza nie zjada limitów Groq i OpenRouter
-                    if (dost.isEmpty()) break
+                    if (dost.isEmpty()) { przerwane = "brak klucza Gemini w ustawieniach"; break }
                     val polecenie = "Dobierz WSZYSTKIE oleje i płyny eksploatacyjne dla: $m (wersja europejska). Korzystaj z wyszukiwania, w pierwszej kolejności z rekomendacji selektorów TotalEnergies i Mobil, potem z instrukcji producenta. Nie zgaduj. " +
-                        "Pozycje: olej silnikowy (lepkość, norma, ilość z filtrem), olej skrzyni, przekładnia rozdzielcza/most/reduktor (jeśli jest), płyn chłodniczy, hamulcowy, wspomagania, sprzęgła. Przy niepewnej pozycji napisz: do sprawdzenia w instrukcji. " +
+                        "Pozycje: olej silnikowy (lepkość, norma, ilość z filtrem), olej skrzyni, przekładnia rozdzielcza/most/reduktor (jeśli jest), płyn chłodniczy, hamulcowy, wspomagania, sprzęgła, oraz filtry Filtron z numerami katalogowymi z katalogu Filtron: filtr oleju, powietrza, kabinowy, paliwa. Przy niepewnej pozycji napisz: do sprawdzenia w instrukcji. " +
                         "Po polsku, jedna krótka linia na pozycję, bez markdown i gwiazdek. Nie zadawaj pytań. Nie podawaj numeru filtra, jeśli go nie znalazłeś w katalogu Filtron: napisz wtedy do sprawdzenia w katalogu Filtron."
                     try {
                         val w = Akcje.wyodrebnij(Ai.zapytaj(dost, listOf(Wiad("user", polecenie))).tekst).tekst.trim()
                         if (w.isNotEmpty() && !w.endsWith("?") && w.length > 60 && w.contains("Filtron")) {
                             val ca = cache(c); ca.put(k, "$m (najczęstsza wersja):\n$w"); plik(c).writeText(ca.toString()); dodane++
                         }
-                    } catch (e: Exception) { if (++bledy >= 5) break }
+                    } catch (e: Exception) { if (++bledy >= 5) { przerwane = "5 błędów z rzędu (limit klucza?)"; break } }
+                    postepGotowe++
                     Thread.sleep(4000)   // oszczędzamy limit darmowego klucza
                 }
-            } finally { budowa = false }
-            try { Mowa.powiedz(c, "Baza olejów gotowa. Dodałem $dodane aut.") } catch (e: Exception) { }
+            } finally { budowa = false; postepAktualne = "" }
+            val koniec = if (przerwane.isEmpty()) "Gotowe. Dodano $dodane aut." else "Przerwano: $przerwane. Powiedz „zbuduj bazę olejów”, by dokończyć."
+            pasek(c, koniec, true)
+            try { Mowa.powiedz(c, if (przerwane.isEmpty()) "Baza olejów gotowa. Dodałem $dodane aut." else "Budowa bazy olejów przerwana. $przerwane.") } catch (e: Exception) { }
         }.start()
     }
 
@@ -118,6 +145,9 @@ object PlynyModul : Modul {
         Polecenie(Regex("^(?:jimi )?(?:zbuduj|uzupelnij|zrob|aktualizuj) (?:lokalna )?baze (?:olejow|plynow)(?: i plynow)?$")) { c, _ ->
             budujBaze(c)
             "Zaczynam budować bazę olejów i płynów dla ${POPULARNE.size} popularnych aut. Działa w tle, kilkanaście minut, powiem, gdy skończę."
+        },
+        Polecenie(Regex("^(?:jimi )?jak (?:idzie|stoi|wyglada) (?:budowa )?(?:baza|bazy|bazie) (?:olejow|plynow)$")) { _, _ ->
+            if (budowa) "Baza olejów: $postepGotowe z ${POPULARNE.size}. Teraz: $postepAktualne." else "Budowa bazy nie trwa. Powiedz „zbuduj bazę olejów”."
         },
         Polecenie(Regex("^(?:jimi )?(?:ile|co) (?:jest )?(?:w )?(?:bazie|bazy) (?:olejow|plynow)$")) { c, _ ->
             val ca = cache(c); var b = 0; var r = 0; val it = ca.keys()
