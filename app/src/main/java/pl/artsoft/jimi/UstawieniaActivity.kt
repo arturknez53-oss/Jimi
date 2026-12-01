@@ -39,7 +39,7 @@ class UstawieniaActivity : Activity() {
     private lateinit var notatkiAi: Switch
     private lateinit var mikBt: Switch
     private val sluchawkiStatus by lazy { TextView(this) }
-    private val sterStatus by lazy { TextView(this) }
+    private val sterStatus by lazy { LinearLayout(this).also { it.orientation = LinearLayout.VERTICAL } }
 
     private val TLO = Color.parseColor("#121418")
     private val KAFEL = Color.parseColor("#1E2330")
@@ -120,12 +120,38 @@ class UstawieniaActivity : Activity() {
         val tel = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED &&
             checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED &&
             checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-        sterStatus.text = ok(JimiDostepnosc.dziala() || JimiDostepnosc.wlaczona(this)) + "  Usługa dostępności\n" +
-            ok(JimiPowiadomienia.wlaczony(this)) + "  Dostęp do powiadomień\n" +
-            ok(Settings.System.canWrite(this)) + "  Zmiana ustawień systemu\n" +
-            ok(nm.isNotificationPolicyAccessGranted) + "  Nie przeszkadzać\n" +
-            ok(tel) + "  Kontakty, telefon, odbieranie\n" +
-            ok(JimiDostepnosc.maUprawnienieSecure(this)) + "  Uprawnienie ADB (automatyczne włączanie)"
+        sterStatus.removeAllViews()
+        val wiersze = listOf<Triple<String, Boolean, () -> Unit>>(
+            Triple("Usługa dostępności", JimiDostepnosc.dziala() || JimiDostepnosc.wlaczona(this)) {
+                if (JimiDostepnosc.wlaczAuto(this)) { Toast.makeText(this, "Usługa włączona.", Toast.LENGTH_SHORT).show(); odswiezSter() }
+                else startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            },
+            Triple("Dostęp do powiadomień", JimiPowiadomienia.wlaczony(this)) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+            Triple("Zmiana ustawień systemu", Settings.System.canWrite(this)) { startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))) },
+            Triple("Nie przeszkadzać", nm.isNotificationPolicyAccessGranted) { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) },
+            Triple("Kontakty, telefon, odbieranie", tel) {
+                startActivity(Intent(this, UprawnienieActivity::class.java).putExtra("uprawnienia",
+                    arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.ANSWER_PHONE_CALLS)))
+            },
+            Triple("Uprawnienie ADB (automatyczne włączanie)", JimiDostepnosc.maUprawnienieSecure(this)) {
+                val cmd = "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
+                (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("adb", cmd))
+                Toast.makeText(this, "Skopiowano: $cmd", Toast.LENGTH_LONG).show()
+            }
+        )
+        for ((nazwa, wl, akcja) in wiersze) {
+            val t = TextView(this)
+            t.text = ok(wl) + "  " + nazwa + "  ›"
+            t.textSize = 17f
+            t.setTextColor(Color.WHITE)
+            t.setPadding(dp(16), dp(16), dp(16), dp(16))
+            t.background = tlo(KAFEL)
+            t.isClickable = true
+            t.setOnClickListener { akcja() }
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = dp(6)
+            sterStatus.addView(t, lp)
+        }
     }
 
     private fun dostawcyStatus(): String {
@@ -274,10 +300,6 @@ class UstawieniaActivity : Activity() {
         // Sterowanie telefonem
         dzial("ster", "🎛  Sterowanie telefonem") { k ->
             opis(k, "Jimi steruje telefonem poleceniami głosowymi i pisanymi. Tu włączasz grupy poleceń i nadajesz zgody, których wymaga Android. Wyłączona grupa nie reaguje na polecenia.")
-            sterStatus.textSize = 16f
-            sterStatus.setTextColor(Color.WHITE)
-            sterStatus.setPadding(dp(16), dp(14), dp(16), dp(14))
-            sterStatus.background = tlo(KAFEL)
             k.addView(sterStatus)
             odswiezSter()
             przycisk(k, "🎛  Otwórz dotykowy panel sterowania") { startActivity(Intent(this, SterowanieActivity::class.java)) }
