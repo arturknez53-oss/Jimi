@@ -41,7 +41,7 @@ object PlynyModul : Modul {
             "ZAKRES: jeśli pytanie dotyczy jednej pozycji, podaj tylko ją; jeśli ogólnie płynów lub nie wskazano pozycji, podaj wszystkie: olej silnikowy (lepkość, norma ACEA lub API, dopuszczenie producenta np. VW 504 00 lub MB 229.51, ilość z filtrem), " +
             "olej skrzyni biegów (manualna, automatyczna lub DSG: typ i norma, ilość), przekładnia rozdzielcza, most i dyferencjał, reduktor (jeśli auto ma napęd 4x4; norma np. API GL-5 i lepkość), " +
             "płyn chłodniczy (typ lub norma np. G12evo, mieszanie z wodą), płyn hamulcowy (DOT), płyn wspomagania kierownicy (ATF, CHF, Pentosin, albo informacja, że wspomaganie jest elektryczne i płynu nie ma), płyn układu sterowania sprzęgła (zwykle ten sam co hamulcowy, albo inny).\n" +
-            "ZASADY: korzystaj z wyszukiwania (instrukcje producentów, katalogi producentów olejów). Nie wymyślaj i nie zgaduj. Gdy rocznik, silnik lub skrzynia zmieniają wynik, a pytanie ich nie podaje, zadaj JEDNO krótkie pytanie doprecyzowujące, w którym zapytasz naraz o wszystkie brakujące dane (pojemność i typ silnika, moc w KM, rocznik, paliwo, skrzynia, napęd), zamiast odpowiadać; pytanie zakończ znakiem zapytania. Gdy użytkownik już odpowiedział na takie pytanie, nie pytaj ponownie, tylko podaj wynik (przy braku danych podaj najczęstszą wersję i zaznacz to). " +
+            "ZASADY: korzystaj z wyszukiwania (w pierwszej kolejności rekomendacje z selektorów TotalEnergies i Mobil, potem instrukcje producentów aut). Nie wymyślaj i nie zgaduj. Gdy rocznik, silnik lub skrzynia zmieniają wynik, a pytanie ich nie podaje, zadaj JEDNO krótkie pytanie doprecyzowujące, w którym zapytasz naraz o wszystkie brakujące dane (pojemność i typ silnika, moc w KM, rocznik, paliwo, skrzynia, napęd), zamiast odpowiadać; pytanie zakończ znakiem zapytania. Gdy użytkownik już odpowiedział na takie pytanie, nie pytaj ponownie, tylko podaj wynik (przy braku danych podaj najczęstszą wersję i zaznacz to). " +
             "Przy pozycji, której nie jesteś pewien, napisz: do sprawdzenia w instrukcji obsługi. Odpowiedz po polsku, zwykłymi zdaniami, jedna krótka linia na pozycję, bez markdown i bez gwiazdek (odpowiedź jest czytana na głos). " +
             "Na końcu jedno zdanie z przypomnieniem, że dopuszczenie producenta jest na korku wlewu i w instrukcji auta."
         val o = Ai.zapytaj(dost, listOf(Wiad("user", polecenie)))
@@ -52,7 +52,77 @@ object PlynyModul : Modul {
         return wynik
     }
 
+    private val POPULARNE = listOf(
+        "Volkswagen Golf VII 1.6 TDI", "Volkswagen Golf VI 1.4 TSI", "Volkswagen Passat B8 2.0 TDI", "Volkswagen Polo 1.2 TSI", "Volkswagen Tiguan 2.0 TDI 4Motion",
+        "Volkswagen Caddy 2.0 TDI", "Skoda Octavia III 1.4 TSI", "Skoda Octavia II 1.9 TDI", "Skoda Fabia III 1.0 MPI", "Skoda Superb III 2.0 TDI", "Skoda Kodiaq 2.0 TDI 4x4",
+        "Audi A4 B8 2.0 TDI", "Audi A3 8V 1.4 TFSI", "Audi A6 C7 3.0 TDI", "BMW seria 3 F30 320d", "BMW seria 5 E60 525d", "BMW X3 F25 xDrive20d",
+        "Mercedes klasy C W204 220 CDI", "Mercedes klasy E W212 220 CDI", "Mercedes Sprinter 2.2 CDI",
+        "Opel Astra J 1.6", "Opel Astra H 1.7 CDTI", "Opel Corsa D 1.2", "Opel Insignia A 2.0 CDTI", "Opel Mokka 1.4 Turbo",
+        "Ford Focus mk3 1.6 TDCi", "Ford Focus mk2 1.6", "Ford Fiesta mk7 1.25", "Ford Mondeo mk4 2.0 TDCi", "Ford Kuga 2.0 TDCi 4x4", "Ford Transit 2.2 TDCi",
+        "Renault Clio IV 0.9 TCe", "Renault Megane III 1.5 dCi", "Renault Captur 1.5 dCi", "Renault Trafic 1.6 dCi",
+        "Peugeot 208 1.2 PureTech", "Peugeot 307 1.6 HDi", "Peugeot 308 1.6 HDi", "Citroen C3 1.2 PureTech", "Citroen Berlingo 1.6 HDi",
+        "Toyota Corolla E15 1.6", "Toyota Yaris 1.33", "Toyota RAV4 2.0 4x4", "Toyota Avensis T27 2.0 D-4D", "Toyota Auris 1.6",
+        "Hyundai i30 1.6 CRDi", "Hyundai Tucson 1.6 GDI", "Kia Ceed 1.6 CRDi", "Kia Sportage 2.0 CRDi 4x4", "Fiat Punto 1.2", "Fiat Panda 1.2", "Fiat Seicento 1.1", "Fiat Ducato 2.3 Multijet",
+        "Dacia Duster 1.5 dCi 4x4", "Dacia Sandero 0.9 TCe", "Dacia Logan 1.2 16V", "Seat Leon 1.4 TSI", "Seat Ibiza 1.2 TSI", "Volvo V50 1.6 D", "Volvo XC60 2.4 D5 AWD",
+        "Suzuki Swift 1.2", "Suzuki SX4 1.6 4x4", "Mazda 3 2.0 Skyactiv", "Mazda CX-5 2.2 SkyActiv-D", "Honda Civic 1.8", "Nissan Qashqai 1.5 dCi", "Mitsubishi Outlander 2.0 4x4"
+    )
+    @Volatile private var budowa = false
+    private fun kluczBazy(m: String) = "baza:" + Tekst.norm(m)
+
+    private fun budujBaze(c: Context) {
+        if (budowa) return
+        budowa = true
+        Thread {
+            var dodane = 0
+            try {
+                for (m in POPULARNE) {
+                    val k = kluczBazy(m)
+                    if (cache(c).optString(k).isNotEmpty()) continue
+                    val dost = Ustawienia.dostawcy(c).sortedBy { if (it.typ == Dostawca.Typ.GEMINI) 0 else 1 }
+                    if (dost.isEmpty()) break
+                    val polecenie = "Dobierz WSZYSTKIE oleje i płyny eksploatacyjne dla: $m (wersja europejska). Korzystaj z wyszukiwania, w pierwszej kolejności z rekomendacji selektorów TotalEnergies i Mobil, potem z instrukcji producenta. Nie zgaduj. " +
+                        "Pozycje: olej silnikowy (lepkość, norma, ilość z filtrem), olej skrzyni, przekładnia rozdzielcza/most/reduktor (jeśli jest), płyn chłodniczy, hamulcowy, wspomagania, sprzęgła. Przy niepewnej pozycji napisz: do sprawdzenia w instrukcji. " +
+                        "Po polsku, jedna krótka linia na pozycję, bez markdown i gwiazdek. Nie zadawaj pytań."
+                    try {
+                        val w = Akcje.wyodrebnij(Ai.zapytaj(dost, listOf(Wiad("user", polecenie))).tekst).tekst.trim()
+                        if (w.isNotEmpty() && !w.endsWith("?") && w.length > 60) {
+                            val ca = cache(c); ca.put(k, "$m (najczęstsza wersja):\n$w"); plik(c).writeText(ca.toString()); dodane++
+                        }
+                    } catch (e: Exception) { }
+                    Thread.sleep(4000)   // oszczędzamy limit darmowego klucza
+                }
+            } finally { budowa = false }
+            try { Mowa.powiedz(c, "Baza olejów gotowa. Dodałem $dodane aut.") } catch (e: Exception) { }
+        }.start()
+    }
+
+    /** Szukanie w lokalnej bazie: dopasowanie, gdy wszystkie słowa modelu (bez silnika) występują w pytaniu; pomijamy, gdy pytanie podaje własny silnik. */
+    private fun zBazy(c: Context, n: String): String? {
+        // pytanie z własnym silnikiem, mocą lub rocznikiem idzie do AI (doprecyzowanie), baza odpowiada tylko na ogólne pytanie o model
+        if (Regex("\\b(?:\\d \\d|tdi|tsi|tfsi|hdi|dci|cdi|cdti|tdci|km|kw|diesel|benzyn\\w*|rocznik|\\d{4})\\b").containsMatchIn(n)) return null
+        val ca = cache(c)
+        val trafione = ArrayList<String>()
+        val it = ca.keys()
+        while (it.hasNext()) {
+            val k = it.next(); if (!k.startsWith("baza:")) continue
+            val model = k.removePrefix("baza:").split(" ").getOrNull(1) ?: continue
+            val rdz = if (model.length > 4) model.dropLast(1) else model
+            if (Regex("\\b" + rdz + "\\w*").containsMatchIn(n)) trafione.add(k)
+        }
+        if (trafione.size != 1) return null   // kilka generacji lub brak: pytamy AI, które dopyta o szczegóły
+        return ca.optString(trafione[0]) + "\nJeśli masz inny silnik lub rocznik, powiedz jaki, to sprawdzę dokładniej."
+    }
+
     override val polecenia: List<Polecenie> = listOf(
+        Polecenie(Regex("^(?:jimi )?(?:zbuduj|uzupelnij|zrob|aktualizuj) (?:lokalna )?baze (?:olejow|plynow)(?: i plynow)?$")) { c, _ ->
+            budujBaze(c)
+            "Zaczynam budować bazę olejów i płynów dla ${POPULARNE.size} popularnych aut. Działa w tle, kilkanaście minut, powiem, gdy skończę."
+        },
+        Polecenie(Regex("^(?:jimi )?(?:ile|co) (?:jest )?(?:w )?(?:bazie|bazy) (?:olejow|plynow)$")) { c, _ ->
+            val ca = cache(c); var b = 0; var r = 0; val it = ca.keys()
+            while (it.hasNext()) if (it.next().startsWith("baza:")) b++ else r++
+            "W bazie jest $b aut z listy popularnych i $r zapamiętanych odpowiedzi."
+        },
         Polecenie(Regex("^(?:jimi )?(?:wyczysc|zapomnij) (?:zapisane )?(?:oleje|plyny)$")) { c, _ ->
             try { plik(c).delete() } catch (e: Exception) { }
             "Wyczyściłem zapisane dobory olejów i płynów."
@@ -73,6 +143,7 @@ object PlynyModul : Modul {
             if (!CZASOWNIK.containsMatchIn(n) || !CO.containsMatchIn(n) || !MARKI.containsMatchIn(n)) return@Polecenie null
             val tekst = d.reszta(0).ifEmpty { d.n }
             rundy = 0
+            zBazy(c, n)?.let { return@Polecenie it }
             val w = zapytaj(c, tekst)
             if (w.trimEnd().endsWith("?")) { oczekuje = tekst; oczekujeT = System.currentTimeMillis() } else oczekuje = null
             w
