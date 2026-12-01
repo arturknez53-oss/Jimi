@@ -299,6 +299,34 @@ class UstawieniaActivity : Activity() {
                 ZegarekModul.wyslij(this, "Test: Jimi jest połączony z zegarkiem.", true)
             }
         }
+        dzial("kopia", "💾  Kopia zapasowa") { k ->
+            opis(k, "Pełna kopia zawiera całą wiedzę, bazę olejów, notatki, zapisy gier i ustawienia. Przyrostowa tylko to, co zmieniło się od ostatniej kopii (szybka i mała). Pliki lądują w Pobrane/JimiKopie, skąd kopiujesz je w bezpieczne miejsce. Klucze API nie trafiają do kopii. Przywracanie: najpierw pełna, potem kolejne przyrostowe od najstarszej.")
+            val st = TextView(this); st.setTextColor(Color.WHITE); st.textSize = 16f; st.text = KopiaModul.status(this)
+            st.setPadding(dp(4), dp(8), dp(4), dp(8)); k.addView(st)
+            fun rob(pelna: Boolean) {
+                st.text = "Robię kopię…"
+                Thread {
+                    val w = KopiaModul.wykonaj(applicationContext, pelna)
+                    runOnUiThread { st.text = w + "\n" + KopiaModul.status(this) }
+                }.start()
+            }
+            przycisk(k, "💾  Pełna kopia zapasowa") { rob(true) }
+            przycisk(k, "➕  Kopia przyrostowa") { rob(false) }
+            przycisk(k, "📤  Udostępnij ostatnią kopię (Dysk, e-mail…)") {
+                val u = KopiaModul.ostatniUri(this)
+                if (u == null || u.scheme != "content") android.widget.Toast.makeText(this, "Najpierw zrób kopię (udostępnianie działa na Androidzie 10+)", android.widget.Toast.LENGTH_LONG).show()
+                else {
+                    val i = android.content.Intent(android.content.Intent.ACTION_SEND)
+                    i.type = "application/zip"; i.putExtra(android.content.Intent.EXTRA_STREAM, u); i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(android.content.Intent.createChooser(i, "Wyślij kopię Jimiego"))
+                }
+            }
+            przycisk(k, "♻  Przywróć z pliku kopii") {
+                val i = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+                i.addCategory(android.content.Intent.CATEGORY_OPENABLE); i.type = "application/zip"
+                try { startActivityForResult(i, 91) } catch (e: Exception) { }
+            }
+        }
         dzial("prywatnosc", "🔒  Prywatność notatek") { k ->
             notatkiAi.text = "Wysyłaj notatki i przypomnienia do AI (pozwala pytać: co zapamiętałeś?)"
             styl(notatkiAi)
@@ -394,6 +422,17 @@ class UstawieniaActivity : Activity() {
             t.setTextColor(Color.WHITE)
             t.setPadding(0, dp(8), 0, dp(8))
             k.addView(t)
+        }
+    }
+
+    override fun onActivityResult(rq: Int, rc: Int, d: android.content.Intent?) {
+        super.onActivityResult(rq, rc, d)
+        if (rq == 91 && rc == RESULT_OK) {
+            val u = d?.data ?: return
+            Thread {
+                val w = KopiaModul.przywroc(applicationContext, u)
+                runOnUiThread { android.widget.Toast.makeText(this, w, android.widget.Toast.LENGTH_LONG).show() }
+            }.start()
         }
     }
 
