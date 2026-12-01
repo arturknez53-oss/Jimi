@@ -185,6 +185,18 @@
             android:name=".CzuwanieStraznik"
             android:exported="false" />
 
+        <activity
+            android:name=".PrzegladarkaActivity"
+            android:exported="true"
+            android:label="Jimi: obrazy i PDF">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".ZegarekOdbiornik"
             android:exported="false" />
