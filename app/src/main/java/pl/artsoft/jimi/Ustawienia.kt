@@ -56,6 +56,9 @@ object Ustawienia {
         p(c).edit().putBoolean("ster_$grupa", v).apply()
     }
 
+    /** Wyłącznik dostawcy (do prac serwisowych): klucz zostaje, ale Jimi pomija dostawcę. */
+    fun dostawcaWlaczony(c: Context, nazwaKlucza: String) = pobierz(c, "wl_$nazwaKlucza", "1") != "0"
+
     /** Kolejność: Claude (jeśli jest klucz), Groq, Gemini, OpenRouter, Mistral. Dostawcy bez klucza są pomijani. */
     fun dostawcy(c: Context): List<Dostawca> {
         val lista = ArrayList<Dostawca>()
@@ -68,23 +71,23 @@ object Ustawienia {
         val kGroq = pobierz(c, "klucz_groq")
         val kOr = pobierz(c, "klucz_openrouter")
         val kMi = pobierz(c, "klucz_mistral")
-        if (kClaude.isNotBlank()) lista.add(
+        if (kClaude.isNotBlank() && dostawcaWlaczony(c, "klucz_claude")) lista.add(
             Dostawca("Claude", Dostawca.Typ.ANTHROPIC, "https://api.anthropic.com/v1/messages", kClaude,
                 pobierz(c, "model_claude", MODEL_CLAUDE).ifBlank { MODEL_CLAUDE })
         )
-        if (kGroq.isNotBlank()) lista.add(
+        if (kGroq.isNotBlank() && dostawcaWlaczony(c, "klucz_groq")) lista.add(
             Dostawca("Groq", Dostawca.Typ.OPENAI, "https://api.groq.com/openai/v1/chat/completions", kGroq,
                 pobierz(c, "model_groq", MODEL_GROQ).ifBlank { MODEL_GROQ })
         )
-        if (kGemini.isNotBlank()) lista.add(
+        if (kGemini.isNotBlank() && dostawcaWlaczony(c, "klucz_gemini")) lista.add(
             Dostawca("Gemini", Dostawca.Typ.GEMINI, "https://generativelanguage.googleapis.com/v1beta/models/", kGemini,
                 pobierz(c, "model_gemini", MODEL_GEMINI).ifBlank { MODEL_GEMINI })
         )
-        if (kOr.isNotBlank()) lista.add(
+        if (kOr.isNotBlank() && dostawcaWlaczony(c, "klucz_openrouter")) lista.add(
             Dostawca("OpenRouter", Dostawca.Typ.OPENAI, "https://openrouter.ai/api/v1/chat/completions", kOr,
                 pobierz(c, "model_openrouter", MODEL_OPENROUTER).ifBlank { MODEL_OPENROUTER })
         )
-        if (kMi.isNotBlank()) lista.add(
+        if (kMi.isNotBlank() && dostawcaWlaczony(c, "klucz_mistral")) lista.add(
             Dostawca("Mistral", Dostawca.Typ.OPENAI, "https://api.mistral.ai/v1/chat/completions", kMi,
                 pobierz(c, "model_mistral", MODEL_MISTRAL).ifBlank { MODEL_MISTRAL })
         )

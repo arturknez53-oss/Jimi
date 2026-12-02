@@ -161,7 +161,10 @@ class UstawieniaActivity : Activity() {
         val n = listOf("klucz_claude", "klucz_groq", "klucz_gemini", "klucz_openrouter", "klucz_mistral").count {
             (pola.firstOrNull { p -> p.nazwa == it }?.pole?.text?.toString() ?: Ustawienia.pobierz(this, it, "")).isNotBlank()
         }
-        return if (n == 0) "brak kluczy" else "klucze: $n z 5"
+        val w = listOf("klucz_claude", "klucz_groq", "klucz_gemini", "klucz_openrouter", "klucz_mistral").count {
+            (pola.firstOrNull { p -> p.nazwa == it }?.pole?.text?.toString() ?: Ustawienia.pobierz(this, it, "")).isNotBlank() && Ustawienia.dostawcaWlaczony(this, it)
+        }
+        return if (n == 0) "brak kluczy" else "klucze: $n z 5, włączone: $w"
     }
 
     private fun wiersz(ikona: String, tytul: String, podtytul: String, klik: () -> Unit) {
@@ -566,6 +569,15 @@ class UstawieniaActivity : Activity() {
 
     private fun sekcja(kol: LinearLayout, tytul: String, nazwaKlucza: String, nazwaModelu: String, domyslnyModel: String) {
         naglowek(kol, tytul)
+        val wl = Switch(this)
+        wl.text = "Włączony (wyłącz na czas serwisu, klucz zostaje)"
+        styl(wl)
+        wl.textSize = 16f
+        wl.isChecked = Ustawienia.dostawcaWlaczony(this, nazwaKlucza)
+        wl.setOnCheckedChangeListener { _, v -> Ustawienia.zapisz(this, "wl_$nazwaKlucza", if (v) "1" else "0") }
+        val lpw = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lpw.topMargin = dp(6); lpw.bottomMargin = dp(4)
+        kol.addView(wl, lpw)
         kol.addView(nowePole(nazwaKlucza, "Klucz API", true, ""))
         kol.addView(nowePole(nazwaModelu, "Model (domyślnie $domyslnyModel)", false, domyslnyModel))
     }
