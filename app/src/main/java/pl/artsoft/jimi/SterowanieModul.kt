@@ -811,7 +811,7 @@ object SterowanieModul : Modul {
         },
 
         // --- informacje ---
-        p("info", "^(?:jimi )?(?:ile (?:mam )?(?:wolnego )?miejsca|ile miejsca (?:zostalo|mam)|wolne miejsce|stan pamieci|ile pamieci(?: zostalo| mam)?)$") { _, _ -> miejsce() },
+        p("info", "^(?:jimi )?(?:(?:ile|jaki|jaka|jak|sprawdz|podaj|powiedz|pokaz)\\b.*\\b(?:miejsca|pamieci\\w*|pamiec|wolnego)(?: .*)?|wolne miejsce|stan (?:mojej )?pamieci|stan pamieci telefonu)$") { _, _ -> miejsce() },
         p("info", "^(?:jimi )?(?:ile (?:mam )?(?:wolnej )?ram|stan ram|ile ramu|wolna ram|ile mam ramu)$") { c, _ -> ram(c) },
         p("info", "^(?:jimi )?(?:jaki mam telefon|jaki to telefon|jaki model telefonu|jaka wersja androida|jaki mam android|informacje o telefonie)$") { _, _ -> telefon() },
         p("info", "^(?:jimi )?(?:czy mam internet|czy jest internet|jaka siec|jaka mam siec|stan sieci|czy dziala internet|jakie mam polaczenie|na czym jestem)$") { c, _ -> siec(c) },

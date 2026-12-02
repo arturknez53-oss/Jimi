@@ -127,7 +127,7 @@ object TelefonModul : Modul {
             audio(c).setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0); "Wyciszone."
         },
         Polecenie(Regex("^(?:jimi )?(?:jaka (?:jest )?glosnosc|jak glosno)$")) { c, _ -> "Głośność " + procent(c) + " procent." },
-        Polecenie(Regex("^(?:jimi )?(?:ile (?:mam )?baterii|stan baterii|bateria|jaki (?:jest )?poziom baterii|czy sie laduje)$")) { c, _ -> bateria(c) },
+        Polecenie(Regex("^(?:jimi )?(?:(?:ile|jaki|jaka|jak|sprawdz|podaj|powiedz)\\b.*\\b(?:bateri\\w*|akumulator\\w*|naladowan\\w*|procent\\w*)(?: .*)?|(?:stan|poziom) (?:mojej )?(?:baterii|naladowania)|bateria|czy sie laduje|czy telefon sie laduje|ile (?:mi )?zostalo baterii)$")) { c, _ -> bateria(c) },
         Polecenie(Regex("^(?:jimi )?(?:wlacz|wylacz|ustaw|zmien|otworz) wi ?fi$|^(?:jimi )?wi ?fi$")) { c, _ -> ustawienia(c, Settings.Panel.ACTION_WIFI, "panel Wi-Fi") },
         Polecenie(Regex("^(?:jimi )?(?:wlacz|wylacz|ustaw|zmien|otworz) bluetooth$|^(?:jimi )?bluetooth$")) { c, _ -> ustawienia(c, Settings.ACTION_BLUETOOTH_SETTINGS, "ustawienia Bluetooth") },
         Polecenie(Regex("^(?:jimi )?(?:ustaw|zmien|zwieksz|zmniejsz|otworz)? ?jasnosc(?: ekranu)?$")) { c, _ -> ustawienia(c, Settings.ACTION_DISPLAY_SETTINGS, "ustawienia ekranu") },
