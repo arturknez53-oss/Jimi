@@ -198,10 +198,10 @@ class UstawieniaActivity : Activity() {
     }
 
     private fun dostawcyStatus(): String {
-        val n = listOf("klucz_claude", "klucz_groq", "klucz_gemini", "klucz_openrouter", "klucz_mistral").count {
+        val n = listOf("klucz_claude", "klucz_groq", "klucz_gemini", "klucz_openrouter").count {
             (pola.firstOrNull { p -> p.nazwa == it }?.pole?.text?.toString() ?: Ustawienia.pobierz(this, it, "")).isNotBlank()
         }
-        val w = listOf("klucz_claude", "klucz_groq", "klucz_gemini", "klucz_openrouter", "klucz_mistral").count {
+        val w = listOf("klucz_claude", "klucz_groq", "klucz_gemini", "klucz_openrouter").count {
             (pola.firstOrNull { p -> p.nazwa == it }?.pole?.text?.toString() ?: Ustawienia.pobierz(this, it, "")).isNotBlank() && Ustawienia.dostawcaWlaczony(this, it)
         }
         return if (n == 0) "brak kluczy" else "klucze: $n z 5, włączone: $w"
@@ -255,12 +255,11 @@ class UstawieniaActivity : Activity() {
     private fun budujDzialy() {
         // Dostawcy AI
         dzial("ai", "🤖  Dostawcy AI") { k ->
-            opis(k, "Klucze API zapisują się tylko w tym telefonie. Jimi pyta dostawców po kolei: Claude, Groq, Gemini, OpenRouter, Mistral. Dostawca bez klucza jest pomijany, a gdy jednemu skończy się limit, Jimi przechodzi do następnego.")
+            opis(k, "Klucze API zapisują się tylko w tym telefonie. Jimi pyta dostawców po kolei: Claude, Groq, Gemini, OpenRouter. Dostawca bez klucza jest pomijany, a gdy jednemu skończy się limit, Jimi przechodzi do następnego.")
             sekcja(k, "Claude (płatny, opcjonalny)", "klucz_claude", "model_claude", Ustawienia.MODEL_CLAUDE)
             sekcja(k, "Groq", "klucz_groq", "model_groq", Ustawienia.MODEL_GROQ)
             sekcja(k, "Gemini (Google AI Studio)", "klucz_gemini", "model_gemini", Ustawienia.MODEL_GEMINI)
             sekcja(k, "OpenRouter", "klucz_openrouter", "model_openrouter", Ustawienia.MODEL_OPENROUTER)
-            sekcja(k, "Mistral", "klucz_mistral", "model_mistral", Ustawienia.MODEL_MISTRAL)
             opis(k, "Nazwy modeli możesz zmienić, gdy dostawca je zmieni. Puste pole oznacza model domyślny. Nie wysyłaj do darmowych dostawców haseł ani danych wrażliwych.")
         }
         dzial("poczta", "📧  Poczta i wiadomości") { k ->

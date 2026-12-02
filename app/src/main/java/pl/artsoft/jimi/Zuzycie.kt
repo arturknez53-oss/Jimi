@@ -59,7 +59,7 @@ object Zuzycie {
         val wynik = LinkedHashMap<String, Suma>()
         val j = try { JSONObject(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("dane", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
         val od = if (dni <= 0) "00000000" else dzien(System.currentTimeMillis() - (dni - 1L) * 86400000L)
-        for (n in listOf("Claude", "Groq", "Gemini", "OpenRouter", "Mistral", "Inne")) {
+        for (n in listOf("Claude", "Groq", "Gemini", "OpenRouter", "Inne")) {
             val dp = j.optJSONObject(n) ?: continue
             val s = Suma()
             for (k in dp.keys()) {
