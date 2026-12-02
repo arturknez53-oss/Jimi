@@ -314,6 +314,8 @@ object Ai {
 
     private fun post(url: String, naglowki: Map<String, String>, tresc: String, odczytMs: Int = 60000): String {
         val p = URL(url).openConnection() as HttpURLConnection
+        var kod = 0
+        var tekst = ""
         try {
             p.requestMethod = "POST"
             p.connectTimeout = 15000
@@ -322,12 +324,13 @@ object Ai {
             p.setRequestProperty("Content-Type", "application/json")
             for ((k, v) in naglowki) p.setRequestProperty(k, v)
             p.outputStream.use { it.write(tresc.toByteArray(Charsets.UTF_8)) }
-            val kod = p.responseCode
+            kod = p.responseCode
             val strumien = if (kod in 200..299) p.inputStream else p.errorStream
-            val tekst = strumien?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            tekst = strumien?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
             if (kod !in 200..299) throw BladAi(kod, "HTTP $kod " + tekst.take(300))
             return tekst
         } finally {
+            Zuzycie.zapisz(Szukanie.app, url, tresc.length, tekst.length, if (kod in 200..299) tekst else "", kod !in 200..299)
             p.disconnect()
         }
     }

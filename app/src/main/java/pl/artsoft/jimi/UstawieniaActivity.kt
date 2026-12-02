@@ -92,6 +92,7 @@ class UstawieniaActivity : Activity() {
         menuKol.addView(t)
 
         wiersz("🤖", "Dostawcy AI", dostawcyStatus()) { pokaz("ai") }
+        wiersz("📊", "Zużycie AI", Zuzycie.sumy(this, 1).values.sumOf { it.zapytan }.let { "dziś: $it zapytań" }) { pokaz("zuzycie") }
         wiersz("🎙", "Mikrofon i głos", Mikrofon.urzadzenie(this)?.let { "słuchawki: " + (it.productName ?: "Bluetooth") } ?: "Nie ma sparowanych słuchawek") { pokaz("mik") }
         wiersz("👂", "Czuwanie przy wyłączonym ekranie", "uprawnienia i bateria") { pokaz("czuwanie") }
         wiersz("⌚", "Zegarek Garmin", if (ZegarekModul.wlaczone(this)) "powiadomienia włączone" else "powiadomienia wyłączone") { pokaz("zegarek") }
@@ -155,6 +156,40 @@ class UstawieniaActivity : Activity() {
             lp.topMargin = dp(6)
             sterStatus.addView(t, lp)
         }
+    }
+
+    private var zuzycieOkres = 1
+    private lateinit var zuzycieLista: LinearLayout
+
+    private fun odswiezZuzycie() {
+        val l = zuzycieLista
+        l.removeAllViews()
+        val s = Zuzycie.sumy(this, zuzycieOkres)
+        val naglowekT = TextView(this); naglowekT.setTextColor(Color.parseColor("#B8C2CC")); naglowekT.textSize = 15f
+        naglowekT.text = when (zuzycieOkres) { 1 -> "Dziś"; 7 -> "Ostatnie 7 dni"; 30 -> "Ostatnie 30 dni"; else -> "Od początku (lub od wyzerowania)" }
+        naglowekT.setPadding(dp(4), dp(8), dp(4), dp(8)); l.addView(naglowekT)
+        if (s.isEmpty()) { val t = TextView(this); t.text = "Brak zapytań w tym okresie."; t.setTextColor(Color.WHITE); t.textSize = 18f; t.setPadding(dp(4), dp(8), dp(4), dp(8)); l.addView(t); return }
+        val maks = s.values.maxOf { it.wyslano + it.odebrano }.coerceAtLeast(1L)
+        for ((n, z) in s) {
+            val w = LinearLayout(this); w.orientation = LinearLayout.VERTICAL; w.setPadding(dp(14), dp(12), dp(14), dp(12)); w.background = tlo(KAFEL)
+            val t = TextView(this); t.setTextColor(Color.WHITE); t.textSize = 19f; t.setTypeface(null, Typeface.BOLD)
+            t.text = n + (if (!Ustawienia.dostawcaWlaczony(this, "klucz_" + n.lowercase())) "  (wyłączony)" else "")
+            w.addView(t)
+            val p = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+            p.max = 1000; p.progress = ((z.wyslano + z.odebrano) * 1000 / maks).toInt()
+            w.addView(p, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(14)).apply { topMargin = dp(6); bottomMargin = dp(6) })
+            val d = TextView(this); d.setTextColor(Color.parseColor("#D0D5DB")); d.textSize = 16f
+            d.text = "Zapytań: ${z.zapytan}" + (if (z.bledow > 0) " (błędów: ${z.bledow})" else "") +
+                "\nDane: wysłano " + Zuzycie.rozmiar(z.wyslano) + ", odebrano " + Zuzycie.rozmiar(z.odebrano) +
+                (if (z.tokWe + z.tokWy > 0) "\nTokeny: wejście ${z.tokWe}, wyjście ${z.tokWy}, razem ${z.tokWe + z.tokWy}" else "") +
+                (if (n == "Groq" && zuzycieOkres == 1) "\nLimit dzienny darmowego Groq: około 200 000 tokenów (zależy od modelu)" else "")
+            w.addView(d)
+            l.addView(w, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        }
+        val razem = s.values
+        val tt = TextView(this); tt.setTextColor(Color.WHITE); tt.textSize = 17f; tt.setPadding(dp(4), dp(12), dp(4), dp(4))
+        tt.text = "Razem: " + razem.sumOf { it.zapytan } + " zapytań, " + Zuzycie.rozmiar(razem.sumOf { it.wyslano + it.odebrano }) + " danych"
+        l.addView(tt)
     }
 
     private fun dostawcyStatus(): String {
@@ -222,6 +257,19 @@ class UstawieniaActivity : Activity() {
             sekcja(k, "OpenRouter", "klucz_openrouter", "model_openrouter", Ustawienia.MODEL_OPENROUTER)
             sekcja(k, "Mistral", "klucz_mistral", "model_mistral", Ustawienia.MODEL_MISTRAL)
             opis(k, "Nazwy modeli możesz zmienić, gdy dostawca je zmieni. Puste pole oznacza model domyślny. Nie wysyłaj do darmowych dostawców haseł ani danych wrażliwych.")
+        }
+        dzial("zuzycie", "📊  Zużycie AI") { k ->
+            opis(k, "Ile zapytań, tokenów i danych zużył każdy dostawca AI. Liczone tylko w tym telefonie. Tokeny podaje sam dostawca (wejście = Twoje pytanie z kontekstem, wyjście = odpowiedź). Dane zajmują kilkadziesiąt kB.")
+            val rzad = LinearLayout(this); rzad.orientation = LinearLayout.HORIZONTAL
+            zuzycieLista = LinearLayout(this); zuzycieLista.orientation = LinearLayout.VERTICAL
+            for ((t, d) in listOf("Dziś" to 1, "7 dni" to 7, "30 dni" to 30, "Razem" to 0)) {
+                val b = Button(this); b.text = t; b.textSize = 16f; b.setTextColor(Color.WHITE); b.isAllCaps = false; b.background = tlo(Color.parseColor("#2B3440"))
+                b.setOnClickListener { zuzycieOkres = d; odswiezZuzycie() }
+                rzad.addView(b, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(3), dp(6), dp(3), dp(6)) })
+            }
+            k.addView(rzad)
+            k.addView(zuzycieLista)
+            przycisk(k, "🗑  Wyzeruj statystyki") { Zuzycie.wyzeruj(this); odswiezZuzycie() }
         }
         // Mikrofon
         dzial("mik", "🎙  Mikrofon i głos") { k ->
@@ -488,6 +536,7 @@ class UstawieniaActivity : Activity() {
         } else {
             if (id == "mik") odswiezSluchawki()
             if (id == "ster") odswiezSter()
+            if (id == "zuzycie") odswiezZuzycie()
             val w = dzialy[id]!!.widok
             (w.parent as? ViewGroup)?.removeView(w)
             kontener.addView(w)
