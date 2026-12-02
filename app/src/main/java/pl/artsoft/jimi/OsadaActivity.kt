@@ -367,7 +367,7 @@ class OsadaActivity : Activity() {
 
     private fun menu() {
         pauza = true; przebuduj()
-        AlertDialog.Builder(this).setTitle("Osada").setItems(arrayOf("Wróć do gry", "Zapisz grę", "Wczytaj grę", "Nowa gra", "Kampania", "Jak grać", "O programie", if (prefs.getBoolean("muzyka", true)) "Muzyka: włączona (wyłącz)" else "Muzyka: wyłączona (włącz)", if (prefs.getBoolean("dzwieki", true)) "Dźwięki: włączone (wyłącz)" else "Dźwięki: wyłączone (włącz)", "Cel gry i opis planszy")) { _, i ->
+        AlertDialog.Builder(this).setTitle("Osada").setItems(arrayOf("Wróć do gry", "Zapisz grę", "Wczytaj grę", "Nowa gra", "Kampania", "Jak grać", "O programie", if (prefs.getBoolean("muzyka", true)) "Muzyka: włączona (wyłącz)" else "Muzyka: wyłączona (włącz)", if (prefs.getBoolean("dzwieki", true)) "Dźwięki: włączone (wyłącz)" else "Dźwięki: wyłączone (włącz)", "Cel gry i opis planszy", "Wyjdź z gry")) { _, i ->
             when (i) {
                 0 -> { pauza = false; przebuduj() }
                 1 -> { zapisz(); pauza = false; przebuduj() }
@@ -379,6 +379,12 @@ class OsadaActivity : Activity() {
                 7 -> { prefs.edit().putBoolean("muzyka", !prefs.getBoolean("muzyka", true)).apply(); muzyka(true); pauza = false; przebuduj() }
                 8 -> { prefs.edit().putBoolean("dzwieki", !prefs.getBoolean("dzwieki", true)).apply(); widok.dzwieki = prefs.getBoolean("dzwieki", true); odglosyLasu(true); pauza = false; przebuduj() }
                 9 -> { pauza = false; przebuduj(); celGryDialog() }
+                10 -> AlertDialog.Builder(this).setTitle("Wyjść z gry?")
+                    .setMessage("Możesz zapisać grę przed wyjściem i wrócić do niej później przez „Wczytaj grę”.")
+                    .setPositiveButton("Zapisz i wyjdź") { _, _ -> zapisz(); finish() }
+                    .setNeutralButton("Wyjdź bez zapisu") { _, _ -> finish() }
+                    .setNegativeButton("Anuluj") { _, _ -> pauza = false; przebuduj() }
+                    .setOnCancelListener { pauza = false; przebuduj() }.show()
                 6 -> { AlertDialog.Builder(this).setTitle("O programie").setMessage(
                     "Osada – strategia czasu rzeczywistego\n\nAutor: Artur Knez\n© Artur Knez. Wszelkie prawa zastrzeżone.\n\nGrafika (licencje): zwierzęta i budynki Quaternius (CC0), elementy przyrody Kenney (CC0), tekstura trawy (CC BY 3.0, OpenGameArt), drzewa i krzaki: Designed by Freepik.\n\nSzczegóły w pliku docs/CREDITS.md w repozytorium projektu.")
                     .setPositiveButton("OK") { _, _ -> pauza = false; przebuduj() }.setOnCancelListener { pauza = false; przebuduj() }.show() }
