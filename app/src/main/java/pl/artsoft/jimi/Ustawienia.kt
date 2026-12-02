@@ -11,7 +11,6 @@ object Ustawienia {
     const val MODEL_GEMINI = "gemini-3.8-flash"
     const val MODEL_GROQ = "openai/gpt-oss-120b"
     const val MODEL_OPENROUTER = "openrouter/free"
-    const val MODEL_MELIOUS = "gpt-oss-120b"
 
     private fun p(c: Context) = c.getSharedPreferences(PLIK, Context.MODE_PRIVATE)
 
@@ -59,7 +58,7 @@ object Ustawienia {
     /** Wyłącznik dostawcy (do prac serwisowych): klucz zostaje, ale Jimi pomija dostawcę. */
     fun dostawcaWlaczony(c: Context, nazwaKlucza: String) = pobierz(c, "wl_$nazwaKlucza", "1") != "0"
 
-    /** Kolejność: Claude (jeśli jest klucz), Groq, Gemini, OpenRouter, Melious. Dostawcy bez klucza są pomijani. */
+    /** Kolejność: Claude (jeśli jest klucz), Groq, Gemini, OpenRouter. Dostawcy bez klucza są pomijani. */
     fun dostawcy(c: Context): List<Dostawca> {
         val lista = ArrayList<Dostawca>()
         val app = c.applicationContext
@@ -70,7 +69,6 @@ object Ustawienia {
         val kGemini = pobierz(c, "klucz_gemini")
         val kGroq = pobierz(c, "klucz_groq")
         val kOr = pobierz(c, "klucz_openrouter")
-        val kMe = pobierz(c, "klucz_melious")
         if (kClaude.isNotBlank() && dostawcaWlaczony(c, "klucz_claude")) lista.add(
             Dostawca("Claude", Dostawca.Typ.ANTHROPIC, "https://api.anthropic.com/v1/messages", kClaude,
                 pobierz(c, "model_claude", MODEL_CLAUDE).ifBlank { MODEL_CLAUDE })
@@ -86,10 +84,6 @@ object Ustawienia {
         if (kOr.isNotBlank() && dostawcaWlaczony(c, "klucz_openrouter")) lista.add(
             Dostawca("OpenRouter", Dostawca.Typ.OPENAI, "https://openrouter.ai/api/v1/chat/completions", kOr,
                 pobierz(c, "model_openrouter", MODEL_OPENROUTER).ifBlank { MODEL_OPENROUTER })
-        )
-        if (kMe.isNotBlank() && dostawcaWlaczony(c, "klucz_melious")) lista.add(
-            Dostawca("Melious", Dostawca.Typ.OPENAI, "https://api.melious.ai/v1/chat/completions", kMe,
-                pobierz(c, "model_melious", MODEL_MELIOUS).ifBlank { MODEL_MELIOUS })
         )
         return lista
     }
