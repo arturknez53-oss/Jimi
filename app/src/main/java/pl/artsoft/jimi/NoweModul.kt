@@ -151,7 +151,7 @@ object NoweModul : Modul {
         Polecenie(Regex("^(?:jimi )?(?:przeczytaj|odczytaj|czytaj) (?:mi )?(?:wiadomosc|wiadomosci) od (.+)$")) { c, d ->
             czytajLog(c, null, d.reszta(1).trim())
         },
-        Polecenie(Regex("^(?:jimi )?(?:czy )?(?:ktos )?(?:dzwonil|dzwonila|dzwonili)(?: do mnie| dzisiaj| wczoraj| w nocy)*$|^(?:jimi )?(?:kto dzwonil|(?:czy )?(?:mam |sa |byly |jakies |jakie |zadne |nie )*(?:\\w+ )?nieodebrane(?: polaczenia| telefony| rozmowy)?(?: jakies)?|(?:pokaz|sprawdz|przeczytaj) (?:mi )?(?:moje )?nieodebrane(?: polaczenia)?|(?:czy )?(?:mam |byly )(?:jakies )?(?:nieodebrane )?(?:polaczenia|telefony) (?:nieodebrane|przychodzace))$")) { c, _ ->
+        Polecenie(Regex("^(?:jimi )?(?:czy )?(?:ktos )?(?:dzwonil|dzwonila|dzwonili)(?: do mnie| dzisiaj| wczoraj| w nocy)*$|^(?:jimi )?(?:czy )?(?:mam |sa |byly |jakies |jakie |zadne |nie )*(?:nowe |nieodebrane )(?:\\w+ )?(?:polaczenia|telefony|rozmowy)(?: jakies)?$|^(?:jimi )?(?:kto dzwonil|(?:czy )?(?:mam |sa |byly |jakies |jakie |zadne |nie )*(?:\\w+ )?nieodebrane(?: polaczenia| telefony| rozmowy)?(?: jakies)?|(?:pokaz|sprawdz|przeczytaj) (?:mi )?(?:moje )?nieodebrane(?: polaczenia)?|(?:czy )?(?:mam |byly )(?:jakies )?(?:nieodebrane )?(?:polaczenia|telefony) (?:nieodebrane|przychodzace))$")) { c, _ ->
             if (!TelefonModul.ma(c, Manifest.permission.READ_CALL_LOG)) return@Polecenie poprosODziennik(c)
             val l = try { odczytajNieodebrane(c) } catch (e: Exception) { return@Polecenie "Nie mogę odczytać dziennika połączeń." }
             if (l.isEmpty()) "Nie, nikt nie dzwonił w ostatnich 24 godzinach (nieodebrane)."
