@@ -249,7 +249,7 @@ class OsadaActivity : Activity() {
             przebuduj(); widok.invalidate()
         }, 90)
         dod(wiersz1, kafel("Ratusz") { val r = s.bud.values.firstOrNull { it.dr == 0 && it.typ == "ratusz" }; if (r != null) { widok.centruj(r.x + 1.5f, r.y + 1.5f); widok.invalidate() } }, 80)
-        if (s.misja != null) dod(wiersz1, kafel("Cele") { celeDialog() }, 70)
+        dod(wiersz1, kafel("Cele") { if (s.misja != null) celeDialog() else celGryDialog() }, 70)
         dod(wiersz1, kafel("Menu") { menu() }, 80)
         // wiersz 2: kontekstowe
         val bw = s.bud[widok.budWybr]
@@ -325,6 +325,18 @@ class OsadaActivity : Activity() {
             }.setNegativeButton("Anuluj") { _, _ -> pauza = false; przebuduj() }.setOnCancelListener { pauza = false; przebuduj() }.show()
     }
 
+    /** Cel gry i opis planszy: dla misji kampanii opis i cele, dla zwykłej gry zasady zwycięstwa. */
+    private fun celGryDialog() {
+        val s = sw ?: return
+        val m = Kampania.misja(s.misja)
+        val txt = if (m != null) {
+            m.wstep + "\n\nCele:\n" + s.opisCelow().joinToString("\n") { (if (it.second) "✔ " else "☐ ") + it.first + "  (" + it.third + ")" } +
+                (if (m.czasMax > 0) "\n\nLimit czasu: ${m.czasMax} min." else "")
+        } else if (s.spokojny) "Tryb spokojny, bez wroga.\n\nCel: rozwijać osadę przez kolejne epoki aż do żelaznej."
+        else "Cel: zniszczyć wszystkie budynki komputera.\n\nPlansza: zwykła mapa z lasami, jagodami, kamieniem, złotem i zwierzyną. Zaczynasz z ratuszem i wieśniakami, wróg buduje własną osadę."
+        AlertDialog.Builder(this).setTitle(m?.tytul ?: "Cel gry").setMessage(txt).setPositiveButton("OK", null).show()
+    }
+
     private fun celeDialog() {
         val s = sw ?: return
         val m = Kampania.misja(s.misja)
@@ -355,7 +367,7 @@ class OsadaActivity : Activity() {
 
     private fun menu() {
         pauza = true; przebuduj()
-        AlertDialog.Builder(this).setTitle("Osada").setItems(arrayOf("Wróć do gry", "Zapisz grę", "Wczytaj grę", "Nowa gra", "Kampania", "Jak grać", "O programie", if (prefs.getBoolean("muzyka", true)) "Muzyka: włączona (wyłącz)" else "Muzyka: wyłączona (włącz)", if (prefs.getBoolean("dzwieki", true)) "Dźwięki: włączone (wyłącz)" else "Dźwięki: wyłączone (włącz)")) { _, i ->
+        AlertDialog.Builder(this).setTitle("Osada").setItems(arrayOf("Wróć do gry", "Zapisz grę", "Wczytaj grę", "Nowa gra", "Kampania", "Jak grać", "O programie", if (prefs.getBoolean("muzyka", true)) "Muzyka: włączona (wyłącz)" else "Muzyka: wyłączona (włącz)", if (prefs.getBoolean("dzwieki", true)) "Dźwięki: włączone (wyłącz)" else "Dźwięki: wyłączone (włącz)", "Cel gry i opis planszy")) { _, i ->
             when (i) {
                 0 -> { pauza = false; przebuduj() }
                 1 -> { zapisz(); pauza = false; przebuduj() }
@@ -366,6 +378,7 @@ class OsadaActivity : Activity() {
                     "Cel: zniszczyć wszystkie budynki komputera.\n\n• Dotknij wieśniaka, potem drzewo/jagody/kamień/złoto – zbiera.\n• Wieśniak + przycisk budynku, dotknij mapy, potem zielone pole – buduje.\n• Dotknij budynku – szkolenie, awans epoki, badania.\n• Wojsko: dotknij, potem wroga lub miejsce. Atak-idź = atakuje po drodze.\n• Włócznik bije jeźdźca, jeździec łucznika, łucznik włócznika.\n• Przeciągnij mapę, szczypnij – zoom; minimapa w rogu.\n• Dom zwiększa limit ludności.\n\nPAD (Xbox):\n• Lewy drążek – kursor, prawy – przesuwanie mapy, LT/RT lub LB/RB – zoom.\n• A – dotknięcie w miejscu kursora (zaznacz, rozkaz, zbieraj, buduj).\n• X – dodaj/odejmij z zaznaczenia lub atak-idź. B – odznacz/anuluj. View – zaznacz wszystkich na ekranie.\n• Krzyżak lewo/prawo – kolejna jednostka, góra/dół – kolejny budynek.\n• Y – panel dolnych przycisków (krzyżak wybiera, A klika, B/Y wyjście). Start – menu.").setPositiveButton("OK") { _, _ -> pauza = false; przebuduj() }.show() }
                 7 -> { prefs.edit().putBoolean("muzyka", !prefs.getBoolean("muzyka", true)).apply(); muzyka(true); pauza = false; przebuduj() }
                 8 -> { prefs.edit().putBoolean("dzwieki", !prefs.getBoolean("dzwieki", true)).apply(); widok.dzwieki = prefs.getBoolean("dzwieki", true); odglosyLasu(true); pauza = false; przebuduj() }
+                9 -> { pauza = false; przebuduj(); celGryDialog() }
                 6 -> { AlertDialog.Builder(this).setTitle("O programie").setMessage(
                     "Osada – strategia czasu rzeczywistego\n\nAutor: Artur Knez\n© Artur Knez. Wszelkie prawa zastrzeżone.\n\nGrafika (licencje): zwierzęta i budynki Quaternius (CC0), elementy przyrody Kenney (CC0), tekstura trawy (CC BY 3.0, OpenGameArt), drzewa i krzaki: Designed by Freepik.\n\nSzczegóły w pliku docs/CREDITS.md w repozytorium projektu.")
                     .setPositiveButton("OK") { _, _ -> pauza = false; przebuduj() }.setOnCancelListener { pauza = false; przebuduj() }.show() }
