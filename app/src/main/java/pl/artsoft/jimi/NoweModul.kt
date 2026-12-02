@@ -78,20 +78,32 @@ object NoweModul : Modul {
         p == "com.samsung.android.email.provider" || p.contains("protonmail") || p.contains("yahoo.mobile.client.android.mail") || p.endsWith(".mail") || p.contains(".email")
 
     private fun nowe(c: Context, rodzaj: String): String {
-        if (!JimiPowiadomienia.dziala()) {
+        val maImap = ImapPoczta.skonfigurowana(c)
+        val chceMail = rodzaj == "wszystko" || rodzaj == "mail"
+        var mailImap: String? = null
+        var mailBlad: String? = null
+        if (chceMail && maImap) {
+            try {
+                val (n, l) = ImapPoczta.nieprzeczytane(c, 5)
+                if (n > 0) mailImap = "E-mail: $n nieprzeczytanych: " + l.joinToString("; ") { it.od + ": " + it.temat.take(60) }
+            } catch (e: Exception) { mailBlad = e.message ?: "błąd poczty" }
+        }
+        val powiadomieniaOk = JimiPowiadomienia.dziala()
+        if (!powiadomieniaOk && rodzaj != "mail") {
             if (!JimiPowiadomienia.wlaczony(c)) {
                 try { c.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
                 return "Żeby sprawdzać wiadomości, włącz Jimiemu „Dostęp do powiadomień” na ekranie i zapytaj jeszcze raz."
             }
             return "Usługa powiadomień jeszcze się uruchamia. Spróbuj za chwilę."
         }
-        val lista = JimiPowiadomienia.inst!!.lista(c)
+        val lista = if (powiadomieniaOk) JimiPowiadomienia.inst!!.lista(c) else emptyList()
         fun zbierz(filtr: (String) -> Boolean): List<JimiPowiadomienia.Wpis> = lista.filter { filtr(it.pakiet) }
         val wa = if (rodzaj == "wszystko" || rodzaj == "whatsapp") zbierz { it in WHATSAPP } else emptyList()
         val sms = if (rodzaj == "wszystko" || rodzaj == "sms") zbierz { it in SMS } else emptyList()
-        val mail = if (rodzaj == "wszystko" || rodzaj == "mail") zbierz { jestMail(it) } else emptyList()
-        if (wa.isEmpty() && sms.isEmpty() && mail.isEmpty()) {
-            return "Nie, " + when (rodzaj) { "whatsapp" -> "nie ma nowych wiadomości na WhatsAppie"; "sms" -> "nie ma nowych SMS-ów"; "mail" -> "nie ma nowych e-maili"; else -> "nie ma nowych wiadomości (SMS, WhatsApp ani e-mail)" } + "."
+        val mail = if (chceMail && !maImap) zbierz { jestMail(it) } else emptyList()
+        if (wa.isEmpty() && sms.isEmpty() && mail.isEmpty() && mailImap == null) {
+            val nie = "Nie, " + when (rodzaj) { "whatsapp" -> "nie ma nowych wiadomości na WhatsAppie"; "sms" -> "nie ma nowych SMS-ów"; "mail" -> "nie ma nowych e-maili"; else -> "nie ma nowych wiadomości (SMS, WhatsApp ani e-mail)" } + "."
+            return nie + (if (mailBlad != null) " Poczty nie udało się sprawdzić: $mailBlad" else "")
         }
         fun grupa(nazwa: String, w: List<JimiPowiadomienia.Wpis>, zTematem: Boolean): String? {
             if (w.isEmpty()) return null
@@ -101,10 +113,44 @@ object NoweModul : Modul {
             val s = po.entries.take(5).joinToString(", ") { (k, n) -> k + (if (n > 1) " ($n)" else "") + (tematy[k]?.let { ": $it" } ?: "") }
             return "$nazwa: $s" + (if (po.size > 5) " i " + (po.size - 5) + " więcej" else "")
         }
-        return "Tak. " + listOfNotNull(grupa("WhatsApp", wa, false), grupa("SMS", sms, false), grupa("E-mail", mail, true)).joinToString(". ") + "."
+        return "Tak. " + listOfNotNull(grupa("WhatsApp", wa, false), grupa("SMS", sms, false), mailImap ?: grupa("E-mail", mail, true)).joinToString(". ") + "." +
+            (if (mailBlad != null) " Poczty nie udało się sprawdzić: $mailBlad" else "")
+    }
+
+    private fun czytajMail(c: Context, ostatnie: Boolean, od: String?): String {
+        if (!ImapPoczta.skonfigurowana(c)) return "Żeby czytać pocztę, wpisz adres e-mail i hasło aplikacji w Ustawienia → 📧 Poczta i wiadomości."
+        return try {
+            val l: List<ImapPoczta.Mail> = if (ostatnie) ImapPoczta.ostatnie(c, 3, od) else ImapPoczta.nieprzeczytane(c, 3, od).second
+            if (l.isEmpty()) (if (ostatnie) "Nie znalazłem wiadomości" else "Nie ma nowych e-maili") + (if (!od.isNullOrBlank()) " od $od" else "") + "."
+            else l.joinToString("\n\n") { "Od ${it.od}. Temat: ${it.temat}.\n" + (it.tresc.replace(Regex("\\s+"), " ").take(500).ifBlank { "(bez treści tekstowej)" }) }
+        } catch (e: Exception) { "Nie udało się odczytać poczty: " + (e.message ?: "błąd połączenia") }
+    }
+
+    private fun czytajLog(c: Context, rodzaj: String?, kto: String?): String {
+        if (!JimiPowiadomienia.wlaczony(c)) {
+            try { c.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+            return "Żeby czytać wiadomości, włącz Jimiemu „Dostęp do powiadomień” na ekranie i zapytaj jeszcze raz."
+        }
+        val l = WiadomosciLog.lista(c, rodzaj, kto, 3).take(8)
+        val nazwaR = when (rodzaj) { "whatsapp" -> "WhatsAppie"; "sms" -> "SMS-ach"; else -> "wiadomościach" }
+        if (l.isEmpty()) return "Nie mam zapisanych wiadomości na $nazwaR" + (if (!kto.isNullOrBlank()) " od $kto" else "") + " z ostatnich 3 dni. Zapisuję je od chwili, gdy Jimi dostał dostęp do powiadomień."
+        return l.joinToString("\n") { (if (rodzaj == null) (when (it.rodzaj) { "whatsapp" -> "WhatsApp, "; "sms" -> "SMS, "; else -> "E-mail, " }) else "") + it.od + " (" + WiadomosciLog.kiedy(it.czas) + "): " + it.tekst.take(300) }
     }
 
     override val polecenia: List<Polecenie> = listOf(
+        Polecenie(Regex("^(?:jimi )?(?:przeczytaj|odczytaj|czytaj) (?:mi )?(?:moje |nowe |ostatnie |ostatni |ostatniego |wszystkie )*(?:e maile|e mail\\w*|emaile|emaila|maile|maila|mail\\w*|poczte|wiadomosci e mail)(?: od (.+))?$")) { c, d ->
+            czytajMail(c, d.n.contains("ostatni"), d.reszta(1).trim().ifEmpty { null })
+        },
+        Polecenie(Regex("^(?:jimi )?(?:przeczytaj|odczytaj|czytaj) (?:mi )?(?:moje |nowe |ostatnie |wszystkie )*(?:wiadomosci |wiadomosc )?(?:z |na |od )?(?:whatsapp\\w*|whatsap\\w*)(?: od (.+))?$|^(?:jimi )?co (?:napisal\\w*|pisal\\w*) (.+?) (?:na|w) (?:whatsapp\\w*|whatsap\\w*)$")) { c, d ->
+            val kto = (d.reszta(1).ifBlank { d.reszta(2) }).trim().ifEmpty { null }
+            czytajLog(c, "whatsapp", kto)
+        },
+        Polecenie(Regex("^(?:jimi )?(?:przeczytaj|odczytaj|czytaj) (?:mi )?(?:moje |nowe |ostatnie |wszystkie )*(?:sms\\w*|smsy)(?: od (.+))?$|^(?:jimi )?co (?:napisal\\w*|pisal\\w*) (.+?) (?:w|na) sms\\w*$")) { c, d ->
+            czytajLog(c, "sms", (d.reszta(1).ifBlank { d.reszta(2) }).trim().ifEmpty { null })
+        },
+        Polecenie(Regex("^(?:jimi )?(?:przeczytaj|odczytaj|czytaj) (?:mi )?(?:wiadomosc|wiadomosci) od (.+)$")) { c, d ->
+            czytajLog(c, null, d.reszta(1).trim())
+        },
         Polecenie(Regex("^(?:jimi )?(?:czy )?(?:ktos )?(?:dzwonil|dzwonila|dzwonili)(?: do mnie| dzisiaj| wczoraj| w nocy)*$|^(?:jimi )?(?:kto dzwonil|(?:czy )?mam nieodebrane(?: polaczenia)?|(?:jakie )?(?:mam )?nieodebrane(?: polaczenia)?|pokaz nieodebrane(?: polaczenia)?)$")) { c, _ ->
             if (!TelefonModul.ma(c, Manifest.permission.READ_CALL_LOG)) return@Polecenie poprosODziennik(c)
             val l = try { odczytajNieodebrane(c) } catch (e: Exception) { return@Polecenie "Nie mogę odczytać dziennika połączeń." }

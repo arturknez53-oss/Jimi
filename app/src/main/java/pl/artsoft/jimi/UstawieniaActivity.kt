@@ -94,6 +94,7 @@ class UstawieniaActivity : Activity() {
 
         wiersz("🤖", "Dostawcy AI", dostawcyStatus()) { pokaz("ai") }
         wiersz("📊", "Zużycie AI", Zuzycie.sumy(this, 1).values.sumOf { it.zapytan }.let { "dziś: $it zapytań" }) { pokaz("zuzycie") }
+        wiersz("📧", "Poczta i wiadomości", if (ImapPoczta.skonfigurowana(this)) "poczta: " + ImapPoczta.adres(this) else "e-mail, WhatsApp, SMS") { pokaz("poczta") }
         wiersz("🎙", "Mikrofon i głos", Mikrofon.urzadzenie(this)?.let { "słuchawki: " + (it.productName ?: "Bluetooth") } ?: "Nie ma sparowanych słuchawek") { pokaz("mik") }
         wiersz("👂", "Czuwanie przy wyłączonym ekranie", "uprawnienia i bateria") { pokaz("czuwanie") }
         wiersz("⌚", "Zegarek Garmin", if (ZegarekModul.wlaczone(this)) "powiadomienia włączone" else "powiadomienia wyłączone") { pokaz("zegarek") }
@@ -261,6 +262,31 @@ class UstawieniaActivity : Activity() {
             sekcja(k, "OpenRouter", "klucz_openrouter", "model_openrouter", Ustawienia.MODEL_OPENROUTER)
             sekcja(k, "Mistral", "klucz_mistral", "model_mistral", Ustawienia.MODEL_MISTRAL)
             opis(k, "Nazwy modeli możesz zmienić, gdy dostawca je zmieni. Puste pole oznacza model domyślny. Nie wysyłaj do darmowych dostawców haseł ani danych wrażliwych.")
+        }
+        dzial("poczta", "📧  Poczta i wiadomości") { k ->
+            opis(k, "Jimi może czytać Twoją pocztę i wiadomości na głos i w czacie: „przeczytaj maile”, „przeczytaj maila od Anny”, „przeczytaj wiadomości z WhatsAppa”, „co napisał Marek na WhatsAppie”, „czy mam nowe maile”. Tylko odczyt: nic nie wysyła, nie usuwa i nie oznacza maili jako przeczytanych.")
+            naglowek(k, "E-mail (Gmail lub inna poczta IMAP)")
+            opis(k, "Gmail: włącz weryfikację dwuetapową na koncie Google, potem w Koncie Google wyszukaj „Hasła do aplikacji”, utwórz hasło dla „Poczta” i wklej je tu (16 liter). Zwykłego hasła do konta nie wpisuj. Hasło zostaje tylko w tym telefonie i nie trafia do kopii zapasowej.")
+            k.addView(nowePole("poczta_adres", "Adres e-mail", false, ""))
+            k.addView(nowePole("klucz_poczta_haslo", "Hasło aplikacji", true, ""))
+            k.addView(nowePole("poczta_serwer", "Serwer IMAP (domyślnie imap.gmail.com)", false, "imap.gmail.com"))
+            przycisk(k, "🔎  Sprawdź połączenie z pocztą") {
+                zapisz()
+                Thread {
+                    val w = try { val (n, _) = ImapPoczta.nieprzeczytane(applicationContext, 1); "Połączono. Nieprzeczytanych: $n" } catch (e: Exception) { "Błąd: " + (e.message ?: "połączenia") }
+                    runOnUiThread { android.widget.Toast.makeText(this, w, android.widget.Toast.LENGTH_LONG).show() }
+                }.start()
+            }
+            naglowek(k, "WhatsApp i SMS")
+            opis(k, "WhatsApp nie udostępnia kont prywatnych innym programom, więc Jimi czyta treść z powiadomień (wymaga „Dostępu do powiadomień”, Ustawienia → Sterowanie telefonem). Zapisuje je w telefonie na 14 dni, żeby przeczytać je także po zamknięciu powiadomienia. Plik nie trafia do kopii zapasowej.")
+            val zw = Switch(this)
+            zw.text = "Zapisuj treść powiadomień z WhatsAppa, SMS i poczty (14 dni)"
+            styl(zw)
+            zw.textSize = 16f
+            zw.isChecked = WiadomosciLog.wlaczone(this)
+            zw.setOnCheckedChangeListener { _, v -> Ustawienia.zapisz(this, "zapisuj_wiadomosci", if (v) "1" else "0") }
+            k.addView(zw, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+            przycisk(k, "🗑  Usuń zapisane wiadomości") { WiadomosciLog.wyczysc(this); android.widget.Toast.makeText(this, "Usunięto.", android.widget.Toast.LENGTH_SHORT).show() }
         }
         dzial("zuzycie", "📊  Zużycie AI") { k ->
             opis(k, "Ile zapytań, tokenów i danych zużył każdy dostawca AI. Liczone tylko w tym telefonie. Tokeny podaje sam dostawca (wejście = Twoje pytanie z kontekstem, wyjście = odpowiedź). Dane zajmują kilkadziesiąt kB.")

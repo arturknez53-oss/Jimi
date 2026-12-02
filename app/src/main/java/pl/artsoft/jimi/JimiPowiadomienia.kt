@@ -18,7 +18,18 @@ class JimiPowiadomienia : NotificationListenerService() {
         if (inst === this) inst = null
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification?) {}
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        val s = sbn ?: return
+        try {
+            val n = s.notification ?: return
+            if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+            if (WiadomosciLog.rodzaj(s.packageName) == null) return
+            val ex = n.extras
+            val tytul = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+            val tekst = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
+            WiadomosciLog.dodaj(applicationContext, s.packageName, tytul, tekst)
+        } catch (e: Exception) { }
+    }
 
     class Wpis(val aplikacja: String, val tytul: String, val tekst: String, val pakiet: String = "")
 

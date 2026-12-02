@@ -65,7 +65,7 @@ object KopiaModul : Modul {
         ZipOutputStream(sink.first).use { z ->
             val man = JSONObject(); man.put("typ", if (pelna) "pelna" else "przyrost"); man.put("czas", start); man.put("poprzednia", ostatnia)
             val wszystkie = JSONArray()
-            c.filesDir.walkTopDown().filter { it.isFile }.forEach { f ->
+            c.filesDir.walkTopDown().filter { it.isFile && it.name != WiadomosciLog.PLIK }.forEach { f ->
                 val rel = f.relativeTo(c.filesDir).path
                 wszystkie.put(rel)
                 if (pelna || f.lastModified() > ostatnia) {
