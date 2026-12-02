@@ -132,6 +132,9 @@ class UstawieniaActivity : Activity() {
                 else startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             },
             Triple("Dostęp do powiadomień", JimiPowiadomienia.wlaczony(this)) { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+            Triple("Nieodebrane połączenia (dziennik)", checkSelfPermission(Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
+                startActivity(Intent(this, UprawnienieActivity::class.java).putExtra("uprawnienia", arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS)))
+            },
             Triple("Zmiana ustawień systemu", Settings.System.canWrite(this)) { startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))) },
             Triple("Nie przeszkadzać", nm.isNotificationPolicyAccessGranted) { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) },
             Triple("Kontakty, telefon, odbieranie", tel) {

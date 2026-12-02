@@ -20,7 +20,7 @@ class JimiPowiadomienia : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {}
 
-    class Wpis(val aplikacja: String, val tytul: String, val tekst: String)
+    class Wpis(val aplikacja: String, val tytul: String, val tekst: String, val pakiet: String = "")
 
     /** Bieżące powiadomienia (bez trwałych, bez grup zbiorczych i bez własnych). Najnowsze pierwsze. */
     fun lista(c: Context): List<Wpis> {
@@ -45,7 +45,7 @@ class JimiPowiadomienia : NotificationListenerService() {
             } catch (e: Exception) {
                 s.packageName
             }
-            wynik.add(Wpis(app, tytul, tekst))
+            wynik.add(Wpis(app, tytul, tekst, s.packageName))
         }
         return wynik
     }

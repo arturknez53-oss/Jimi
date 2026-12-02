@@ -54,6 +54,7 @@ object Moduly {
         TelewizjaModul,
         RadioModul,
         DowcipyModul,
+        NoweModul,
         GlosModul,
         AutostartModul,
         ZegarekModul,
