@@ -73,6 +73,7 @@ object Moduly {
         DaneModul,
         CzasModul,
         WalutaModul,
+        LebaraModul,
         PogodaModul,
         WiadomosciModul,
         SterowanieModul,

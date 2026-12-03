@@ -205,7 +205,7 @@ object Pamiec {
 class PrzypomnienieOdbiornik : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.action) {
-            Intent.ACTION_BOOT_COMPLETED -> { Pamiec.przywroc(c); CzuwanieStraznik.sprawdz(c); AutostartModul.poStarcieSystemu(c) }
+            Intent.ACTION_BOOT_COMPLETED -> { Pamiec.przywroc(c); LebaraModul.przywroc(c); CzuwanieStraznik.sprawdz(c); AutostartModul.poStarcieSystemu(c) }
             else -> {
                 val id = i.getIntExtra("id", 0)
                 val tekst = i.getStringExtra("tekst") ?: "Przypomnienie"
