@@ -102,7 +102,9 @@ class Nasluch(
 
     private fun odcisz() {
         for (st in wyciszone) {
-            try { dzwiek.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) { }
+            // FLAG_SHOW_UI: tak jak fizyczny przycisk głośności - bez tej flagi odciszenie bywa na tym telefonie
+            // "ciche" (nie dociera do sprzętu), aż ktoś naciśnie przycisk naprawdę.
+            try { dzwiek.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, AudioManager.FLAG_SHOW_UI) } catch (e: Exception) { }
         }
         wyciszone.clear()
         odblokujMuzyke()
@@ -111,7 +113,7 @@ class Nasluch(
     /** Mowa i radio idą strumieniem muzyki: gdyby został wyciszony (np. przez rozpoznawanie mowy), odblokuj go bez ruszania głośności. */
     private fun odblokujMuzyke() {
         try {
-            if (dzwiek.isStreamMute(AudioManager.STREAM_MUSIC)) dzwiek.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
+            if (dzwiek.isStreamMute(AudioManager.STREAM_MUSIC)) dzwiek.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, AudioManager.FLAG_SHOW_UI)
         } catch (e: Exception) { }
     }
 
