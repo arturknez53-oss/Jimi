@@ -35,6 +35,9 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
  */
 class OdtwarzaczMediaActivity : Activity() {
     private var gracz: ExoPlayer? = null
+    private var biezacyUri: Uri? = null
+    private var proby = 0
+    private val LIMIT_PROB = 3
     private lateinit var tytul: TextView
     private lateinit var czas: TextView
     private lateinit var suwak: SeekBar
@@ -110,9 +113,28 @@ class OdtwarzaczMediaActivity : Activity() {
             .setConnectTimeoutMs(15000).setReadTimeoutMs(20000)
         val p = ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http))).build()
         p.setVideoSurfaceView(powierzchnia)
+        val zerujProby = Runnable { proby = 0 }
         p.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) { grajBt.text = if (isPlaying) "⏸" else "▶" }
-            override fun onPlayerError(e: PlaybackException) { tytul.text = "Błąd odtwarzania: " + (e.message ?: "nieznany") }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                grajBt.text = if (isPlaying) "⏸" else "▶"
+                h.removeCallbacks(zerujProby)
+                // po 20 s stabilnego grania dajemy znów pełen limit prób - rzadkie, pojedyncze zrywy nie powinny się sumować
+                if (isPlaying) h.postDelayed(zerujProby, 20_000L)
+            }
+            override fun onPlayerError(e: PlaybackException) {
+                // Przejściowy błąd (np. chwilowa przerwa w internecie przy długim strumieniu) nie powinien
+                // kończyć oglądania - próbujemy po prostu wznowić od miejsca, w którym się urwało.
+                h.removeCallbacks(zerujProby)
+                val u = biezacyUri
+                val pozycja = p.currentPosition
+                if (u != null && proby < LIMIT_PROB) {
+                    proby++
+                    tytul.text = "Chwilowa przerwa, wznawiam… (próba $proby z $LIMIT_PROB)"
+                    h.postDelayed({ wznow(u, pozycja) }, 1500L)
+                } else {
+                    tytul.text = "Błąd odtwarzania: " + (e.message ?: "nieznany")
+                }
+            }
         })
         gracz = p; return p
     }
@@ -124,9 +146,20 @@ class OdtwarzaczMediaActivity : Activity() {
             try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: Exception) { }
             return
         }
+        biezacyUri = u
+        proby = 0
         val g = gracz()
         g.setMediaItem(MediaItem.fromUri(u)); g.prepare(); g.play()
         tytul.text = u.lastPathSegment ?: s.take(60)
+    }
+
+    /** Po przejściowym błędzie: wznawia ten sam plik/strumień od ostatniej pozycji, bez resetowania licznika prób do zera. */
+    private fun wznow(u: Uri, odPozycji: Long) {
+        val g = gracz()
+        g.setMediaItem(MediaItem.fromUri(u))
+        g.prepare()
+        g.seekTo(odPozycji)
+        g.play()
     }
 
     private fun wybierz() {
@@ -151,5 +184,5 @@ class OdtwarzaczMediaActivity : Activity() {
         if (rq == 78 && rc == RESULT_OK) d?.data?.let { graj(it) }
     }
 
-    override fun onDestroy() { h.removeCallbacks(tyk); gracz?.release(); gracz = null; super.onDestroy() }
+    override fun onDestroy() { h.removeCallbacksAndMessages(null); gracz?.release(); gracz = null; super.onDestroy() }
 }
