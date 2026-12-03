@@ -72,6 +72,7 @@ object Moduly {
         BiblioteczkaModul,
         DaneModul,
         CzasModul,
+        WalutaModul,
         PogodaModul,
         WiadomosciModul,
         SterowanieModul,
