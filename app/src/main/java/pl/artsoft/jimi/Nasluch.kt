@@ -31,6 +31,7 @@ class Nasluch(
     companion object {
         const val CZAS_BEZCZYNNOSCI_MS = 210_000L // 3,5 minuty
         val STOP = Regex("^(?:stop|przerwij|anuluj|przestan|przestan mowic|cisza|cicho|dosc|zatrzymaj|zamilknij|wystarczy)$")
+        private val STOP_SLOWA = setOf("stop", "przerwij", "anuluj", "przestan", "cisza", "cicho", "dosc", "zatrzymaj", "zamilknij", "wystarczy")
         private val HASLA = setOf("jimi", "jimmy", "jimmi", "jimy", "dzimi", "dzimmi", "gimi", "gimmy", "jimie", "jimiego")
         fun dostepne(c: Context): Boolean = SpeechRecognizer.isRecognitionAvailable(c)
         @Volatile var biezacy: Nasluch? = null
@@ -380,9 +381,10 @@ class Nasluch(
         if (slowa.isEmpty()) return
         val poz = slowa.indexOfFirst { it in HASLA }
         if (tylkoStop) {
-            // Jimi mówi albo pracuje: reagujemy wyłącznie na całe krótkie „stop”, resztę (np. własny głos z głośnika) ignorujemy
-            val bez = if (poz == 0) slowa.drop(1) else slowa
-            if (STOP.matches(bez.joinToString(" "))) naKomende("stop")
+            // Jimi mówi albo pracuje: ma przerwać BEZWZGLĘDNIE na samo słowo "stop" (lub podobne), nawet gdy
+            // rozpoznawanie dorzuci coś jeszcze (np. urywek własnego głosu Jimiego z głośnika) - dlatego
+            // sprawdzamy, czy padło gdziekolwiek w wypowiedzi, a nie czy CAŁA wypowiedź to dokładnie "stop".
+            if (slowa.any { it in STOP_SLOWA }) naKomende("stop")
             return
         }
         if (!czuwa) {
