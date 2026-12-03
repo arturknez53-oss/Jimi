@@ -114,6 +114,16 @@ class Nasluch(
 
     private val odblokuj = Runnable { if (pauza) odblokujMuzyke() }
 
+    /**
+     * Na niektórych telefonach (Samsung, ekran wyłączony) mikrofon rozpoznawania mowy "zamarza" po
+     * obudzeniu - pomaga dopiero ręczne naciśnięcie fizycznego przycisku głośności. Udaje to naciśnięcie
+     * (ADJUST_SAME nic nie zmienia w głośności, tylko "dotyka" ścieżkę audio tak jak zrobiłby to przycisk).
+     */
+    private fun szturchnijAudio() {
+        try { dzwiek.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, 0) } catch (e: Exception) { }
+        try { dzwiek.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, AudioManager.ADJUST_SAME, 0) } catch (e: Exception) { }
+    }
+
     private val zasnij = Runnable { uspij() }
     private val ponow = Runnable { sluchajZnowu() }
 
@@ -193,6 +203,7 @@ class Nasluch(
         if (!czuwa) {
             czuwa = true
             naStan(true)
+            szturchnijAudio()
         }
         odnowZegar()
     }
@@ -291,6 +302,7 @@ class Nasluch(
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, akt.packageName)
         if (!tylkoStop) wycisz()
+        szturchnijAudio()
         zamknijStrumien()
         // słuchawki Bluetooth włączamy tylko, gdy Jimi jest już obudzony (rozmowa w toku) - w trakcie samego
         // czekania na hasło "Jimi" zostawiamy je w trybie muzyki (A2DP), żeby nie psuć jakości odtwarzania.
