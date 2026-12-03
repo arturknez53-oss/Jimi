@@ -2,7 +2,10 @@ package pl.artsoft.jimi
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -124,6 +127,39 @@ class Nasluch(
         try { dzwiek.adjustStreamVolume(AudioManager.STREAM_VOICE_CALL, AudioManager.ADJUST_SAME, 0) } catch (e: Exception) { }
     }
 
+    private var fokus: AudioFocusRequest? = null
+
+    /** Jawnie prosi o fokus audio na czas nasłuchu (rozpoznawanie mowy samo o to prosi, ale na tym telefonie to bywa niewystarczające). */
+    private fun zdobadzFokus() {
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                val atrybuty = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+                val f = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(atrybuty)
+                    .build()
+                fokus = f
+                dzwiek.requestAudioFocus(f)
+            } else {
+                @Suppress("DEPRECATION")
+                dzwiek.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            }
+        } catch (e: Exception) { }
+    }
+
+    private fun oddajFokus() {
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                fokus?.let { dzwiek.abandonAudioFocusRequest(it) }
+            } else {
+                @Suppress("DEPRECATION")
+                dzwiek.abandonAudioFocus(null)
+            }
+        } catch (e: Exception) { }
+    }
+
     private val zasnij = Runnable { uspij() }
     private val ponow = Runnable { sluchajZnowu() }
 
@@ -152,6 +188,7 @@ class Nasluch(
         dziala = false
         ui.removeCallbacks(straznik)
         Mikrofon.uzyj(akt, false)
+        oddajFokus()
         odcisz()
         ui.removeCallbacks(ponow)
         ui.removeCallbacks(zasnij)
@@ -177,6 +214,7 @@ class Nasluch(
         tylkoStop = false
         pauza = true
         zamknijStrumien()
+        oddajFokus()
         odcisz()
         // rozpoznawanie mowy potrafi wyciszyć strumień chwilę po anulowaniu, więc sprawdzamy jeszcze raz, zanim Jimi zacznie mówić
         ui.removeCallbacks(odblokuj)
@@ -303,6 +341,7 @@ class Nasluch(
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, akt.packageName)
         if (!tylkoStop) wycisz()
         szturchnijAudio()
+        zdobadzFokus()
         zamknijStrumien()
         // słuchawki Bluetooth włączamy tylko, gdy Jimi jest już obudzony (rozmowa w toku) - w trakcie samego
         // czekania na hasło "Jimi" zostawiamy je w trybie muzyki (A2DP), żeby nie psuć jakości odtwarzania.
