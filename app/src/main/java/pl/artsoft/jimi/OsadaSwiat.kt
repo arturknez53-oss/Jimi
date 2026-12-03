@@ -151,7 +151,13 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     fun zablokowane(c: Int) = ter[c].toInt() != 0 || zasId[c] != 0 || budId[c] != 0
     fun wolne(x: Int, y: Int) = inBounds(x, y) && !zablokowane(i(x, y))
 
-    init { generuj(); start() }
+    init {
+        generuj()
+        // cala mapa odkryta od poczatku - zasoby/drzewa maja byc widoczne od razu,
+        // bez "wyskakiwania" spod czarnej mgly w miare podchodzenia jednostka
+        java.util.Arrays.fill(odk[0], true)
+        start()
+    }
 
     // ------------------------------------------------------------ mapa
     private fun odb(x: Int, y: Int) = Pair(Osada.SZER - 1 - x, Osada.WYS - 1 - y)
