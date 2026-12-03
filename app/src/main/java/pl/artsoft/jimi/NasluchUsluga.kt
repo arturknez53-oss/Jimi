@@ -8,6 +8,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -132,9 +135,9 @@ class NasluchUsluga : Service() {
                 ttsGotowy = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {}
-                    override fun onDone(utteranceId: String?) { ui.post { nasluch?.wznow() } }
+                    override fun onDone(utteranceId: String?) { oddajFokusMowy(); ui.post { nasluch?.wznow() } }
                     @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String?) { ui.post { nasluch?.wznow() } }
+                    override fun onError(utteranceId: String?) { oddajFokusMowy(); ui.post { nasluch?.wznow() } }
                 })
             }
         }
@@ -159,12 +162,53 @@ class NasluchUsluga : Service() {
     /** Gdyby mowa nie zgłosiła końca (błąd TTS), po 25 s i tak wracamy do słuchania, żeby Jimi nie ogłuchł. */
     private val wznowAwaryjnie = Runnable { if (nasluch?.wPauzie() == true) nasluch?.wznow() }
 
+    private var fokusMowy: AudioFocusRequest? = null
+
+    /**
+     * Rozpoznawanie mowy (usługa systemowa/Google) czasem trzyma fokus audio jeszcze chwilę po
+     * anulowaniu, przez co mowa Jimiego milczy, dopóki ktoś nie naciśnie fizycznie przycisku
+     * głośności (co wymusza ponowną ocenę fokusu przez system). Żądanie WŁASNEGO fokusu tuż przed
+     * mówieniem robi to samo programowo - powinno wyprzeć/zresetować ewentualnego "zawieszonego" posiadacza.
+     */
+    private fun zdobadzFokusMowy() {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (Build.VERSION.SDK_INT >= 26) {
+                val atrybuty = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+                val f = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(atrybuty)
+                    .build()
+                fokusMowy = f
+                am.requestAudioFocus(f)
+            } else {
+                @Suppress("DEPRECATION")
+                am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            }
+        } catch (e: Exception) { }
+    }
+
+    private fun oddajFokusMowy() {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (Build.VERSION.SDK_INT >= 26) {
+                fokusMowy?.let { am.abandonAudioFocusRequest(it) }
+            } else {
+                @Suppress("DEPRECATION")
+                am.abandonAudioFocus(null)
+            }
+        } catch (e: Exception) { }
+    }
+
     private fun powiedz(tekst: String) {
         if (ttsGotowy) {
             // na czas mowy wyłączamy rozpoznawanie i odciszamy strumienie (rozpoznawanie je wyciszało, przez co głośnik milczał do naciśnięcia klawisza głośności)
             nasluch?.pauzuj()
             ui.removeCallbacks(wznowAwaryjnie)
             ui.postDelayed(wznowAwaryjnie, 25_000L)
+            zdobadzFokusMowy()
             tts?.let { it.speak(Mowa.przygotuj(applicationContext, it, tekst), TextToSpeech.QUEUE_FLUSH, null, "jimi") }
         } else {
             nasluch?.wznow()

@@ -207,6 +207,11 @@ class Nasluch(
         ui.removeCallbacks(ponow)
         zamknijStrumien()
         try { rozpoznawacz?.cancel() } catch (e: Exception) { }
+        // Jimi zaraz zacznie mówić (wołający to robi tuż przed tts.speak()) - strumień mógł zostać
+        // wyciszony przez wycisz() na czas poprzedniego nasłuchu; bez odciszenia tutaj mowa była
+        // słyszalna dopiero po ręcznym naciśnięciu przycisku głośności (gdy aplikacja jest na ekranie,
+        // ta ścieżka - nie pauzuj() - obsługuje mówienie Jimiego).
+        odcisz()
         ui.postDelayed(ponow, 700)
     }
 
