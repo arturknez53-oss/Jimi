@@ -29,6 +29,19 @@ object ObrazModul : Modul {
         return u.inputStream.bufferedReader().use { it.readText() }
     }
 
+    /**
+     * Czy tytuł znalezionej strony w ogóle pasuje do szukanego tematu? Zapytania bywają pisane bez polskich
+     * znaków i w różnych formach (np. "zolwia" zamiast "żółw"), więc porównujemy pierwsze litery słów
+     * (prosty "rdzeń") zamiast dokładnego dopasowania - ale gdy nic nie pasuje, lepiej powiedzieć
+     * "nie znalazłem" niż pokazać przypadkowe, niepowiązane zdjęcie (np. kościół zamiast żółwia).
+     */
+    private fun pasuje(temat: String, tytul: String): Boolean {
+        val slowaTematu = Tekst.norm(temat).split(" ").filter { it.length >= 3 }
+        if (slowaTematu.isEmpty()) return true
+        val slowaTytulu = Tekst.norm(tytul).split(" ").filter { it.length >= 3 }
+        return slowaTematu.any { st -> slowaTytulu.any { ti -> ti.take(4) == st.take(4) } }
+    }
+
     private fun szukaj(jezyk: String, temat: String): Pair<String, String>? {   // (url miniatury, nazwa pliku)
         val q = URLEncoder.encode(temat, "UTF-8")
         val j = JSONObject(get("https://$jezyk.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=$q&gsrlimit=6&prop=pageimages&piprop=thumbnail|name&pithumbsize=1000&format=json&redirects=1"))
@@ -37,6 +50,7 @@ object ObrazModul : Modul {
         for (k in strony.keys()) {
             val s = strony.getJSONObject(k)
             if (s.optJSONObject("thumbnail") == null) continue
+            if (!pasuje(temat, s.optString("title"))) continue
             val i = s.optInt("index", 50)
             if (i < idx) { idx = i; najl = s }
         }
