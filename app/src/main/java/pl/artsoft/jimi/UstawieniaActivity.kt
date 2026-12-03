@@ -116,7 +116,9 @@ class UstawieniaActivity : Activity() {
 
     private fun odswiezSluchawki() {
         val d = Mikrofon.urzadzenie(this)
-        sluchawkiStatus.text = if (d != null) "🎧  Słuchawki: " + (d.productName?.toString()?.ifBlank { null } ?: "Bluetooth (bez nazwy)") + "\nPodłączone — Jimi użyje ich mikrofonu."
+        sluchawkiStatus.text = if (d != null) "🎧  Słuchawki: " + (d.productName?.toString()?.ifBlank { null } ?: "Bluetooth (bez nazwy)") +
+            "\nPodłączone — Jimi użyje ich mikrofonu, ale dopiero gdy go obudzisz (hasło „Jimi”). " +
+            "Samo hasło Jimi słyszy przez mikrofon telefonu, żeby słuchawki cały czas grały dobrą jakością, a nie jakością rozmowy telefonicznej."
         else "🎧  Nie ma sparowanych słuchawek.\nJimi używa mikrofonu i głośnika telefonu."
     }
 

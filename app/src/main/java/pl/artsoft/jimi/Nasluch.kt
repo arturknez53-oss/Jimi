@@ -132,12 +132,10 @@ class Nasluch(
         ui.removeCallbacks(straznik)
         ui.postDelayed(straznik, 30_000L)
         naStan(czuwa)
-        Mikrofon.uzyjPoczekaj(akt) {
-            if (dziala) {
-                stworz()
-                sluchajZnowu()
-            }
-        }
+        // hasło "Jimi" słuchamy zawsze przez mikrofon telefonu (niezależnie od słuchawek Bluetooth) - jest
+        // od razu dostępny i nie wymaga czekania na połączenie, które po restarcie telefonu bywa niegotowe.
+        stworz()
+        sluchajZnowu()
     }
 
     fun stop() {
@@ -204,6 +202,8 @@ class Nasluch(
         if (czuwa) {
             czuwa = false
             naStan(false)
+            // koniec rozmowy: oddajemy słuchawkom Bluetooth dobrą jakość dźwięku (A2DP) zamiast trzymać je w trybie rozmowy
+            Mikrofon.uzyj(akt, false)
         }
     }
 
@@ -292,8 +292,10 @@ class Nasluch(
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, akt.packageName)
         if (!tylkoStop) wycisz()
         zamknijStrumien()
-        Mikrofon.zadbaj(akt)
-        if (android.os.Build.VERSION.SDK_INT >= 33 && Mikrofon.aktywny()) {
+        // słuchawki Bluetooth włączamy tylko, gdy Jimi jest już obudzony (rozmowa w toku) - w trakcie samego
+        // czekania na hasło "Jimi" zostawiamy je w trybie muzyki (A2DP), żeby nie psuć jakości odtwarzania.
+        if (czuwa || tylkoStop) Mikrofon.zadbaj(akt) else if (Mikrofon.aktywny()) Mikrofon.uzyj(akt, false)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && (czuwa || tylkoStop) && Mikrofon.aktywny()) {
             // słuchawki Bluetooth: dźwięk z ich mikrofonu podajemy rozpoznawaniu sami
             val s = MikrofonBt.otworz(akt)
             if (s != null) {
@@ -302,6 +304,8 @@ class Nasluch(
                 i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
                 i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
                 i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, MikrofonBt.PROBKI)
+            } else {
+                Mikrofon.zglosBlad(akt)
             }
         }
         startow++
