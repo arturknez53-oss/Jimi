@@ -28,7 +28,23 @@ class JimiPowiadomienia : NotificationListenerService() {
             val tytul = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
             val tekst = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
             WiadomosciLog.dodaj(applicationContext, s.packageName, tytul, tekst)
+            if (WiadomosciLog.rodzaj(s.packageName) == "sms") sprawdzAlert(tytul, tekst)
         } catch (e: Exception) { }
+    }
+
+    /** SMS od wskazanego nadawcy (ustawienia: „Ważne SMS-y na głos”) - przeczytany od razu, bez pytania. */
+    private var ostatniAlert = ""
+    private var ostatniAlertCzas = 0L
+    private fun sprawdzAlert(tytul: String, tekst: String) {
+        val c = applicationContext
+        if (Ustawienia.pobierz(c, "alert_sms_wl", "0") != "1") return
+        val nadawca = Ustawienia.pobierz(c, "alert_sms_nadawca", "Lebara").trim()
+        if (nadawca.isEmpty() || tytul.isBlank()) return
+        if (!Tekst.norm(tytul).contains(Tekst.norm(nadawca))) return
+        val klucz = tytul + "|" + tekst
+        if (klucz == ostatniAlert && System.currentTimeMillis() - ostatniAlertCzas < 120_000L) return
+        ostatniAlert = klucz; ostatniAlertCzas = System.currentTimeMillis()
+        GlosAlert.powiedz(c, "Wiadomość od $tytul: " + tekst.ifBlank { "(bez treści)" })
     }
 
     class Wpis(val aplikacja: String, val tytul: String, val tekst: String, val pakiet: String = "")

@@ -288,6 +288,16 @@ class UstawieniaActivity : Activity() {
             zw.setOnCheckedChangeListener { _, v -> Ustawienia.zapisz(this, "zapisuj_wiadomosci", if (v) "1" else "0") }
             k.addView(zw, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
             przycisk(k, "🗑  Usuń zapisane wiadomości") { WiadomosciLog.wyczysc(this); android.widget.Toast.makeText(this, "Usunięto.", android.widget.Toast.LENGTH_SHORT).show() }
+            naglowek(k, "Ważne SMS-y na głos (np. od operatora)")
+            opis(k, "Gdy przyjdzie SMS, w którym nadawca zawiera poniższe słowo (np. „Lebara”), Jimi od razu przeczyta go na głos - przydatne np. do SMS-ów o braku internetu lub końcu ważności karty. Czyta KAŻDY SMS od tego nadawcy, nie tylko te o danych czy ważności - jeśli operator wysyła też reklamy, też je usłyszysz. Zależy to od tego, czy telefon pokazuje nadawcę jako nazwę (np. „Lebara”), a nie jako numer - jeśli alert nie zadziała, daj znać, jak dokładnie wygląda taki SMS.")
+            val alertWl = Switch(this)
+            alertWl.text = "Czytaj na głos SMS-y od wskazanego nadawcy"
+            styl(alertWl)
+            alertWl.textSize = 16f
+            alertWl.isChecked = Ustawienia.pobierz(this, "alert_sms_wl", "0") == "1"
+            alertWl.setOnCheckedChangeListener { _, v -> Ustawienia.zapisz(this, "alert_sms_wl", if (v) "1" else "0") }
+            k.addView(alertWl, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+            k.addView(nowePole("alert_sms_nadawca", "Fragment nazwy nadawcy (np. Lebara)", false, "Lebara"))
         }
         dzial("zuzycie", "📊  Zużycie AI") { k ->
             opis(k, "Ile zapytań, tokenów i danych zużył każdy dostawca AI. Liczone tylko w tym telefonie. Tokeny podaje sam dostawca (wejście = Twoje pytanie z kontekstem, wyjście = odpowiedź). Dane zajmują kilkadziesiąt kB.")
