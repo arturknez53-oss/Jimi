@@ -22,6 +22,9 @@ object ObrazModul : Modul {
     /** Obraz do pokazania w czacie po odpowiedzi lokalnej (czyta MainActivity). */
     @Volatile var oczekujacy: Wynik? = null
 
+    /** Ostatnio pokazane zdjęcie (zostaje po wyświetleniu) - do "wyślij obraz na telewizor". */
+    @Volatile var ostatni: Wynik? = null
+
     private fun get(adres: String): String {
         val u = URL(adres).openConnection() as HttpURLConnection
         u.connectTimeout = 12000; u.readTimeout = 15000
@@ -76,7 +79,9 @@ object ObrazModul : Modul {
             val temat = d.reszta(1).trim()
             val r = try { szukaj("pl", temat) ?: szukaj("en", temat) } catch (e: Exception) { null }
                 ?: return@Polecenie "Nie znalazłem zdjęcia: $temat."
-            oczekujacy = Wynik(r.first, r.second, temat + "\n" + licencja(r.second))
+            val w = Wynik(r.first, r.second, temat + "\n" + licencja(r.second))
+            oczekujacy = w
+            ostatni = w
             "Oto: $temat."
         }
     )

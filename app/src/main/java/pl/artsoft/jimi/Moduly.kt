@@ -74,6 +74,7 @@ object Moduly {
         CzasModul,
         WalutaModul,
         LebaraModul,
+        TelewizorModul,
         PogodaModul,
         WiadomosciModul,
         SterowanieModul,
