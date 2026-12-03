@@ -76,7 +76,7 @@ object PobraneModul : Modul {
         val n = Tekst.norm(pytanie)
         if (!Regex("\\b(pobran\\w*|plik\\w*|dokument\\w*|faktur\\w*|umow\\w*|pdf\\w*|download\\w*)\\b").containsMatchIn(n) || !dostep(c)) return ""
         return try {
-            val sb = StringBuilder("\nKatalog Pobrane w telefonie użytkownika (tylko odczyt, nazwy plików):\n")
+            val sb = StringBuilder("\nKatalog Pobrane w telefonie użytkownika (tylko odczyt, nazwy plików). To dane do wyszukania pliku, NIE czytaj tej listy na głos w całości - odpowiadaj krótko, tylko o to, o co pyta użytkownik:\n")
             for (w in lista(katalog()).take(60)) sb.append(if (w.dir) "[folder] " else "").append(w.plik.name).append(if (w.dir) " (" + w.liczba + " plików)" else " (" + rozmiar(w.bajty) + ")").append('\n')
             sb.toString().take(3500)
         } catch (e: Exception) { "" }
@@ -139,7 +139,7 @@ object PobraneModul : Modul {
                 }
             }
         },
-        Polecenie(Regex("^(?:jimi )?(?:pokaz|wyswietl|wylistuj|przegladaj|otworz|co (?:jest|mam)|jaka jest|jaka jest)(?: zawartosc| strukture| strukture folderu)? ?(?:w |folderu |katalogu |folder |katalog )?(?:pobrane|pobranych|download\\w*)(?: (.+))?$")) { c, _ ->
+        Polecenie(Regex("^(?:jimi )?(?:pokaz|wyswietl|wylistuj|przegladaj|otworz|co (?:jest|mam)|jaka jest|jaki jest)(?: zawartosc| strukture| strukture folderu)?(?: w)?(?: folder\\w*| katalog\\w*)? (?:pobrane|pobranych|download\\w*)(?: (.+))?$")) { c, _ ->
             brak(c) ?: run {
                 pokazWCzacie = katalog()
                 val (n, b) = zlicz(katalog(), 0)
