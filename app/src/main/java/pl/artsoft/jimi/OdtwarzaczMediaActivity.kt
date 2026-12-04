@@ -5,17 +5,22 @@ import android.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.SurfaceView
+import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowManager
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -47,6 +52,8 @@ class OdtwarzaczMediaActivity : Activity() {
     private lateinit var grajBt: Button
     private lateinit var powierzchnia: SurfaceView
     private lateinit var ramkaWideo: FrameLayout
+    private lateinit var pasek: LinearLayout
+    private lateinit var pasek2: LinearLayout
     private var wideoSzer = 0
     private var wideoWys = 0
     private val h = Handler(Looper.getMainLooper())
@@ -102,7 +109,7 @@ class OdtwarzaczMediaActivity : Activity() {
             override fun onStopTrackingTouch(s: SeekBar) { gracz?.seekTo(s.progress * 1000L); przeciaga = false }
         })
         root.addView(suwak)
-        val pasek = LinearLayout(this); pasek.orientation = LinearLayout.HORIZONTAL; pasek.setPadding((6 * dp).toInt(), 0, (6 * dp).toInt(), (6 * dp).toInt())
+        pasek = LinearLayout(this); pasek.orientation = LinearLayout.HORIZONTAL; pasek.setPadding((6 * dp).toInt(), 0, (6 * dp).toInt(), (6 * dp).toInt())
         fun bt(t: String, k: (Button) -> Unit): Button {
             val x = Button(this); x.text = t; x.textSize = 20f; x.setTextColor(Color.WHITE); x.isAllCaps = false
             val g = GradientDrawable(); g.setColor(Color.parseColor("#2B3440")); g.cornerRadius = 16 * dp; x.background = g
@@ -113,7 +120,7 @@ class OdtwarzaczMediaActivity : Activity() {
         bt("⏪10") { gracz?.let { it.seekTo((it.currentPosition - 10000).coerceAtLeast(0)) } }
         grajBt = bt("⏸") { val g = gracz ?: return@bt; if (g.isPlaying) g.pause() else g.play() }
         bt("10⏩") { gracz?.let { it.seekTo(it.currentPosition + 10000) } }
-        val pasek2 = LinearLayout(this); pasek2.orientation = LinearLayout.HORIZONTAL; pasek2.setPadding((6 * dp).toInt(), 0, (6 * dp).toInt(), (10 * dp).toInt())
+        pasek2 = LinearLayout(this); pasek2.orientation = LinearLayout.HORIZONTAL; pasek2.setPadding((6 * dp).toInt(), 0, (6 * dp).toInt(), (10 * dp).toInt())
         root.addView(pasek)
         val lp2 = pasek2
         fun bt2(t: String, k: () -> Unit) {
@@ -130,6 +137,42 @@ class OdtwarzaczMediaActivity : Activity() {
         h.post(tyk)
         val u = intent?.data
         if (u != null) graj(u) else wybierz()
+        dopasujDoOrientacji(resources.configuration.orientation)
+    }
+
+    override fun onConfigurationChanged(nowa: Configuration) {
+        super.onConfigurationChanged(nowa)
+        dopasujDoOrientacji(nowa.orientation)
+    }
+
+    /** W poziomie: pelny ekran, bez paskow systemowych i bez naszego interfejsu - samo wideo. W pionie: normalny widok. */
+    private fun dopasujDoOrientacji(orientacja: Int) {
+        val poziomo = orientacja == Configuration.ORIENTATION_LANDSCAPE
+        tytul.visibility = if (poziomo) View.GONE else View.VISIBLE
+        czas.visibility = if (poziomo) View.GONE else View.VISIBLE
+        suwak.visibility = if (poziomo) View.GONE else View.VISIBLE
+        pasek.visibility = if (poziomo) View.GONE else View.VISIBLE
+        pasek2.visibility = if (poziomo) View.GONE else View.VISIBLE
+        val controller = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.insetsController else null
+        if (poziomo) {
+            if (controller != null) {
+                controller.hide(WindowInsets.Type.systemBars())
+                controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+            }
+        } else {
+            if (controller != null) {
+                controller.show(WindowInsets.Type.systemBars())
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+            }
+        }
+        ramkaWideo.post { dopasujWideo() }
     }
 
     private fun gracz(): ExoPlayer {

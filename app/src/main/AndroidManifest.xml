@@ -208,7 +208,9 @@
         <activity
             android:name=".OdtwarzaczMediaActivity"
             android:exported="true"
-            android:label="Jimi: filmy i mp3">
+            android:label="Jimi: filmy i mp3"
+            android:screenOrientation="fullSensor"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
