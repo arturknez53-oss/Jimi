@@ -58,7 +58,8 @@ object Osada {
         "wiesniak" to OTJ("Wieśniak", mapOf("jedzenie" to 50), 25, 3f, 0f, 1.2f, 1.5f, 2.0f, 5, 12),
         "wloczink" to OTJ("Włócznik", mapOf("jedzenie" to 40, "drewno" to 20), 45, 4f, 1f, 1.2f, 1.2f, 1.8f, 6, 12),
         "lucznik" to OTJ("Łucznik", mapOf("jedzenie" to 30, "drewno" to 40, "zloto" to 10), 30, 4f, 0f, 5f, 1.3f, 1.9f, 7, 14),
-        "jezdziec" to OTJ("Jeździec", mapOf("jedzenie" to 80, "drewno" to 30, "zloto" to 25), 60, 6f, 1f, 1.2f, 1.2f, 3.2f, 7, 18)
+        "jezdziec" to OTJ("Jeździec", mapOf("jedzenie" to 80, "drewno" to 30, "zloto" to 25), 60, 6f, 1f, 1.2f, 1.2f, 3.2f, 7, 18),
+        "lodz" to OTJ("Łódź", mapOf("drewno" to 60), 50, 0f, 1f, 1.0f, 1.5f, 2.6f, 6, 20)
     )
     val WOJSKO = listOf("wloczink", "lucznik", "jezdziec")
     val PRZEWAGA = mapOf(("wloczink" to "jezdziec") to 1.5f, ("jezdziec" to "lucznik") to 1.5f, ("lucznik" to "wloczink") to 1.5f,
@@ -71,9 +72,10 @@ object Osada {
         "koszary" to OTB("Koszary", 2, 2, 400, 1f, 6, 30, mapOf("drewno" to 150, "kamien" to 30), WOJSKO, false, "szkoli wojsko"),
         "wieza" to OTB("Wieża", 2, 2, 300, 2f, 8, 30, mapOf("drewno" to 50, "kamien" to 60), emptyList(), false, "strzela do wrogów (zasięg 7)"),
         "kuznia" to OTB("Kuźnia", 3, 3, 350, 1f, 5, 35, mapOf("drewno" to 150, "kamien" to 50), emptyList(), false, "badania: atak i pancerz wojska"),
-        "strzelnica" to OTB("Strzelnica", 3, 3, 300, 1f, 6, 30, mapOf("drewno" to 150, "kamien" to 30), emptyList(), false, "badania: łucznicy")
+        "strzelnica" to OTB("Strzelnica", 3, 3, 300, 1f, 6, 30, mapOf("drewno" to 150, "kamien" to 30), emptyList(), false, "badania: łucznicy"),
+        "stocznia" to OTB("Stocznia", 2, 2, 250, 1f, 5, 25, mapOf("drewno" to 120, "kamien" to 30), listOf("lodz"), false, "buduje łodzie (wymaga wody w pobliżu)")
     )
-    val MENU_BUDOWY = listOf("dom", "spichlerz", "farma", "koszary", "wieza", "kuznia", "strzelnica")
+    val MENU_BUDOWY = listOf("dom", "spichlerz", "farma", "koszary", "wieza", "kuznia", "strzelnica", "stocznia")
     val SZYB = mapOf("jedzenie" to 1.0f, "drewno" to 0.9f, "kamien" to 0.7f, "zloto" to 0.6f, "farma" to 0.5f, "zwierzyna" to 1.2f, "ryby" to 1.0f)
     val ILE = mapOf("drewno" to 100f, "jedzenie" to 100f, "kamien" to 200f, "zloto" to 300f)
 
@@ -148,8 +150,15 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     val czas get() = n * Osada.DT
     fun inBounds(x: Int, y: Int) = x in 0 until Osada.SZER && y in 0 until Osada.WYS
     fun i(x: Int, y: Int) = y * Osada.SZER + x
-    fun zablokowane(c: Int) = ter[c].toInt() != 0 || zasId[c] != 0 || budId[c] != 0
-    fun wolne(x: Int, y: Int) = inBounds(x, y) && !zablokowane(i(x, y))
+    fun zablokowane(c: Int, woda: Boolean = false) = (if (woda) ter[c].toInt() != 1 else ter[c].toInt() != 0) || zasId[c] != 0 || budId[c] != 0
+    fun wolne(x: Int, y: Int, woda: Boolean = false) = inBounds(x, y) && !zablokowane(i(x, y), woda)
+    fun przyWodzie(bx: Int, by: Int, w: Int, h: Int): Boolean {
+        for (a in bx - 1..bx + w) for (b in by - 1..by + h) {
+            if (a in bx until bx + w && b in by until by + h) continue
+            if (inBounds(a, b) && ter[i(a, b)].toInt() == 1) return true
+        }
+        return false
+    }
 
     init {
         generuj()
@@ -278,6 +287,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
     fun postaw(d: Int, typ: String, tx: Int, ty: Int, ids: List<Int>, margines: Int = 0): String? {
         val t = Osada.BUD[typ]!!
         if ((Epoki.BUD_EPOKA[typ] ?: 0) > era[d]) return "Wymaga epoki: " + Epoki.NAZWY[Epoki.BUD_EPOKA[typ]!!]
+        if (typ == "stocznia" && !przyWodzie(tx, ty, t.w, t.h)) return "Stocznia musi stać przy wodzie."
         if (!moze(typ, tx, ty, margines)) return "Tu nie można budować."
         if (!stac(d, t.koszt)) return "Brakuje surowców."
         val budowniczowie = ids.mapNotNull { jedn[it] }.filter { it.dr == d && it.typ == "wiesniak" }
@@ -361,7 +371,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         intArrayOf(1, 1, 14), intArrayOf(1, -1, 14), intArrayOf(-1, 1, 14), intArrayOf(-1, -1, 14))
     private val SAS = sasiedzi()
 
-    fun sciezka(sx: Int, sy: Int, gx: Int, gy: Int): ArrayList<Int>? {
+    fun sciezka(sx: Int, sy: Int, gx: Int, gy: Int, woda: Boolean = false): ArrayList<Int>? {
         val s = i(sx, sy); val g = i(gx, gy)
         if (s == g) return ArrayList()
         val gc = IntArray(Osada.N) { Int.MAX_VALUE }; val rodzic = IntArray(Osada.N) { -1 }
@@ -381,8 +391,8 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
                 val a = x + sa[0]; val b = y + sa[1]
                 if (!inBounds(a, b)) continue
                 val nc = i(a, b)
-                if (zam[nc] || zablokowane(nc)) continue
-                if (sa[2] == 14 && (zablokowane(i(x + sa[0], y)) || zablokowane(i(x, y + sa[1])))) continue
+                if (zam[nc] || zablokowane(nc, woda)) continue
+                if (sa[2] == 14 && (zablokowane(i(x + sa[0], y), woda) || zablokowane(i(x, y + sa[1]), woda))) continue
                 val ng = gc[c] + sa[2]
                 if (ng < gc[nc]) { gc[nc] = ng; rodzic[nc] = c; q.add(((ng + h(nc)).toLong() shl 20) or nc.toLong()) }
             }
@@ -395,29 +405,31 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
 
     /** Idz do kafelka (lub najblizszego wolnego, gdy zajety). */
     fun idzDo(u: OJedn, gx: Int, gy: Int): Boolean {
+        val woda = u.typ == "lodz"
         var tx = gx; var ty = gy
-        if (!wolne(tx, ty)) {
+        if (!wolne(tx, ty, woda)) {
             var znaleziono = false
-            loop@ for (r in 1..4) for (dy in -r..r) for (dx in -r..r) { if (Math.max(Math.abs(dx), Math.abs(dy)) != r) continue; if (wolne(gx + dx, gy + dy)) { tx = gx + dx; ty = gy + dy; znaleziono = true; break@loop } }
+            loop@ for (r in 1..4) for (dy in -r..r) for (dx in -r..r) { if (Math.max(Math.abs(dx), Math.abs(dy)) != r) continue; if (wolne(gx + dx, gy + dy, woda)) { tx = gx + dx; ty = gy + dy; znaleziono = true; break@loop } }
             if (!znaleziono) return false
         }
-        val p = sciezka(u.x.toInt(), u.y.toInt(), tx, ty) ?: return false
+        val p = sciezka(u.x.toInt(), u.y.toInt(), tx, ty, woda) ?: return false
         u.sciezka = p; return true
     }
 
     /** Idz obok prostokata (zasobu / budynku). */
     fun idzObok(u: OJedn, bx: Int, by: Int, w: Int, h: Int): Boolean {
+        val woda = u.typ == "lodz"
         val kand = ArrayList<Pair<Float, Int>>()
         for (a in bx - 1..bx + w) for (b in by - 1..by + h) {
             if (a in bx until bx + w && b in by until by + h) continue
-            if (!wolne(a, b)) continue
+            if (!wolne(a, b, woda)) continue
             kand.add(Pair(((a + 0.5f - u.x) * (a + 0.5f - u.x) + (b + 0.5f - u.y) * (b + 0.5f - u.y)), i(a, b)))
         }
         kand.sortBy { it.first }
         var proby = 0
         for ((_, c) in kand) {
             if (proby++ >= 5) break
-            val p = sciezka(u.x.toInt(), u.y.toInt(), c % Osada.SZER, c / Osada.SZER)
+            val p = sciezka(u.x.toInt(), u.y.toInt(), c % Osada.SZER, c / Osada.SZER, woda)
             if (p != null) { u.sciezka = p; return true }
         }
         return false
@@ -671,12 +683,13 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
                 b.cd = 0f; b.kolejka.removeAt(0)
                 // pojawia sie obok budynku
                 var ok = false
+                val woda = typ == "lodz"
                 // najpierw z przodu budynku (dolna krawedz na ekranie: wieksze x+y), zeby jednostka nie chowala sie za nim
                 loop@ for (r in 1..4) for (front in booleanArrayOf(true, false)) for (a in b.x - r until b.x + b.w + r) for (c in b.y - r until b.y + b.h + r) {
                     if (a in b.x until b.x + b.w && c in b.y until b.y + b.h) continue
                     val przod = a >= b.x + b.w || c >= b.y + b.h
                     if (przod != front) continue
-                    if (wolne(a, c)) { dodajJedn(typ, b.dr, a + 0.5f, c + 0.5f); ok = true; break@loop }
+                    if (wolne(a, c, woda)) { dodajJedn(typ, b.dr, a + 0.5f, c + 0.5f); ok = true; break@loop }
                 }
                 if (!ok) dodajJedn(typ, b.dr, b.x - 0.5f, b.y - 0.5f)
                 if (b.dr == 0) komunikaty.add(t.nazwa + " gotowy.")

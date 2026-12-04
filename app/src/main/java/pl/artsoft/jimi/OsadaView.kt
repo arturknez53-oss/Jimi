@@ -59,6 +59,10 @@ class OsadaView(c: Context) : View(c) {
     private var miniT = 0L
     private val miniM = Matrix()
 
+    // dekoracyjne żaglówki plynace po wiekszych zbiornikach wody (bez logiki gry, czysto wizualne)
+    private var zagSwiat: OSwiat? = null
+    private var zagDek: List<IntArray> = emptyList()
+
     // dotyk
     private val uchwyt = Handler(Looper.getMainLooper())
     private var dx0 = 0f; private var dy0 = 0f
@@ -164,6 +168,55 @@ class OsadaView(c: Context) : View(c) {
         return false
     }
     private fun hasz(x: Int, y: Int): Int { var h = x * 73856093 xor y * 19349663; h = h xor (h ushr 13); return h and 0x7fffffff }
+
+    /** Znajduje kilka miejsc na mapie z duza otwarta woda dookola - kotwice dla dekoracyjnych zaglowek. */
+    private fun zbudujZagDek(s: OSwiat) {
+        val kand = ArrayList<IntArray>()
+        var y = 4
+        while (y < Osada.WYS - 4) {
+            var x = 4
+            while (x < Osada.SZER - 4) {
+                var wodaCnt = 0
+                for (dy in -3..3) for (dx in -3..3) if (s.inBounds(x + dx, y + dy) && s.ter[s.i(x + dx, y + dy)].toInt() == 1) wodaCnt++
+                if (wodaCnt >= 44) kand.add(intArrayOf(x, y))
+                x += 4
+            }
+            y += 4
+        }
+        zagDek = kand.shuffled(kotlin.random.Random(s.seed)).take(3)
+        zagSwiat = s
+    }
+
+    /** Rysuje dekoracyjne zaglowki dryfujace po otwartej wodzie - czysto wizualne, bez wplywu na rozgrywke. */
+    private fun rysujZaglowki(cv: Canvas, s: OSwiat) {
+        if (zagSwiat !== s) zbudujZagDek(s)
+        if (zagDek.isEmpty()) return
+        val z = zoom
+        val t = SystemClock.uptimeMillis() / 1000f
+        for ((idx, kot) in zagDek.withIndex()) {
+            val cx0 = kot[0]; val cy0 = kot[1]
+            val faza = idx * 2.1f
+            val w1 = 0.08f; val w2 = 0.065f
+            val wx0 = cx0 + 0.5f + Math.sin((t * w1 + faza).toDouble()).toFloat() * 1.8f
+            val wy0 = cy0 + 0.5f + Math.cos((t * w2 + faza * 1.3f).toDouble()).toFloat() * 1.8f
+            val vx = Math.cos((t * w1 + faza).toDouble()).toFloat() * w1
+            val vy = -Math.sin((t * w2 + faza * 1.3f).toDouble()).toFloat() * w2
+            val kd = kierunek(vx, vy)
+            val ang = kd * 45f
+            val fx = sxw(wx0, wy0); val fy = syw(wx0, wy0)
+            if (fx < -40f || fx > width + 40f || fy < -40f || fy > height + 40f) continue
+            cienOwal(cv, fx, fy + 2 * z, 13 * z, 5 * z, 55)
+            cv.save(); cv.rotate(ang, fx, fy)
+            p.style = Paint.Style.FILL; p.color = Color.rgb(102, 76, 50)
+            path.reset(); path.moveTo(fx - 12 * z, fy); path.lineTo(fx + 12 * z, fy); path.lineTo(fx + 7 * z, fy + 6 * z); path.lineTo(fx - 7 * z, fy + 6 * z); path.close()
+            cv.drawPath(path, p)
+            p.color = Color.rgb(66, 48, 30); cv.drawRect(fx - 1f * z, fy - 22 * z, fx + 1f * z, fy, p)
+            p.color = Color.rgb(235, 232, 222)
+            path.reset(); path.moveTo(fx + 1f * z, fy - 21 * z); path.lineTo(fx + 1f * z, fy - 3 * z); path.lineTo(fx + 11 * z, fy - 7 * z); path.close()
+            cv.drawPath(path, p)
+            cv.restore()
+        }
+    }
 
     private fun gl(x: Int, y: Int, sd: Int): Float = (hasz(x + sd * 131, y - sd * 71) % 1000) / 1000f
     /** gladki szum wartosciowy 0..1 */
@@ -329,6 +382,7 @@ class OsadaView(c: Context) : View(c) {
         }
         pt.shader = null
         rysujBrzeg(cv, s, shP, shW, x0, y0, x1, y1)
+        rysujZaglowki(cv, s)
         // las wokol mapy (dekoracja) - ciemna trawa
         val qx0 = Math.floor(xs.min().toDouble()).toInt() - 1; val qx1 = Math.ceil(xs.max().toDouble()).toInt() + 1
         val qy0 = Math.floor(ys.min().toDouble()).toInt() - 1; val qy1 = Math.ceil(ys.max().toDouble()).toInt() + 1
@@ -473,7 +527,7 @@ class OsadaView(c: Context) : View(c) {
             val t = Osada.BUD[bt]!!
             val gx = if (duchX >= 0) duchX else Math.round(wx(width / 2f, height / 2f) - t.w / 2f)
             val gy = if (duchY >= 0) duchY else Math.round(wy(width / 2f, height / 2f) - t.h / 2f)
-            val ok = s.moze(bt, gx, gy)
+            val ok = s.moze(bt, gx, gy) && (bt != "stocznia" || s.przyWodzie(gx, gy, t.w, t.h))
             p.style = Paint.Style.FILL; p.color = if (ok) Color.argb(120, 80, 220, 110) else Color.argb(120, 230, 70, 60)
             path.reset(); path.moveTo(sxw(gx.toFloat(), gy.toFloat()), syw(gx.toFloat(), gy.toFloat())); path.lineTo(sxw((gx + t.w).toFloat(), gy.toFloat()), syw((gx + t.w).toFloat(), gy.toFloat()))
             path.lineTo(sxw((gx + t.w).toFloat(), (gy + t.h).toFloat()), syw((gx + t.w).toFloat(), (gy + t.h).toFloat())); path.lineTo(sxw(gx.toFloat(), (gy + t.h).toFloat()), syw(gx.toFloat(), (gy + t.h).toFloat())); path.close()
@@ -768,6 +822,7 @@ class OsadaView(c: Context) : View(c) {
 
     private fun rysujJedn(cv: Canvas, u: OJedn, s: OSwiat) {
         val z = zoom; val fx = sxw(u.x, u.y); val fy = syw(u.x, u.y)
+        if (u.typ == "lodz") { rysujLodz(cv, u, s, fx, fy, z); return }
         // kierunek
         val o = ost[u.id]
         var kd = kier[u.id] ?: (if (u.dr == 0) 2 else 6)
@@ -925,6 +980,31 @@ class OsadaView(c: Context) : View(c) {
         val hpm = s.st(u.dr, u.typ, "hp")
         if (u.hp < hpm || ids.contains(u.id)) pasek(cv, fx - 14 * z, gora - 2 * z, 28 * z, u.hp / hpm)
         hitU.add(HU(u.id, RectF(fx - 15 * z, fy - 46 * z, fx + 15 * z, fy + 8 * z), u.dr))
+    }
+
+    /** Prosta proceduralna żaglówka (łódź) – kadłub + maszt + żagiel, bez spritów. */
+    private fun rysujLodz(cv: Canvas, u: OJedn, s: OSwiat, fx: Float, fy: Float, z: Float) {
+        val o = ost[u.id]
+        var kd = kier[u.id] ?: (if (u.dr == 0) 2 else 6)
+        if (o != null) { val dx = u.x - o[0]; val dy = u.y - o[1]; if (dx * dx + dy * dy > 1e-5f) kd = kierunek(dx, dy) }
+        kier[u.id] = kd; ost[u.id] = floatArrayOf(u.x, u.y)
+        val ang = kd * 45f
+        val hull = if (u.dr == 0) Color.rgb(96, 70, 46) else Color.rgb(110, 50, 46)
+        cienOwal(cv, fx, fy + 2 * z, 15 * z, 6 * z, 70)
+        cv.save(); cv.rotate(ang, fx, fy)
+        p.style = Paint.Style.FILL; p.color = hull
+        path.reset(); path.moveTo(fx - 14 * z, fy); path.lineTo(fx + 14 * z, fy); path.lineTo(fx + 8 * z, fy + 7 * z); path.lineTo(fx - 8 * z, fy + 7 * z); path.close()
+        cv.drawPath(path, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = Math.max(1f, 1.2f * z); p.color = Color.rgb(60, 42, 26); cv.drawPath(path, p)
+        p.style = Paint.Style.FILL; p.color = Color.rgb(70, 50, 30); cv.drawRect(fx - 1f * z, fy - 26 * z, fx + 1f * z, fy, p)
+        p.color = Color.rgb(240, 238, 230)
+        path.reset(); path.moveTo(fx + 1f * z, fy - 25 * z); path.lineTo(fx + 1f * z, fy - 4 * z); path.lineTo(fx + 13 * z, fy - 8 * z); path.close()
+        cv.drawPath(path, p)
+        cv.restore()
+        if (u.id in ids) { p.style = Paint.Style.STROKE; p.strokeWidth = 3f * d / 2.6f + 1.5f; p.color = Color.rgb(250, 214, 60); rr.set(fx - 16 * z, fy - 8 * z, fx + 16 * z, fy + 8 * z); cv.drawOval(rr, p); p.style = Paint.Style.FILL }
+        val hpm = s.st(u.dr, u.typ, "hp")
+        if (u.hp < hpm || ids.contains(u.id)) pasek(cv, fx - 14 * z, fy - 34 * z, 28 * z, u.hp / hpm)
+        hitU.add(HU(u.id, RectF(fx - 16 * z, fy - 28 * z, fx + 16 * z, fy + 10 * z), u.dr))
     }
 
     // ------------------------------------------------------------ minimapa
