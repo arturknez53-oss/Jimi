@@ -14,9 +14,11 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.SurfaceView
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -24,6 +26,7 @@ import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -43,6 +46,9 @@ class OdtwarzaczMediaActivity : Activity() {
     private lateinit var suwak: SeekBar
     private lateinit var grajBt: Button
     private lateinit var powierzchnia: SurfaceView
+    private lateinit var ramkaWideo: FrameLayout
+    private var wideoSzer = 0
+    private var wideoWys = 0
     private val h = Handler(Looper.getMainLooper())
     private var przeciaga = false
     private val tyk = object : Runnable {
@@ -57,6 +63,20 @@ class OdtwarzaczMediaActivity : Activity() {
     }
     private fun fmt(ms: Long): String { val s = ms / 1000; return "%d:%02d".format(s / 60, s % 60) }
 
+    /** Ustawia rozmiar SurfaceView tak, by obraz miescil sie w ramce z zachowaniem proporcji (bez rozciagania). */
+    private fun dopasujWideo() {
+        val kw = ramkaWideo.width; val kh = ramkaWideo.height
+        if (kw <= 0 || kh <= 0 || wideoSzer <= 0 || wideoWys <= 0) return
+        val skala = minOf(kw.toFloat() / wideoSzer, kh.toFloat() / wideoWys)
+        val nw = (wideoSzer * skala).toInt().coerceAtLeast(1)
+        val nh = (wideoWys * skala).toInt().coerceAtLeast(1)
+        val lp = powierzchnia.layoutParams as FrameLayout.LayoutParams
+        if (lp.width != nw || lp.height != nh) {
+            lp.width = nw; lp.height = nh; lp.gravity = Gravity.CENTER
+            powierzchnia.layoutParams = lp
+        }
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -65,8 +85,13 @@ class OdtwarzaczMediaActivity : Activity() {
         tytul = TextView(this); tytul.setTextColor(Color.WHITE); tytul.textSize = 18f; tytul.gravity = Gravity.CENTER
         tytul.setPadding((12 * dp).toInt(), (14 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt()); tytul.text = "Odtwarzacz"
         root.addView(tytul)
+        ramkaWideo = FrameLayout(this); ramkaWideo.setBackgroundColor(Color.BLACK)
         powierzchnia = SurfaceView(this)
-        root.addView(powierzchnia, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        ramkaWideo.addView(powierzchnia, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+        root.addView(ramkaWideo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        ramkaWideo.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() { dopasujWideo() }
+        })
         czas = TextView(this); czas.setTextColor(Color.parseColor("#B8C2CC")); czas.textSize = 16f; czas.gravity = Gravity.CENTER; czas.text = "0:00 / 0:00"
         root.addView(czas)
         suwak = SeekBar(this)
@@ -115,6 +140,13 @@ class OdtwarzaczMediaActivity : Activity() {
         p.setVideoSurfaceView(powierzchnia)
         val zerujProby = Runnable { proby = 0 }
         p.addListener(object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                // uwzgledniamy obrot (pixelWidthHeightRatio oraz orientacje z metadanych pliku)
+                val obrocone = videoSize.unappliedRotationDegrees == 90 || videoSize.unappliedRotationDegrees == 270
+                wideoSzer = if (obrocone) videoSize.height else (videoSize.width * videoSize.pixelWidthHeightRatio).toInt()
+                wideoWys = if (obrocone) videoSize.width else videoSize.height
+                dopasujWideo()
+            }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 grajBt.text = if (isPlaying) "⏸" else "▶"
                 h.removeCallbacks(zerujProby)
