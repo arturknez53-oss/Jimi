@@ -78,6 +78,7 @@ object Moduly {
         PogodaModul,
         WiadomosciModul,
         SterowanieModul,
+        WifiModul,
         TelefonModul,
         KalendarzModul,
         WiedzaModul,
