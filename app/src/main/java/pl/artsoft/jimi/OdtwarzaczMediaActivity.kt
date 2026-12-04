@@ -162,7 +162,11 @@ class OdtwarzaczMediaActivity : Activity() {
                 val siecowy = e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                     e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
                     e.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
-                    e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+                    e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                    // wewnetrzny "watchdog" ExoPlayera - wykrywa, ze odtwarzacz utknal w buforowaniu
+                    // i nic sie nie laduje (np. telefon na chwile zdlawil watek czytajacy duzy plik
+                    // z pamieci w tle) - to przejsciowy zacior, nie problem z kodekiem/formatem
+                    e.errorCode == PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK
                 if (siecowy && u != null && proby < LIMIT_PROB) {
                     proby++
                     tytul.text = "Chwilowa przerwa, wznawiam… (próba $proby z $LIMIT_PROB)"
