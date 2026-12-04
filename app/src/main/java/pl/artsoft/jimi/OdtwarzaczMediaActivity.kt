@@ -34,6 +34,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
@@ -45,7 +46,7 @@ class OdtwarzaczMediaActivity : Activity() {
     private var gracz: ExoPlayer? = null
     private var biezacyUri: Uri? = null
     private var proby = 0
-    private val LIMIT_PROB = 3
+    private val LIMIT_PROB = 8
     private lateinit var tytul: TextView
     private lateinit var czas: TextView
     private lateinit var suwak: SeekBar
@@ -179,7 +180,15 @@ class OdtwarzaczMediaActivity : Activity() {
         gracz?.let { return it }
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setUserAgent("Jimi/1.0 (Android)")
             .setConnectTimeoutMs(15000).setReadTimeoutMs(20000)
-        val p = ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http))).build()
+        // Wiekszy bufor niz domyslny - przy dlugich (np. 3-godzinnych) plikach z pamieci telefonu
+        // domyslne progi potrafily wywolywac falszywy alarm "stuck buffering and not loading".
+        val bufor = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(30_000, 120_000, 2_000, 5_000)
+            .build()
+        val p = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
+            .setLoadControl(bufor)
+            .build()
         p.setVideoSurfaceView(powierzchnia)
         val zerujProby = Runnable { proby = 0 }
         p.addListener(object : Player.Listener {
@@ -213,7 +222,9 @@ class OdtwarzaczMediaActivity : Activity() {
                 if (siecowy && u != null && proby < LIMIT_PROB) {
                     proby++
                     tytul.text = "Chwilowa przerwa, wznawiam… (próba $proby z $LIMIT_PROB)"
-                    h.postDelayed({ wznow(u, pozycja) }, 1500L)
+                    // rosnace opoznienie miedzy probami - przy kolejnych nieudanych probach dajemy
+                    // telefonowi/odczytowi pliku wiecej czasu zamiast od razu walic ponownie
+                    h.postDelayed({ wznow(u, pozycja) }, (1500L * proby).coerceAtMost(6000L))
                 } else {
                     // Błąd dekodera/formatu/pliku - ponawianie nic nie da, pokazujemy od razu dokładny powód
                     // (nazwę kodu błędu i komunikat przyczyny), żeby było wiadomo czy to kodek, czy coś innego.
