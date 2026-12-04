@@ -122,17 +122,24 @@ class OdtwarzaczMediaActivity : Activity() {
                 if (isPlaying) h.postDelayed(zerujProby, 20_000L)
             }
             override fun onPlayerError(e: PlaybackException) {
-                // Przejściowy błąd (np. chwilowa przerwa w internecie przy długim strumieniu) nie powinien
-                // kończyć oglądania - próbujemy po prostu wznowić od miejsca, w którym się urwało.
                 h.removeCallbacks(zerujProby)
                 val u = biezacyUri
                 val pozycja = p.currentPosition
-                if (u != null && proby < LIMIT_PROB) {
+                // Wznawiamy tylko przy błędach sieci/wczytywania (np. chwilowa przerwa w internecie przy
+                // strumieniu) - to jedyny przypadek, w którym ponowienie tej samej próby ma sens.
+                val siecowy = e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                    e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                    e.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
+                    e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+                if (siecowy && u != null && proby < LIMIT_PROB) {
                     proby++
                     tytul.text = "Chwilowa przerwa, wznawiam… (próba $proby z $LIMIT_PROB)"
                     h.postDelayed({ wznow(u, pozycja) }, 1500L)
                 } else {
-                    tytul.text = "Błąd odtwarzania: " + (e.message ?: "nieznany")
+                    // Błąd dekodera/formatu/pliku - ponawianie nic nie da, pokazujemy od razu dokładny powód
+                    // (nazwę kodu błędu i komunikat przyczyny), żeby było wiadomo czy to kodek, czy coś innego.
+                    val przyczyna = e.cause?.message ?: e.message ?: "nieznany"
+                    tytul.text = "Błąd odtwarzania (${e.errorCodeName}): $przyczyna"
                 }
             }
         })
