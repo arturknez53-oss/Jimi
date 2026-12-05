@@ -823,10 +823,19 @@ class OsadaView(c: Context) : View(c) {
     private fun rysujJedn(cv: Canvas, u: OJedn, s: OSwiat) {
         val z = zoom; val fx = sxw(u.x, u.y); val fy = syw(u.x, u.y)
         if (u.typ == "lodz") { rysujLodz(cv, u, s, fx, fy, z); return }
-        // kierunek
+        // kierunek: gdy jednostka idzie po ścieżce, liczymy kierunek wprost do następnego
+        // punktu ścieżki (ten sam cel co ruch() w OsadaSwiat) - niezależnie od tego, czy w
+        // tej konkretnej klatce rysowania pozycja faktycznie zdążyła się już zmienić.
+        // Liczenie z samej delty pozycji między klatkami bywa niestabilne (tiki symulacji
+        // i klatki rysowania nie zawsze są zsynchronizowane 1:1), przez co postać potrafiła
+        // "zamarznąć" w jednym kierunku mimo realnego ruchu w inną stronę ("chodzenie bokiem").
         val o = ost[u.id]
         var kd = kier[u.id] ?: (if (u.dr == 0) 2 else 6)
-        if (o != null) { val dx = u.x - o[0]; val dy = u.y - o[1]; if (dx * dx + dy * dy > 1e-5f) kd = kierunek(dx, dy) }
+        if (u.sciezka.isNotEmpty()) {
+            val c = u.sciezka[0]
+            val ddx = c % Osada.SZER + 0.5f - u.x; val ddy = c / Osada.SZER + 0.5f - u.y
+            if (ddx * ddx + ddy * ddy > 1e-4f) kd = kierunek(ddx, ddy)
+        } else if (o != null) { val dx = u.x - o[0]; val dy = u.y - o[1]; if (dx * dx + dy * dy > 1e-5f) kd = kierunek(dx, dy) }
         if (u.rozkaz == 4 && u.sciezka.isEmpty()) {
             val tx: Float; val ty: Float
             if (u.celBud) { val b = s.bud[u.cel]; tx = (b?.x ?: 0) + (b?.w ?: 0) / 2f; ty = (b?.y ?: 0) + (b?.h ?: 0) / 2f } else { val w = s.jedn[u.cel]; tx = w?.x ?: u.x; ty = w?.y ?: u.y }
