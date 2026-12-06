@@ -989,6 +989,12 @@ class OsadaView(c: Context) : View(c) {
         val hpm = s.st(u.dr, u.typ, "hp")
         if (u.hp < hpm || ids.contains(u.id)) pasek(cv, fx - 14 * z, gora - 2 * z, 28 * z, u.hp / hpm)
         hitU.add(HU(u.id, RectF(fx - 15 * z, fy - 46 * z, fx + 15 * z, fy + 8 * z), u.dr))
+        // TYMCZASOWY DEBUG (do usunięcia): pokaż kd/SEKT/anim/pozycję celu nad jednostką
+        if (!wojsko) {
+            p.style = Paint.Style.FILL; p.color = Color.YELLOW; p.textSize = 11f * z
+            val cel = if (u.sciezka.isNotEmpty()) "c=${u.sciezka[0] % Osada.SZER},${u.sciezka[0] / Osada.SZER}" else "brak"
+            cv.drawText("kd=$kd ${SEKT[kd]} $anim x=${"%.1f".format(u.x)} y=${"%.1f".format(u.y)} $cel", fx - 60 * z, gora - 10 * z, p)
+        }
     }
 
     /** Prosta proceduralna żaglówka (łódź) – kadłub + maszt + żagiel, bez spritów. */
