@@ -15,7 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.text.Normalizer
 
-/** Przepisy kulinarne (dane w assets/przepisy/*.txt, wlasne sformulowania). */
+/** Przepisy kulinarne (dane w plikach txt w katalogu assets/przepisy, własne sformułowania). */
 class PrzepisyActivity : Activity() {
 
     private class Przepis(
