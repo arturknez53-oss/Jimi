@@ -124,7 +124,7 @@ class PrzepisyActivity : Activity() {
         val et = EditText(this).apply { hint = "Szukaj (np. kurczak, bigos, ser)"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); inputType = InputType.TYPE_CLASS_TEXT; setSingleLine() }
         root.addView(et)
         przycisk("🔍 Szukaj") { val q = et.text.toString(); if (q.isNotBlank()) idz { pokazWyniki("Wyniki: $q", szukaj(q)) } }
-        tekst("Przepisy opracowane własnymi słowami na podstawie ogólnie znanych metod; proporcje sprawdzone z kilkoma źródłami.", 12f, Color.rgb(120, 130, 150))
+        tekst("Przepisy opracowane własnymi słowami na podstawie ogólnie znanych metod. Proporcje to orientacyjne wskazówki, nie wszystkie sprawdzono w osobnych źródłach.", 12f, Color.rgb(120, 130, 150))
     }
 
     private fun pokazGrupy(t: String, g: Map<String, List<Przepis>>, kolejnosc: List<String> = emptyList()) {
