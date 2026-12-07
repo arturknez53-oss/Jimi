@@ -857,7 +857,7 @@ class OsadaView(c: Context) : View(c) {
         if (mu != null) {
             if (!wojsko) {
                 anim = if (rusza) (if (u.ile > 0f) "walk_berry" else "walk")
-                    else if (u.rozkaz == 6) "farm" else if (u.rozkaz == 3) "build"
+                    else if (u.rozkaz == 6 || u.rozkaz == 3) "idle"
                     else if (u.rozkaz == 2 && praca) when (u.typZ) {
                         "drewno" -> "chop"
                         "kamien", "zloto" -> "mine"
@@ -884,7 +884,7 @@ class OsadaView(c: Context) : View(c) {
         var gora = fy - 40 * z
         val budowa = praca && !rusza && u.rozkaz == 3
         val ogrod = praca && !rusza && u.rozkaz == 6
-        val zbieranie = praca && !rusza && u.rozkaz == 2 && u.typZ == "jedzenie" && mu != null
+        val zbieranie = praca && !rusza && mu != null && ((u.rozkaz == 2 && u.typZ == "jedzenie") || u.rozkaz == 3 || u.rozkaz == 6)
         val tsx = sxw(tgx, tgy); val tsy = syw(tgx, tgy)
         val strona = if (tsx >= fx) 1f else -1f
         val czas = SystemClock.uptimeMillis()
