@@ -32,7 +32,7 @@
 
 @ Risotto z grzybami | Włoska | Obiad | Makaron, ryż i kasza | 40 min | 4
 + 320 g ryżu arborio, 300 g pieczarek lub leśnych grzybów
-+ 1 l gorącego bulionu, 1 cebula, 100 ml białego wina
++ 1,2 l gorącego bulionu, 1 cebula, 100 ml białego wina
 + 50 g masła, 50 g parmezanu, oliwa, sól, pieprz
 > Grzyby podsmaż na oliwie do złotego koloru i odłóż.
 > Cebulę zeszklij na maśle, dodaj ryż i praż 2 minuty. Wlej wino.
@@ -223,7 +223,7 @@
 
 @ Teriyaki z kurczaka | Japońska | Obiad | Drób | 25 min | 2
 + 4 udka kurczaka bez kości
-+ 3 łyżki sosu sojowego, 3 łyżki mirin, 1 łyżka cukru, 1 łyżka sake lub wody
++ 3 łyżki sosu sojowego, 3 łyżki mirin, 3 łyżki sake lub wody, 4 łyżeczki cukru
 + ryż, sezam, szczypiorek
 > Kurczaka smaż skórą do dołu, aż się zarumieni, odwróć i smaż 4 minuty.
 > Wlej sos zmieszany z pozostałych składników, gotuj, polewając kurczaka, aż zgęstnieje i pokryje mięso.
