@@ -136,7 +136,11 @@ class WifiActivity : Activity() {
             .groupBy { it.SSID }
             .map { it.value.maxByOrNull { w -> w.level }!! }
             .sortedByDescending { it.level }
-        info.text = if (unikalne.isEmpty()) "Nic nie znaleziono - spróbuj odświeżyć." else "Znaleziono sieci: ${unikalne.size} (dotknij, żeby się połączyć)"
+        val lokOn = try { (getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager).isLocationEnabled } catch (e: Exception) { false }
+        val diag = "\n\nDiagnostyka: wyniki systemu " + wyniki.size + ", z nazwą " + unikalne.size + ", lokalizacja " + (if (lokOn) "włączona" else "WYŁĄCZONA") +
+            ", zgoda na lokalizację " + (if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) "tak" else "NIE") +
+            (if (Build.VERSION.SDK_INT >= 33) ", urządzenia w pobliżu " + (if (checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED) "tak" else "NIE") else "")
+        info.text = if (unikalne.isEmpty()) "Nic nie znaleziono - spróbuj odświeżyć." + diag else "Znaleziono sieci: ${unikalne.size} (dotknij, żeby się połączyć)"
         for (w in unikalne) {
             kol.addView(wierszSieci(w))
         }
