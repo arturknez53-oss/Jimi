@@ -37,8 +37,8 @@ def deer(theta,anim,fr):
                 ph=ph0+(0 if gi==sd else math.pi)
                 pz_=V[sel,2].mean(); py_=100.0
                 w=smooth((py_-V[sel,1])/70.0)
-                a=0.38*math.sin(ph)*w
-                lift=22.0*max(0.0,math.cos(ph))*smooth((py_-V[sel,1])/50.0)
+                a=0.62*math.sin(ph)*w
+                lift=34.0*max(0.0,math.cos(ph))*smooth((py_-V[sel,1])/50.0)
                 dz_=V[sel,2]-pz_; dy_=V[sel,1]-py_
                 V[sel,2]=pz_+dz_*np.cos(a)+dy_*np.sin(a)
                 V[sel,1]=py_-dz_*np.sin(a)+dy_*np.cos(a)+lift
