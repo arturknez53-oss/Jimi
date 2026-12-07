@@ -26,6 +26,8 @@ class OJedn(val id: Int, val typ: String, val dr: Int, var x: Float, var y: Floa
     var zyje = true
     var sciezka = ArrayList<Int>()
     var odnow = 0
+    var slot = -1           // pole, na którym stoi przy zbieraniu (przy zasobie, od strony widza)
+    var slotCel = 0         // zasób, dla którego wybrano pole
 }
 
 class OBud(val id: Int, val typ: String, val dr: Int, val x: Int, val y: Int, gotowy: Boolean) {
@@ -553,6 +555,33 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
 
     private fun usunZasob(z: OZas) { if (z.typ == "drewno") pnie.add(i(z.x, z.y)); zasoby.remove(z.id); if (zasId[i(z.x, z.y)] == z.id) zasId[i(z.x, z.y)] = 0 }
 
+    /** Własne pole zbieracza przy zasobie: sąsiednie, wolne, niezajęte przez innego zbieracza. Pola z przodu (od strony widza) są lepsze, bo krzak i drzewo ich nie zasłaniają. */
+    private fun poleZbierania(u: OJedn, z: OZas): Int {
+        if (u.slotCel == z.id) return u.slot
+        val zajete = HashSet<Int>()
+        for (o in jedn.values) if (o.id != u.id && o.slotCel == z.id && o.slot >= 0) zajete.add(o.slot)
+        var naj = -1; var nd = Float.MAX_VALUE
+        for (a in z.x - 1..z.x + 1) for (b in z.y - 1..z.y + 1) {
+            if (a == z.x && b == z.y) continue
+            if (!wolne(a, b)) continue
+            val c = i(a, b)
+            if (c in zajete) continue
+            val dx = a - z.x; val dy = b - z.y
+            // widok izometryczny: ekran = (dx - dy, dx + dy). Najlepiej z boku (profil), potem ukośnie od tyłu (widać twarz), na końcu od strony widza (plecy) i dokładnie za zasobem (zasłonięty)
+            val pref = when {
+                dx + dy == 0 -> 0f                      // lewo / prawo na ekranie
+                dx + dy < 0 && dx != dy -> 30f          // za zasobem na skos
+                dx + dy > 0 && dx != dy -> 50f          // od strony widza na skos
+                dx + dy > 0 -> 80f                      // dokładnie przed zasobem (plecy)
+                else -> 90f                             // dokładnie za zasobem
+            }
+            val q = pref + ((a + 0.5f - u.x) * (a + 0.5f - u.x) + (b + 0.5f - u.y) * (b + 0.5f - u.y)) * 0.05f
+            if (q < nd) { nd = q; naj = c }
+        }
+        u.slotCel = z.id; u.slot = naj
+        return naj
+    }
+
     private fun zbierz(u: OJedn, idx: Int) {
         // faza 0: do zasobu i zbieranie; faza 1: niesie do zrzutu
         val farma = u.rozkaz == 6
@@ -568,14 +597,21 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
             }
             val bx = if (farma) fb!!.x else zr!!.x; val by = if (farma) fb!!.y else zr!!.y
             val w = if (farma) fb!!.w else 1; val h = if (farma) fb!!.h else 1
-            if (Osada.odlProst(u.x, u.y, bx, by, w, h) <= 1.0f) {
+            val pole = if (!farma) poleZbierania(u, zr!!) else -1
+            val naPolu = if (pole >= 0) Math.hypot((u.x - (pole % Osada.SZER + 0.5f)).toDouble(), (u.y - (pole / Osada.SZER + 0.5f)).toDouble()) < 0.25 else Osada.odlProst(u.x, u.y, bx, by, w, h) <= 1.0f
+            if (naPolu) {
                 u.sciezka.clear()
                 val rate = (if (farma) Osada.SZYB["farma"]!! else Osada.SZYB[zr!!.typ]!!) * Osada.DT * (mod[u.dr].zbior[if (farma) "farma" else Osada.nosiTyp(zr!!.typ)] ?: 1f) * (if (u.dr == 1) pp.premia else 1f)
                 val ile = if (farma) rate else Math.min(rate, zr!!.ile)
                 u.ile += ile; u.nosi = Osada.nosiTyp(u.typZ)
                 if (!farma) { zr!!.ile -= ile; if (zr.ile <= 0f) usunZasob(zr) }
                 if (u.ile >= Osada.POJ) u.faza = 1
-            } else if (u.sciezka.isEmpty()) { if (!idzObok(u, bx, by, w, h)) idleNaCel(u) }
+            } else if (u.sciezka.isEmpty()) {
+                if (pole >= 0) {
+                    val sc = sciezka(u.x.toInt(), u.y.toInt(), pole % Osada.SZER, pole / Osada.SZER)
+                    if (sc == null) u.slot = -1 else if (sc.isEmpty()) { u.x = pole % Osada.SZER + 0.5f; u.y = pole / Osada.SZER + 0.5f } else u.sciezka = sc // pola nie da się osiągnąć: zwykłe stanie obok zasobu
+                } else if (!idzObok(u, bx, by, w, h)) idleNaCel(u)
+            }
         } else {
             val z = najblizszyZrzut(u)
             if (z == null) { idleNaCel(u); return }
