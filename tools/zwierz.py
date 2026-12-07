@@ -17,7 +17,7 @@ def deer(theta,anim,fr):
     HS=0.0060
     WK=anim=='walk'
     V=(_POS+_TG[0]).copy()
-    V[:,2]=np.where(V[:,2]<60,60+(V[:,2]-60)*0.8,V[:,2])
+    V[:,2]=np.where(V[:,2]<60,60+(V[:,2]-60)*0.7,V[:,2])
     idx0=int(np.argmax(V[:,1]))
     low=V[:,1]<96
     WKp=fr/8*2*math.pi
@@ -54,12 +54,12 @@ def deer(theta,anim,fr):
         for A,B in zip(pts[:-1],pts[1:]): prims.append(capsule(world(A[None])[0],world(B[None])[0],0.017,(214,196,160)))
         for t0,d in ((1,(0.12,sg*0.05,0.12)),(2,(0.1,sg*0.04,0.1))):
             S=pts[t0]; prims.append(capsule(world(S[None])[0],world((S+np.array(d))[None])[0],0.013,(214,196,160)))
-    prims.append(sphere(world(np.array([[0.02,0,0.7]]))[0],0.22,(176,130,84),sc=(1.95,0.82,0.78)))
-    prims.append(sphere(world(np.array([[0.02,0,0.62]]))[0],0.2,(205,176,140),sc=(1.8,0.7,0.5)))
+    prims.append(sphere(world(np.array([[0.02,0,0.7]]))[0],0.22,(176,130,84),sc=(1.75,0.82,0.78)))
+    prims.append(sphere(world(np.array([[0.02,0,0.62]]))[0],0.2,(205,176,140),sc=(1.6,0.7,0.5)))
     # nogi od nowa: pionowe, z krokiem
     yoff=0.0
     gp=anim=='graze'; g=(math.sin(fr/6*math.pi)**0.7) if gp else 0.0
-    for (zh,sd,gi) in ((0.29,-1,0),(0.29,1,1),(-0.29,-1,1),(-0.29,1,0)):
+    for (zh,sd,gi) in ((0.26,-1,0),(0.26,1,1),(-0.26,-1,1),(-0.26,1,0)):
         hip=np.array([zh,sd*0.085,0.585-0.03*g*(zh>0)]); L1=0.29; L2=0.30
         a1=b1=0.0
         if anim=='walk':
