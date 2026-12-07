@@ -861,6 +861,7 @@ class OsadaView(c: Context) : View(c) {
                     else if (u.rozkaz == 2 && praca) when (u.typZ) {
                         "drewno" -> "chop"
                         "kamien", "zloto" -> "mine"
+                        "ryby" -> "idle" // ryby: wędka rysowana w kodzie
                         "jedzenie" -> "idle" // jagody: własna animacja (schylanie, sięganie po krzak); sprite „gather_berry” wyglądał jak klęczenie z ręką w górze
                         "zwierzyna" -> if ((s.zasoby[u.cel]?.ile ?: 0f) < 146f) "gather_berry" else if ((SystemClock.uptimeMillis() + u.id * 211) % 4800 < 2400) "hunt" else "gather_berry"
                         else -> "gather_berry"
@@ -884,7 +885,7 @@ class OsadaView(c: Context) : View(c) {
         var gora = fy - 40 * z
         val budowa = praca && !rusza && u.rozkaz == 3
         val ogrod = praca && !rusza && u.rozkaz == 6
-        val zbieranie = praca && !rusza && mu != null && ((u.rozkaz == 2 && u.typZ == "jedzenie") || u.rozkaz == 3 || u.rozkaz == 6)
+        val zbieranie = praca && !rusza && mu != null && ((u.rozkaz == 2 && (u.typZ == "jedzenie" || u.typZ == "ryby")) || u.rozkaz == 3 || u.rozkaz == 6)
         val tsx = sxw(tgx, tgy); val tsy = syw(tgx, tgy)
         val strona = if (tsx >= fx) 1f else -1f
         val czas = SystemClock.uptimeMillis()
@@ -896,7 +897,7 @@ class OsadaView(c: Context) : View(c) {
                 // własna animacja: przysiad i schylenie (nogi ściśnięte, tułów obracany w biodrach), podniesienie, pauza
                 val ph = ((czas + u.id * 211) % 1200) / 1200f
                 val lowy = u.typZ == "zwierzyna" && !budowa && !ogrod && (czas + u.id * 211) % 3200 < 1500
-                val b = if (lowy) 0f else if (budowa) 0.75f else if (ogrod) 0.5f else (when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }) * (if (u.typZ == "jedzenie") 0.45f else 1f)
+                val b = if (lowy) 0f else if (budowa) 0.75f else if (ogrod) 0.5f else if (u.typZ == "ryby") 0.18f else (when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }) * (if (u.typZ == "jedzenie") 0.45f else 1f)
                 val k = z * skala; val lewo = fx - mu.ax * k
                 val knee = 53f; val hip = 44f
                 // kierunek schylania = w strone celu: bok ekranu -> obrot, do/od widza -> przysiad (kolana do przodu)
@@ -939,6 +940,25 @@ class OsadaView(c: Context) : View(c) {
                     p.strokeWidth = 3.2f * k; p.color = Color.rgb(226, 178, 140); cv.drawLine(sx, sy, hx, hy, p)
                     p.strokeWidth = 3.0f * k; cv.drawLine(fx - strona * 3 * k, uy - 30 * k, fx + strona * 12 * k, uy - 24 * k, p)
                     p.strokeCap = Paint.Cap.BUTT
+                } else if (u.typZ == "ryby" && u.rozkaz == 2) {
+                    // wędkarz: stoi na brzegu, lekko pochylony, wędka nad wodą ze spławikiem; co kilka sekund szarpnięcie
+                    val ra = Math.toRadians(a3.toDouble())
+                    val sx = hx2 + 14 * k * Math.sin(ra).toFloat(); val sy = uy + (hy2 - 14 * k * Math.cos(ra).toFloat() - uy) * sq
+                    val dl = Math.max(1f, Math.hypot((tsx - fx).toDouble(), (tsy - fy).toDouble()).toFloat())
+                    val ux = (tsx - fx) / dl; val uy2 = (tsy - fy) / dl
+                    val cykl = ((czas + u.id * 311) % 5200) / 5200f
+                    val szarp = if (cykl in 0.82f..0.92f) 1f else 0f
+                    val hx0 = sx + ux * 9 * k; val hy0 = sy + uy2 * 4.5f * k + 3 * k
+                    val tx = hx0 + ux * 22 * k; val ty = hy0 + uy2 * 11 * k - (20 - 8 * szarp) * k
+                    val wx = tsx - ux * 4 * z; val wy = tsy + 2 * z + Math.sin(czas / 420.0 + u.id).toFloat() * 1.2f * z
+                    p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+                    p.strokeWidth = 1.8f * k; p.color = Color.rgb(120, 82, 44); cv.drawLine(hx0 - ux * 5 * k, hy0 - uy2 * 2.5f * k + 2 * k, tx, ty, p)
+                    p.strokeWidth = 3.2f * k; p.color = Color.rgb(236, 238, 242); cv.drawLine(sx, sy, hx0, hy0, p)
+                    p.strokeWidth = 0.9f * k; p.color = Color.argb(200, 235, 235, 235); cv.drawLine(tx, ty, wx, wy, p)
+                    p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT
+                    p.color = Color.rgb(226, 178, 140); cv.drawCircle(hx0, hy0, 1.9f * k, p)
+                    p.color = Color.rgb(225, 45, 45); cv.drawCircle(wx, wy, 2.2f * k, p)
+                    p.color = Color.WHITE; cv.drawCircle(wx, wy - 1.8f * k, 1.4f * k, p)
                 } else if (ogrod) {
                     // ogrodnik: schylony, obiema rękami motyka, rąbie ziemię; słomkowy kapelusz
                     val ra = Math.toRadians(a3.toDouble())
