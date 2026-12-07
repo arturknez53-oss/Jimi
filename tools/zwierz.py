@@ -18,30 +18,8 @@ def deer(theta,anim,fr):
     WK=anim=='walk'
     V=(_POS+_TG[0]).copy()
     idx0=int(np.argmax(V[:,1]))
-    # wyprostuj nogi pod tulowiem (poza galopu -> stoi)
-    low=V[:,1]<110
-    for grp in (V[:,2]>ZC, V[:,2]<=ZC):
-        sel=low&grp
-        top=sel&(V[:,1]>85)
-        anc=V[top,2].mean() if top.any() else V[sel,2].mean()
-        s=(0.08+0.92*smooth((V[sel,1]-5)/95.0)) if not WK else (0.08+0.92*smooth((V[sel,1]-5)/95.0))
-        V[sel,2]=anc+(V[sel,2]-anc)*s
-        # nogi stoja szerzej niz zlozone w galopie: lekko rozsun w osi x
-    V[low,0]*=1.0
-    if WK:
-        ph0=fr/8*2*math.pi
-        for gi,grp in enumerate((V[:,2]>ZC, V[:,2]<=ZC)):
-            for sd in (0,1):
-                sel=low&grp&((V[:,0]>np.median(V[low&grp,0]))==bool(sd))
-                if not sel.any(): continue
-                ph=ph0+(0 if gi==sd else math.pi)
-                pz_=V[sel,2].mean(); py_=100.0
-                w=smooth((py_-V[sel,1])/70.0)
-                a=0.62*math.sin(ph)*w
-                lift=34.0*max(0.0,math.cos(ph))*smooth((py_-V[sel,1])/50.0)
-                dz_=V[sel,2]-pz_; dy_=V[sel,1]-py_
-                V[sel,2]=pz_+dz_*np.cos(a)+dy_*np.sin(a)
-                V[sel,1]=py_-dz_*np.sin(a)+dy_*np.cos(a)+lift
+    low=V[:,1]<96
+    WKp=fr/8*2*math.pi
     nod={'idle':0.06*math.sin(fr/4*2*math.pi),'graze':0.0,'die':0.0,'walk':0.0}[anim]
     if anim=='graze':
         p=fr/6; a=1.15*(math.sin(p*math.pi)**0.7)
@@ -53,7 +31,8 @@ def deer(theta,anim,fr):
     V[:,2]=nz; V[:,1]=ny
     V[:,1]-=V[:,1][V[:,1]<60].min()
     loc=np.stack([(V[:,2]-ZC)*HS,V[:,0]*HS,V[:,1]*HS],1)
-    tri=loc[_IDX]; e1=tri[:,1]-tri[:,0]; e2=tri[:,2]-tri[:,0]
+    keep=(V[_IDX,1]>=96).all(1)
+    tri=loc[_IDX[keep]]; e1=tri[:,1]-tri[:,0]; e2=tri[:,2]-tri[:,0]
     nn=np.cross(e1,e2); ar=np.linalg.norm(nn,axis=1)/2; nn=nn/np.maximum(np.linalg.norm(nn,axis=1),1e-9)[:,None]
     cen=tri.mean(1); ref=np.stack([np.zeros(len(cen)),np.zeros(len(cen)),np.clip(cen[:,2],0.15,0.7)],1)
     nn[((nn*(cen-ref)).sum(1)<0)]*=-1
@@ -74,6 +53,24 @@ def deer(theta,anim,fr):
         for A,B in zip(pts[:-1],pts[1:]): prims.append(capsule(world(A[None])[0],world(B[None])[0],0.017,(214,196,160)))
         for t0,d in ((1,(0.12,sg*0.05,0.12)),(2,(0.1,sg*0.04,0.1))):
             S=pts[t0]; prims.append(capsule(world(S[None])[0],world((S+np.array(d))[None])[0],0.013,(214,196,160)))
+    prims.append(sphere(world(np.array([[0.02,0,0.7]]))[0],0.22,(176,130,84),sc=(2.3,0.82,0.78)))
+    prims.append(sphere(world(np.array([[0.02,0,0.62]]))[0],0.2,(205,176,140),sc=(2.1,0.7,0.5)))
+    # nogi od nowa: pionowe, z krokiem
+    yoff=0.0
+    gp=anim=='graze'; g=(math.sin(fr/6*math.pi)**0.7) if gp else 0.0
+    for (zh,sd,gi) in ((0.42,-1,0),(0.42,1,1),(-0.42,-1,1),(-0.42,1,0)):
+        hip=np.array([zh,sd*0.085,0.585-0.03*g*(zh>0)]); L1=0.29; L2=0.30
+        a1=b1=0.0
+        if anim=='walk':
+            ph=WKp+(0 if gi==0 else math.pi); a1=0.42*math.sin(ph); b1=a1-0.55*max(0.0,math.cos(ph))
+        if gp and zh>0: a1=0.0; b1=-0.0
+        k=hip+np.array([math.sin(a1)*L1,0,-math.cos(a1)*L1]); ft=k+np.array([math.sin(b1)*L2,0,-math.cos(b1)*L2])
+        if gp and zh>0: ft=k+np.array([-0.05*g,0,-L2*(1-0.28*g)]); k=k+np.array([0.04*g,0,-0.06*g])
+        sh=np.array([0.0,0.0,0.0])
+        W_=lambda v: world(v[None])[0]
+        prims.append(capsule(W_(hip),W_(k),0.042,(150,105,66))); prims.append(capsule(W_(k),W_(ft),0.03,(110,78,50)))
+        prims.append(sphere(W_(ft),0.036,(40,32,30),sc=(1,1,0.8)))
+        prims.append(sphere(W_(hip),0.075,(150,105,66)))
     return cat(prims)
 def sheep(theta,anim,fr):
     f,r,Z=vecs(theta); W.setframe(theta)
