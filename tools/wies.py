@@ -79,7 +79,12 @@ def hand_tool(c,G,d,back,front,head):
         perp=np.cross(r,d); perp=perp/np.linalg.norm(perp)
         pr.append(capsule(b-perp*0.1+d*0.0,b+perp*0.1,0.03,STEEL)); pr.append(capsule(b+perp*0.1,b+perp*0.14,0.012,(235,238,245)))
     elif head=='pick':
-        pr.append(capsule(b-r*0.28+d*0.0,b+r*0.28,0.024,(90,92,100)))
+        perp=np.cross(r,d); perp=perp/np.linalg.norm(perp)       # głowica kilofa leży w płaszczyźnie zamachu, końce zakrzywione w dół
+        st=(96,98,108)
+        for sg in (-1,1):
+            m1=b+perp*sg*0.11-d*0.025; t1=b+perp*sg*0.26-d*0.1
+            pr.append(capsule(b,m1,0.03,st)); pr.append(capsule(m1,t1,0.02,st)); pr.append(capsule(t1,t1+perp*sg*0.045-d*0.035,0.009,(215,218,226)))
+        pr.append(sphere(b,0.048,(70,72,80)))
     elif head=='hammer':
         pr.append(capsule(b-r*0.08,b+r*0.08,0.05,(90,92,100)))
     return pr
