@@ -53,7 +53,7 @@ class PrzepisyActivity : Activity() {
     }
 
     private fun wczytaj() {
-        for (plik in listOf("polska.txt", "swiat.txt")) {
+        for (plik in listOf("polska.txt", "polska2.txt", "swiat.txt", "swiat2.txt", "swiat3.txt", "polska3.txt")) {
             var cur: Przepis? = null
             try {
                 assets.open("przepisy/$plik").bufferedReader().useLines { ls ->
@@ -153,5 +153,6 @@ class PrzepisyActivity : Activity() {
         tekst("Przygotowanie", 18f, Color.rgb(240, 200, 90), true)
         p.kroki.forEachIndexed { i, k -> tekst("${i + 1}. $k") }
         if (p.wskazowka.isNotEmpty()) { tekst("Wskazówka", 16f, Color.rgb(240, 200, 90), true); tekst(p.wskazowka) }
+        przycisk("←  Wróć do listy") { onBackPressed() }
     }
 }
