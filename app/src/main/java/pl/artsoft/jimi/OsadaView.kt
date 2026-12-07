@@ -889,6 +889,12 @@ class OsadaView(c: Context) : View(c) {
         val tsx = sxw(tgx, tgy); val tsy = syw(tgx, tgy)
         val strona = if (tsx >= fx) 1f else -1f
         val czas = SystemClock.uptimeMillis()
+        // ładunek (kosz, drewno…) niesiony z przodu, na wysokości brzucha; gdy idzie tyłem do widza, rysujemy go PRZED postacią, żeby ciało go częściowo zasłaniało
+        val niesie = u.ile > 0f && !wojsko && rusza
+        val tzNiesie = if (u.nosi == "jedzenie") u.typZ else u.nosi
+        val katN = Math.toRadians(kd * 45.0)
+        val nxN = fx + Math.cos(katN).toFloat() * 7 * z; val nyN = fy - 21 * z + Math.sin(katN).toFloat() * 3 * z
+        if (niesie && kd in 5..7) noszony(cv, tzNiesie, nxN, nyN, z)
         if (mu != null && bm != null) {
             src.set(f * mu.f, 0, (f + 1) * mu.f, mu.f)
             val l = fx - mu.ax * z * skala; val t = uy - mu.ay * z * skala
@@ -1006,7 +1012,7 @@ class OsadaView(c: Context) : View(c) {
             p.style = Paint.Style.FILL; p.color = if (u.dr == 0) Color.rgb(50, 115, 235) else Color.rgb(225, 65, 60); cv.drawCircle(fx, fy - 12 * z, 10 * z, p)
         }
         if (praca && !rusza && !wojsko) { efektPracy(cv, u, fx, fy, tsx, tsy, strona, czas); if (fx > 0f && fx < width && fy > 0f && fy < height) graPracy(u) }
-        if (u.ile > 0f && !wojsko && rusza) { val kat = Math.toRadians(kd * 45.0); val nx = fx + Math.cos(kat).toFloat() * 9 * z; val ny = fy - 17 * z + Math.sin(kat).toFloat() * 4.5f * z; val tz = if (u.nosi == "jedzenie") u.typZ else u.nosi; noszony(cv, tz, nx, ny, z) }
+        if (niesie && kd !in 5..7) noszony(cv, tzNiesie, nxN, nyN, z) // idzie bokiem albo do widza: ładunek przed nim, na wierzchu
         if (false) { val tz = if (u.nosi == "jedzenie") u.typZ else u.nosi; if (tz == "zwierzyna") noszony(cv, tz, fx + 10 * z, gora + 40 * z, z) else if (tz == "ryby" || tz == "jedzenie" || tz == "zloto") noszony(cv, tz, fx + 12 * z, gora + 41 * z, z) else noszony(cv, tz, fx + 9 * z, gora + 21 * z, z) }
         val hpm = s.st(u.dr, u.typ, "hp")
         if (u.hp < hpm || ids.contains(u.id)) pasek(cv, fx - 14 * z, gora - 2 * z, 28 * z, u.hp / hpm)
