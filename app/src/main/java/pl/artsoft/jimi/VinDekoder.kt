@@ -24,6 +24,10 @@ object VinDekoder {
         "JMB" to "Mitsubishi", "JF1" to "Subaru", "KMH" to "Hyundai", "KNA" to "Kia", "KND" to "Kia (SUV)", "TMA" to "Hyundai (Czechy)",
         "U5Y" to "Kia (Słowacja)", "NLH" to "Hyundai (Turcja)", "UU1" to "Dacia", "VF6" to "Renault Trucks", "YV1" to "Volvo",
         "1G1" to "Chevrolet", "1FA" to "Ford (USA)", "2HM" to "Hyundai (Kanada)", "3VW" to "Volkswagen (Meksyk)", "SUP" to "FSO / Daewoo (Polska)",
+        "LFV" to "Volkswagen (FAW, Chiny)", "LSV" to "Volkswagen (SAIC, Chiny)", "TMP" to "Škoda (Czechy)", "WA1" to "Audi (SUV, Q)",
+        "WAC" to "Audi (quattro GmbH)", "WU1" to "Audi (SUV, Q)", "WUA" to "Audi (quattro GmbH)", "WVG" to "Volkswagen (SUV: Tiguan, Touareg)",
+        "XW8" to "Volkswagen (Rosja)", "Y6U" to "Škoda (Ukraina)", "YBW" to "Volkswagen (Ukraina)", "9BW" to "Volkswagen (Brazylia)",
+        "KM8" to "Hyundai (SUV)", "LBE" to "Hyundai (Chiny)", "MAL" to "Hyundai (Indie)", "TMC" to "Hyundai (Czechy)",
         "SUL" to "FSC Lublin", "SXM" to "Fiat Auto Poland", "TW1" to "Toyota (Czechy)", "TK9" to "Kia (Czechy)"
     )
 

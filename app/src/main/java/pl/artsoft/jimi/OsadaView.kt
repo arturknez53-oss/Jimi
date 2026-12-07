@@ -856,11 +856,13 @@ class OsadaView(c: Context) : View(c) {
         val mu = spr.jed[baza]
         if (mu != null) {
             if (!wojsko) {
-                anim = if (rusza) (if (u.ile > 0f) "walk_berry" else "walk")
+                anim = if (rusza) "walk" // niesienie: zwykły chód + ładunek rysowany w kodzie (sprite „walk_berry” machał rękami)
                     else if (u.rozkaz == 6) "farm" else if (u.rozkaz == 3) "build"
                     else if (u.rozkaz == 2 && praca) when (u.typZ) {
                         "drewno" -> "chop"
                         "kamien", "zloto" -> "mine"
+                        "ryby" -> "fish"
+                        "jedzenie" -> "gather_berry"
                         "zwierzyna" -> if ((s.zasoby[u.cel]?.ile ?: 0f) < 146f) "gather_berry" else if ((SystemClock.uptimeMillis() + u.id * 211) % 4800 < 2400) "hunt" else "gather_berry"
                         else -> "gather_berry"
                     } else "idle"
@@ -883,10 +885,16 @@ class OsadaView(c: Context) : View(c) {
         var gora = fy - 40 * z
         val budowa = praca && !rusza && u.rozkaz == 3
         val ogrod = praca && !rusza && u.rozkaz == 6
-        val zbieranie = false
+        val zbieranie = false && praca && !rusza && mu != null && ((u.rozkaz == 2 && (u.typZ == "jedzenie" || u.typZ == "ryby")) || u.rozkaz == 3 || u.rozkaz == 6)
         val tsx = sxw(tgx, tgy); val tsy = syw(tgx, tgy)
         val strona = if (tsx >= fx) 1f else -1f
         val czas = SystemClock.uptimeMillis()
+        // ładunek (kosz, drewno…) niesiony z przodu, na wysokości brzucha; gdy idzie tyłem do widza, rysujemy go PRZED postacią, żeby ciało go częściowo zasłaniało
+        val niesie = u.ile > 0f && !wojsko && rusza
+        val tzNiesie = if (u.nosi == "jedzenie") u.typZ else u.nosi
+        val katN = Math.toRadians(kd * 45.0)
+        val nxN = fx + Math.cos(katN).toFloat() * 7 * z; val nyN = fy - 21 * z + Math.sin(katN).toFloat() * 3 * z
+        if (niesie && kd in 5..7) noszony(cv, tzNiesie, nxN, nyN, z)
         if (mu != null && bm != null) {
             src.set(f * mu.f, 0, (f + 1) * mu.f, mu.f)
             val l = fx - mu.ax * z * skala; val t = uy - mu.ay * z * skala
@@ -895,7 +903,7 @@ class OsadaView(c: Context) : View(c) {
                 // własna animacja: przysiad i schylenie (nogi ściśnięte, tułów obracany w biodrach), podniesienie, pauza
                 val ph = ((czas + u.id * 211) % 1200) / 1200f
                 val lowy = u.typZ == "zwierzyna" && !budowa && !ogrod && (czas + u.id * 211) % 3200 < 1500
-                val b = if (lowy) 0f else if (budowa) 0.75f else if (ogrod) 0.5f else when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }
+                val b = if (lowy) 0f else if (budowa) 0.75f else if (ogrod) 0.5f else if (u.typZ == "ryby") 0.18f else (when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }) * (if (u.typZ == "jedzenie") 0.45f else 1f)
                 val k = z * skala; val lewo = fx - mu.ax * k
                 val knee = 53f; val hip = 44f
                 // kierunek schylania = w strone celu: bok ekranu -> obrot, do/od widza -> przysiad (kolana do przodu)
@@ -907,6 +915,20 @@ class OsadaView(c: Context) : View(c) {
                 val kx = fx + ls * Math.sin(a1.toDouble()).toFloat(); val ky = uy - ls * Math.cos(a1.toDouble()).toFloat()
                 val hx2 = kx + lt * Math.sin(a2.toDouble()).toFloat(); val hy2 = ky - lt * Math.cos(a2.toDouble()).toFloat()
                 cienOwal(cv, fx + 5 * z, fy, 14 * z, 5 * z, 60)
+                // ręka sięgająca po krzak rysowana POD ciałem: jak druga ręka zza tułowia, nie dubluje ręki ze sprite'a
+                if (!lowy && !ogrod && !budowa && !(u.typZ == "ryby" && u.rozkaz == 2) && b > 0.05f) {
+                    val ra = Math.toRadians(a3.toDouble())
+                    val sx = hx2 + 15 * k * Math.sin(ra).toFloat(); val sy = uy + (hy2 + 0f - 15 * k * Math.cos(ra).toFloat() - uy) * sq
+                    var ex = fx + (tsx - fx) * 0.5f; var ey = fy + (tsy - fy) * 0.5f + 1 * z - (if (u.typZ == "jedzenie") 16 * z else 0f) // jagody rosną na wysokości piersi
+                    val dl = Math.hypot((ex - sx).toDouble(), (ey - sy).toDouble()).toFloat(); val maks = 21 * k
+                    if (dl > maks) { ex = sx + (ex - sx) * maks / dl; ey = sy + (ey - sy) * maks / dl }
+                    val mx = (sx + ex) / 2f - strona * 2 * k * b; val my = (sy + ey) / 2f
+                    p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+                    p.strokeWidth = 3.4f * k; p.color = Color.rgb(236, 238, 242); cv.drawLine(sx, sy, mx, my, p)
+                    p.strokeWidth = 2.6f * k; p.color = Color.rgb(226, 178, 140); cv.drawLine(mx, my, ex, ey, p)
+                    p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT; p.color = Color.rgb(226, 178, 140); cv.drawCircle(ex, ey, 1.9f * k, p)
+                    if (b > 0.9f && u.typZ == "jedzenie") { p.color = Color.rgb(214, 36, 70); cv.drawCircle(ex, ey, 1.4f * k, p) }
+                }
                 cv.save(); cv.scale(1f, sq, fx, uy)
                 val x0 = f * mu.f; val sz = 50
                 // goleń: obrót w kostce
@@ -938,6 +960,25 @@ class OsadaView(c: Context) : View(c) {
                     p.strokeWidth = 3.2f * k; p.color = Color.rgb(226, 178, 140); cv.drawLine(sx, sy, hx, hy, p)
                     p.strokeWidth = 3.0f * k; cv.drawLine(fx - strona * 3 * k, uy - 30 * k, fx + strona * 12 * k, uy - 24 * k, p)
                     p.strokeCap = Paint.Cap.BUTT
+                } else if (u.typZ == "ryby" && u.rozkaz == 2) {
+                    // wędkarz: stoi na brzegu, lekko pochylony, wędka nad wodą ze spławikiem; co kilka sekund szarpnięcie
+                    val ra = Math.toRadians(a3.toDouble())
+                    val sx = hx2 + 14 * k * Math.sin(ra).toFloat(); val sy = uy + (hy2 - 14 * k * Math.cos(ra).toFloat() - uy) * sq
+                    val dl = Math.max(1f, Math.hypot((tsx - fx).toDouble(), (tsy - fy).toDouble()).toFloat())
+                    val ux = (tsx - fx) / dl; val uy2 = (tsy - fy) / dl
+                    val cykl = ((czas + u.id * 311) % 5200) / 5200f
+                    val szarp = if (cykl in 0.82f..0.92f) 1f else 0f
+                    val hx0 = sx + ux * 9 * k; val hy0 = sy + uy2 * 4.5f * k + 3 * k
+                    val tx = hx0 + ux * 22 * k; val ty = hy0 + uy2 * 11 * k - (20 - 8 * szarp) * k
+                    val wx = tsx - ux * 4 * z; val wy = tsy + 2 * z + Math.sin(czas / 420.0 + u.id).toFloat() * 1.2f * z
+                    p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+                    p.strokeWidth = 1.8f * k; p.color = Color.rgb(120, 82, 44); cv.drawLine(hx0 - ux * 5 * k, hy0 - uy2 * 2.5f * k + 2 * k, tx, ty, p)
+                    p.strokeWidth = 3.2f * k; p.color = Color.rgb(236, 238, 242); cv.drawLine(sx, sy, hx0, hy0, p)
+                    p.strokeWidth = 0.9f * k; p.color = Color.argb(200, 235, 235, 235); cv.drawLine(tx, ty, wx, wy, p)
+                    p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT
+                    p.color = Color.rgb(226, 178, 140); cv.drawCircle(hx0, hy0, 1.9f * k, p)
+                    p.color = Color.rgb(225, 45, 45); cv.drawCircle(wx, wy, 2.2f * k, p)
+                    p.color = Color.WHITE; cv.drawCircle(wx, wy - 1.8f * k, 1.4f * k, p)
                 } else if (ogrod) {
                     // ogrodnik: schylony, obiema rękami motyka, rąbie ziemię; słomkowy kapelusz
                     val ra = Math.toRadians(a3.toDouble())
@@ -966,18 +1007,6 @@ class OsadaView(c: Context) : View(c) {
                     p.style = Paint.Style.FILL; p.color = Color.rgb(90, 92, 98)
                     cv.drawRect(ex + strona * 5 * k - 3 * k, ey - 8 * k * (0.4f + 0.6f * sw) - 2 * k, ex + strona * 5 * k + 3 * k, ey - 8 * k * (0.4f + 0.6f * sw) + 1.5f * k, p)
                     p.strokeCap = Paint.Cap.BUTT
-                } else if (b > 0.05f) {
-                    val ra = Math.toRadians(a3.toDouble())
-                    val sx = hx2 + 15 * k * Math.sin(ra).toFloat(); val sy = uy + (hy2 + 0f - 15 * k * Math.cos(ra).toFloat() - uy) * sq
-                    var ex = fx + (tsx - fx) * 0.5f; var ey = fy + (tsy - fy) * 0.5f + 1 * z
-                    val dl = Math.hypot((ex - sx).toDouble(), (ey - sy).toDouble()).toFloat(); val maks = 21 * k
-                    if (dl > maks) { ex = sx + (ex - sx) * maks / dl; ey = sy + (ey - sy) * maks / dl }
-                    val mx = (sx + ex) / 2f - strona * 2 * k * b; val my = (sy + ey) / 2f
-                    p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
-                    p.strokeWidth = 3.4f * k; p.color = Color.rgb(236, 238, 242); cv.drawLine(sx, sy, mx, my, p)
-                    p.strokeWidth = 2.6f * k; p.color = Color.rgb(226, 178, 140); cv.drawLine(mx, my, ex, ey, p)
-                    p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT; p.color = Color.rgb(226, 178, 140); cv.drawCircle(ex, ey, 1.9f * k, p)
-                    if (b > 0.9f && u.typZ == "jedzenie") { p.color = Color.rgb(214, 36, 70); cv.drawCircle(ex, ey, 1.4f * k, p) }
                 }
             } else cv.drawBitmap(bm, src, rr, pb)
             gora = uy - (mu.ay - 22) * z * skala
@@ -985,7 +1014,8 @@ class OsadaView(c: Context) : View(c) {
             p.style = Paint.Style.FILL; p.color = if (u.dr == 0) Color.rgb(50, 115, 235) else Color.rgb(225, 65, 60); cv.drawCircle(fx, fy - 12 * z, 10 * z, p)
         }
         if (praca && !rusza && !wojsko) { efektPracy(cv, u, fx, fy, tsx, tsy, strona, czas); if (fx > 0f && fx < width && fy > 0f && fy < height) graPracy(u) }
-        if (false && u.ile > 0f) { val tz = if (u.nosi == "jedzenie") u.typZ else u.nosi; if (tz == "zwierzyna") noszony(cv, tz, fx + 10 * z, gora + 40 * z, z) else if (tz == "ryby" || tz == "jedzenie" || tz == "zloto") noszony(cv, tz, fx + 12 * z, gora + 41 * z, z) else noszony(cv, tz, fx + 9 * z, gora + 21 * z, z) }
+        if (niesie && kd !in 5..7) noszony(cv, tzNiesie, nxN, nyN, z) // idzie bokiem albo do widza: ładunek przed nim, na wierzchu
+        if (false) { val tz = if (u.nosi == "jedzenie") u.typZ else u.nosi; if (tz == "zwierzyna") noszony(cv, tz, fx + 10 * z, gora + 40 * z, z) else if (tz == "ryby" || tz == "jedzenie" || tz == "zloto") noszony(cv, tz, fx + 12 * z, gora + 41 * z, z) else noszony(cv, tz, fx + 9 * z, gora + 21 * z, z) }
         val hpm = s.st(u.dr, u.typ, "hp")
         if (u.hp < hpm || ids.contains(u.id)) pasek(cv, fx - 14 * z, gora - 2 * z, 28 * z, u.hp / hpm)
         hitU.add(HU(u.id, RectF(fx - 15 * z, fy - 46 * z, fx + 15 * z, fy + 8 * z), u.dr))

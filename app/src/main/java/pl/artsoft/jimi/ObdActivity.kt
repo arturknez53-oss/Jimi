@@ -83,6 +83,11 @@ class ObdActivity : Activity() {
     @Volatile private var odswiezaj = false
     private val zadanieBt = 61
     private val kartyWidoki = LinkedHashMap<String, TextView>()
+    private var profil = ObdProfil.SUZUKI
+    private lateinit var rzadKart: LinearLayout
+    private lateinit var podtytul: TextView
+    private var wynikCan: LinearLayout? = null
+    @Volatile private var skan = false
 
     private fun dp(x: Int): Int = (x * resources.displayMetrics.density).toInt()
 
@@ -143,6 +148,7 @@ class ObdActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        profil = ObdProfil.wybrany(this)
         val korzen = LinearLayout(this)
         korzen.orientation = LinearLayout.VERTICAL
         korzen.setBackgroundColor(Color.parseColor("#121418"))
@@ -182,11 +188,10 @@ class ObdActivity : Activity() {
             }
         }
         menuPozycja("Pojazd", { m ->
-            m.menu.add(0, 1, 0, "✓ Suzuki Grand Vitara II (2005–2015)")
-            m.menu.add(0, 2, 1, "Ogólny OBD-II (w przygotowaniu)").isEnabled = false
-            m.menu.add(0, 3, 2, "Grupa VW (w przygotowaniu)").isEnabled = false
-            m.menu.add(0, 4, 3, "Hyundai (w przygotowaniu)").isEnabled = false
-        }) { }
+            for ((i, p) in ObdProfil.values().withIndex()) {
+                m.menu.add(0, i, i, (if (p == profil) "✓ " else "") + p.nazwa)
+            }
+        }) { id -> zmienProfil(ObdProfil.values()[id]) }
         menuPozycja("OBD-II", { m ->
             m.menu.add(0, 1, 0, "Konfiguracja")
             m.menu.add(0, 2, 1, "Połącz").isEnabled = !Obd.polaczony
@@ -200,7 +205,7 @@ class ObdActivity : Activity() {
                 1 -> {
                     val zapisany = Ustawienia.pobierz(this, "obd_adres")
                     AlertDialog.Builder(this).setTitle("Konfiguracja")
-                        .setMessage("Adapter: ELM327 przez Bluetooth\nZapisany adres: " + (if (zapisany.isEmpty()) "brak" else zapisany) + "\nProtokół: automatyczny (Suzuki: KWP 14230-4)\nTryb: tylko odczyt")
+                        .setMessage("Adapter: ELM327 przez Bluetooth\nZapisany adres: " + (if (zapisany.isEmpty()) "brak" else zapisany) + "\nPojazd: " + profil.nazwa + "\nProtokół: automatyczny (Suzuki: KWP 14230-4, VW i Hyundai: UDS po CAN)\nTryb: tylko odczyt")
                         .setPositiveButton("OK", null).show()
                 }
                 2, 4 -> polaczZapisany()
@@ -216,12 +221,12 @@ class ObdActivity : Activity() {
         }
         menuPozycja("Kody błędów", { m ->
             m.menu.add(0, 1, 0, "Odczytaj kody DTC").isEnabled = Obd.polaczony
-            m.menu.add(0, 2, 1, "Kasuj kody DTC").isEnabled = Obd.polaczony
+            m.menu.add(0, 2, 1, "Kasuj kody DTC").isEnabled = Obd.polaczony && profil.kasowanie
             m.menu.add(0, 3, 2, "Szukaj kodu")
         }) { id ->
             when (id) {
                 1 -> { pokazKarte("bledy"); odczytajBledy() }
-                2 -> potwierdzKasowanie()
+                2 -> if (profil.kasowanie) potwierdzKasowanie()
                 3 -> szukajKodu()
             }
         }
@@ -254,7 +259,7 @@ class ObdActivity : Activity() {
         }) { id ->
             if (id == 1) startActivity(android.content.Intent(this, KomendyActivity::class.java))
             else AlertDialog.Builder(this).setTitle("OBD w Jimim")
-                .setMessage("Diagnostyka Suzuki Grand Vitara II (2005–2015) przez adapter ELM327. Tylko odczyt, kasowanie błędów tylko z potwierdzeniem.\n\n© Artur Knez")
+                .setMessage("Diagnostyka przez adapter ELM327: Suzuki Grand Vitara II, ogólny OBD-II, Grupa VW (UDS) i Hyundai ix35. Tylko odczyt. Kasowanie błędów tylko w profilach Suzuki i Ogólny OBD-II, z potwierdzeniem.\n\nVW i Hyundai: identyfikatory CAN nie były jeszcze sprawdzone na prawdziwym aucie.\n\n© Artur Knez")
                 .setPositiveButton("OK", null).show()
         }
         pasekMenu.addView(rzadMenu)
@@ -282,7 +287,8 @@ class ObdActivity : Activity() {
         bt.setShadowLayer(6f, 0f, 0f, Color.BLACK)
         napisy.addView(bt)
         val bp = TextView(this)
-        bp.text = "Suzuki Grand Vitara II (2005–2015)"
+        podtytul = bp
+        bp.text = profil.podtytul
         bp.textSize = 12f
         bp.setTextColor(Color.WHITE)
         bp.setShadowLayer(6f, 0f, 0f, Color.BLACK)
@@ -297,25 +303,11 @@ class ObdActivity : Activity() {
         stan.setPadding(dp(12), dp(4), dp(12), dp(4))
         korzen.addView(stan)
 
-        val karty = listOf(
-            "status" to "Status", "testy" to "Testy", "czujniki" to "Czujniki", "bledy" to "Błędy (DTC)",
-            "licznik" to "Licznik", "abs" to "ABS/ESP", "4wd" to "4WD", "bcm" to "BCM", "hvac" to "Nawiew", "srs" to "SRS",
-            "wykres" to "Wykres"
-        )
         val pasekKart = android.widget.HorizontalScrollView(this)
         pasekKart.isHorizontalScrollBarEnabled = false
-        val rzadKart = LinearLayout(this)
+        rzadKart = LinearLayout(this)
         rzadKart.orientation = LinearLayout.HORIZONTAL
-        for ((id, nazwa) in karty) {
-            val b = TextView(this)
-            b.text = nazwa
-            b.textSize = 16f
-            b.setTextColor(Color.WHITE)
-            b.setPadding(dp(14), dp(10), dp(14), dp(10))
-            b.setOnClickListener { pokazKarte(id) }
-            kartyWidoki[id] = b
-            rzadKart.addView(b)
-        }
+        zbudujKarty()
         pasekKart.addView(rzadKart)
         val wierszKart = LinearLayout(this)
         wierszKart.orientation = LinearLayout.HORIZONTAL
@@ -344,6 +336,33 @@ class ObdActivity : Activity() {
 
         setContentView(korzen)
         odswiezStan()
+        pokazKarte("status")
+    }
+
+    private fun zbudujKarty() {
+        rzadKart.removeAllViews()
+        kartyWidoki.clear()
+        for ((id, nazwa) in profil.karty()) {
+            val b = TextView(this)
+            b.text = nazwa
+            b.textSize = 16f
+            b.setTextColor(Color.WHITE)
+            b.setPadding(dp(14), dp(10), dp(14), dp(10))
+            b.setOnClickListener { pokazKarte(id) }
+            kartyWidoki[id] = b
+            rzadKart.addView(b)
+        }
+    }
+
+    private fun zmienProfil(p: ObdProfil) {
+        if (p == profil) return
+        odswiezaj = false
+        zywo = false
+        skan = false
+        profil = p
+        ObdProfil.zapisz(this, p)
+        podtytul.text = p.podtytul
+        zbudujKarty()
         pokazKarte("status")
     }
 
@@ -652,8 +671,21 @@ class ObdActivity : Activity() {
         zywo = false
         wierszeModulu = emptyList()
         opisModulu = null
+        wynikCan = null
+        skan = false
         zawartosc.removeAllViews()
-        val modul = ObdKwp.moduly.firstOrNull { it.id == id && it.id != "silnik" }
+        val modulCan = ObdCan.modul(profil, id)
+        if (modulCan != null) {
+            odswiezaj = false
+            pokazModulCan(modulCan)
+            return
+        }
+        if (id == "adresy" || id == "hy_info") {
+            odswiezaj = false
+            pokazInformacje(id)
+            return
+        }
+        val modul = if (profil == ObdProfil.SUZUKI) ObdKwp.moduly.firstOrNull { it.id == id && it.id != "silnik" } else null
         if (modul != null) {
             odswiezaj = false
             pokazModul(modul)
@@ -674,7 +706,7 @@ class ObdActivity : Activity() {
                 zacznijOdswiezanie()
             }
             "bledy" -> {
-                zawartosc.addView(rzad(przycisk("Odczytaj błędy") { odczytajBledy() }.also { it.layoutParams = polowa() }, przycisk("Skasuj błędy…") { potwierdzKasowanie() }.also { it.layoutParams = polowa() }))
+                zawartosc.addView(przyciskiBledow())
             }
             "status" -> {
                 val m = LinkedHashMap<String, TextView>()
@@ -866,7 +898,7 @@ class ObdActivity : Activity() {
                         var tPaliwo = 0L
                         while (odswiezaj && Obd.polaczony && karta == "licznik") {
                             if (System.currentTimeMillis() - tPaliwo > 30_000) {
-                                val p = ObdKwp.paliwoProc() ?: Obd.bajty("2F")?.firstOrNull()?.let { it * 100 / 255 }
+                                val p = (if (profil.paliwoSuzuki) ObdKwp.paliwoProc() else null) ?: Obd.bajty("2F")?.firstOrNull()?.let { it * 100 / 255 }
                                 if (p != null) {
                                     proby.add(p)
                                     if (proby.size > 5) proby.removeAt(0)
@@ -891,7 +923,7 @@ class ObdActivity : Activity() {
                             if (maf != null) paliwoL += maf / 14.7 / 745.0 * dt
                             val chwilowe = if (maf != null && pr != null && pr > 3) maf / 14.7 / 745.0 * 3600.0 / pr * 100.0 else null
                             val srednie = if (dystansM > 500 && paliwoL > 0) paliwoL / (dystansM / 1000.0) * 100.0 else null
-                            val lit = paliwoProc?.let { it / 100.0 * 66.0 }
+                            val lit = if (profil.paliwoSuzuki) paliwoProc?.let { it / 100.0 * 66.0 } else null
                             val doZasiegu = if (dystansM > 20_000 && srednie != null) srednie else 9.0
                             val zasieg = lit?.let { Math.round(it / maxOf(doZasiegu, 3.0) * 100.0 / 10.0).toInt() * 10 }
                             cykl++
@@ -1081,11 +1113,122 @@ class ObdActivity : Activity() {
         }.start()
     }
 
+    // ---------- Grupa VW / Hyundai: moduły UDS (tylko odczyt) ----------
+
+    private fun pokazInformacje(id: String) {
+        zawartosc.addView(tekstWiersz(
+            if (id == "adresy") "Adresy modułów Grupy VW (tylko informacja, ogólna lista). Starsze auta VW (KWP1281) nie działają z ELM327; dla nich zostaje ogólny OBD-II."
+            else "Hyundai ix35: informacje o aucie i diagnostyce.", 15f, "#8A8F98"))
+        zawartosc.addView(wierszTabeli(if (id == "adresy") "Adres" else "Opis", if (id == "adresy") "Moduł" else "Wartość", 0, true, true).first)
+        val lista = if (id == "adresy") ObdCan.ADRESY_VAG else ObdCan.INFO_IX35
+        for ((i, p) in lista.withIndex()) zawartosc.addView(wierszTabeli(p.first, p.second, i + 1, false, true).first)
+    }
+
+    private fun pokazModulCan(m: ObdCan.Modul) {
+        val hy = profil == ObdProfil.HYUNDAI
+        val rz = LinearLayout(this)
+        rz.orientation = LinearLayout.HORIZONTAL
+        rz.isBaselineAligned = false
+        rz.addView(przycisk("Odczytaj (tylko odczyt)", kompakt = true) { odczytCan(m, hy) }, polowa())
+        if (hy) rz.addView(przycisk("Skanuj bloki", kompakt = true) { if (skan) skan = false else skanujCan(m) }, polowa())
+        zawartosc.addView(rz)
+        val pole = android.widget.EditText(this)
+        pole.hint = if (hy) "2101 albo F187" else "F187"
+        pole.setTextColor(Color.WHITE)
+        pole.setHintTextColor(Color.parseColor("#6E7480"))
+        pole.setText(if (hy) "2101" else "F187")
+        pole.filters = arrayOf(android.text.InputFilter.AllCaps(), android.text.InputFilter.LengthFilter(4))
+        val rz2 = LinearLayout(this)
+        rz2.orientation = LinearLayout.HORIZONTAL
+        rz2.gravity = Gravity.CENTER_VERTICAL
+        rz2.addView(pole, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        rz2.addView(przycisk("Czytaj", kompakt = true) { recznyCan(m, hy, pole.text.toString()) }, polowa())
+        zawartosc.addView(rz2)
+        val o = tekstWiersz(
+            if (Obd.polaczony) "Moduł " + m.nazwa + " (CAN 0x" + m.hex(m.zapytanie) + " → 0x" + m.hex(m.odpowiedz) + "). Włącz zapłon. Tylko odczyt."
+            else "Najpierw połącz z adapterem, potem kliknij „Odczytaj”.", 15f, "#8A8F98")
+        opisModulu = o
+        zawartosc.addView(o)
+        val w = LinearLayout(this)
+        w.orientation = LinearLayout.VERTICAL
+        wynikCan = w
+        zawartosc.addView(w)
+    }
+
+    private fun pokazWierszeCan(wiersze: List<Pair<String, String>>) {
+        val w = wynikCan ?: return
+        w.removeAllViews()
+        w.addView(wierszTabeli("Parametr", "Wartość", 0, true, true).first)
+        for ((i, p) in wiersze.withIndex()) w.addView(wierszTabeli(p.first, p.second, i + 1, false, true).first)
+    }
+
+    private fun sesjaCan(m: ObdCan.Modul, hy: Boolean, praca: () -> List<Pair<String, String>>) {
+        if (!Obd.polaczony) { opisModulu?.text = "Połącz się z adapterem."; return }
+        opisModulu?.text = "Czytam…"
+        Thread {
+            Thread.sleep(800)
+            var wiersze: List<Pair<String, String>> = emptyList()
+            var komunikat: String
+            try {
+                ObdCan.przygotuj(hy)
+                ObdCan.start(m)
+                wiersze = praca()
+                komunikat = "Odczytano."
+            } catch (e: Exception) {
+                komunikat = "Błąd komunikacji z modułem."
+            } finally {
+                ObdCan.koniec()
+            }
+            glowny.post {
+                opisModulu?.text = komunikat
+                pokazWierszeCan(wiersze)
+            }
+        }.start()
+    }
+
+    private fun odczytCan(m: ObdCan.Modul, hy: Boolean) {
+        val app = applicationContext
+        sesjaCan(m, hy) { ObdCan.odczyt(m, hy, app) }
+    }
+
+    private fun recznyCan(m: ObdCan.Modul, hy: Boolean, tekst: String) {
+        sesjaCan(m, hy) { ObdCan.reczne(tekst) }
+    }
+
+    private fun skanujCan(m: ObdCan.Modul) {
+        if (!Obd.polaczony) { opisModulu?.text = "Połącz się z adapterem."; return }
+        skan = true
+        val plik = java.io.File(katalogLogow(), "hyundai_" + m.id + "_" + znacznikCzasu() + ".txt")
+        opisModulu?.text = "Skanuję bloki… dotknij „Skanuj bloki”, żeby przerwać."
+        Thread {
+            Thread.sleep(800)
+            var komunikat: String
+            try {
+                ObdCan.przygotuj(true)
+                ObdCan.start(m)
+                val n = ObdCan.skanuj(plik, { i, razem -> if (i % 10 == 0) glowny.post { opisModulu?.text = "Skanuję: $i z $razem…" } }, { !skan || !Obd.polaczony })
+                komunikat = "Skan zakończony: odpowiedziało $n bloków. Plik: " + plik.name + " (Serwis → Logi, udostępnij)."
+            } catch (e: Exception) {
+                komunikat = "Błąd komunikacji z modułem."
+            } finally {
+                ObdCan.koniec()
+                skan = false
+            }
+            glowny.post { opisModulu?.text = komunikat }
+        }.start()
+    }
+
+    private fun przyciskiBledow(): View {
+        val odczyt = przycisk("Odczytaj błędy") { odczytajBledy() }.also { it.layoutParams = polowa() }
+        if (!profil.kasowanie) return polowaSama(odczyt)
+        return rzad(odczyt, przycisk("Skasuj błędy…") { potwierdzKasowanie() }.also { it.layoutParams = polowa() })
+    }
+
     private fun odczytajBledy() {
         odswiezaj = false
         val wyn = tekstWiersz("Czytam…")
         zawartosc.removeAllViews()
-        zawartosc.addView(rzad(przycisk("Odczytaj błędy") { odczytajBledy() }.also { it.layoutParams = polowa() }, przycisk("Skasuj błędy…") { potwierdzKasowanie() }.also { it.layoutParams = polowa() }))
+        zawartosc.addView(przyciskiBledow())
         zawartosc.addView(wyn)
         val app = applicationContext
         Thread {

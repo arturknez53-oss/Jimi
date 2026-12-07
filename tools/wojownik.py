@@ -174,7 +174,7 @@ def render(pts,shadow=True,lift=0.0):
     sx=(p[:,0]*PX*SS+AX*SS); sy=(AY*SS-(p[:,1]*math.sin(EL)+p[:,2]*math.cos(EL))*PX*SS)
     depth=p@CAM
     lam=np.clip(n@LIGHT,0,1); rim=np.clip(n@CAM,0,1)
-    sh=0.42+0.62*lam
+    sh=0.5+0.55*lam
     col=np.clip(c*sh[:,None],0,255)
     ix=np.round(sx).astype(int); iy=np.round(sy).astype(int)
     ok=(ix>=0)&(ix<W)&(iy>=0)&(iy<W); ix,iy,depth,col=ix[ok],iy[ok],depth[ok],col[ok]
