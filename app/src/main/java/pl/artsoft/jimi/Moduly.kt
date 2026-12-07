@@ -70,6 +70,7 @@ object Moduly {
         AngielskiModul,
         RozmowkiModul,
         BiblioteczkaModul,
+        PrzepisyModul,
         DaneModul,
         CzasModul,
         WalutaModul,

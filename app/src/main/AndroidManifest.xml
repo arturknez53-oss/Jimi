@@ -149,6 +149,10 @@
             android:name=".BiblioteczkaActivity"
             android:exported="false" />
         <activity
+            android:name=".PrzepisyActivity"
+            android:exported="false"
+            android:label="Jimi: przepisy" />
+        <activity
             android:name=".WifiActivity"
             android:exported="false"
             android:label="Jimi: sieci Wi-Fi" />
