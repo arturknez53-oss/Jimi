@@ -598,8 +598,15 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
             val bx = if (farma) fb!!.x else zr!!.x; val by = if (farma) fb!!.y else zr!!.y
             val w = if (farma) fb!!.w else 1; val h = if (farma) fb!!.h else 1
             val pole = if (!farma) poleZbierania(u, zr!!) else -1
-            val naPolu = if (pole >= 0) Math.hypot((u.x - (pole % Osada.SZER + 0.5f)).toDouble(), (u.y - (pole / Osada.SZER + 0.5f)).toDouble()) < 0.25 else Osada.odlProst(u.x, u.y, bx, by, w, h) <= 1.0f
-            if (naPolu) {
+            // pole zbierania to sąsiednia komórka; na miejscu podchodzimy jeszcze do ~połowy odległości do zasobu (stoi blisko drzewa, krzaka, wody)
+            val scx = if (pole >= 0) pole % Osada.SZER + 0.5f else 0f; val scy = if (pole >= 0) pole / Osada.SZER + 0.5f else 0f
+            val stx = if (pole >= 0) bx + 0.5f + (scx - bx - 0.5f) * 0.55f else 0f; val sty = if (pole >= 0) by + 0.5f + (scy - by - 0.5f) * 0.55f else 0f
+            val wKomorce = pole >= 0 && u.x.toInt() == pole % Osada.SZER && u.y.toInt() == pole / Osada.SZER
+            val dSt = if (pole >= 0) Math.hypot((u.x - stx).toDouble(), (u.y - sty).toDouble()).toFloat() else 0f
+            val naPolu = if (pole >= 0) wKomorce && dSt < 0.08f else Osada.odlProst(u.x, u.y, bx, by, w, h) <= 1.0f
+            if (pole >= 0 && wKomorce && dSt >= 0.08f) {
+                u.sciezka.clear(); val kr = Math.min(dSt, 0.05f); u.x += (stx - u.x) / dSt * kr; u.y += (sty - u.y) / dSt * kr
+            } else if (naPolu) {
                 u.sciezka.clear()
                 val rate = (if (farma) Osada.SZYB["farma"]!! else Osada.SZYB[zr!!.typ]!!) * Osada.DT * (mod[u.dr].zbior[if (farma) "farma" else Osada.nosiTyp(zr!!.typ)] ?: 1f) * (if (u.dr == 1) pp.premia else 1f)
                 val ile = if (farma) rate else Math.min(rate, zr!!.ile)
