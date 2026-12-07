@@ -896,7 +896,7 @@ class OsadaView(c: Context) : View(c) {
                 // własna animacja: przysiad i schylenie (nogi ściśnięte, tułów obracany w biodrach), podniesienie, pauza
                 val ph = ((czas + u.id * 211) % 1200) / 1200f
                 val lowy = u.typZ == "zwierzyna" && !budowa && !ogrod && (czas + u.id * 211) % 3200 < 1500
-                val b = if (lowy) 0f else if (budowa) 0.75f else if (ogrod) 0.5f else when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }
+                val b = if (lowy) 0f else if (budowa) 0.75f else if (ogrod) 0.5f else (when { ph < 0.35f -> Math.sin(ph / 0.35f * Math.PI / 2).toFloat(); ph < 0.55f -> 1f; ph < 0.9f -> Math.cos((ph - 0.55f) / 0.35f * Math.PI / 2).toFloat(); else -> 0f }) * (if (u.typZ == "jedzenie") 0.45f else 1f)
                 val k = z * skala; val lewo = fx - mu.ax * k
                 val knee = 53f; val hip = 44f
                 // kierunek schylania = w strone celu: bok ekranu -> obrot, do/od widza -> przysiad (kolana do przodu)
@@ -970,7 +970,7 @@ class OsadaView(c: Context) : View(c) {
                 } else if (b > 0.05f) {
                     val ra = Math.toRadians(a3.toDouble())
                     val sx = hx2 + 15 * k * Math.sin(ra).toFloat(); val sy = uy + (hy2 + 0f - 15 * k * Math.cos(ra).toFloat() - uy) * sq
-                    var ex = fx + (tsx - fx) * 0.5f; var ey = fy + (tsy - fy) * 0.5f + 1 * z
+                    var ex = fx + (tsx - fx) * 0.5f; var ey = fy + (tsy - fy) * 0.5f + 1 * z - (if (u.typZ == "jedzenie") 16 * z else 0f) // jagody rosną na wysokości piersi
                     val dl = Math.hypot((ex - sx).toDouble(), (ey - sy).toDouble()).toFloat(); val maks = 21 * k
                     if (dl > maks) { ex = sx + (ex - sx) * maks / dl; ey = sy + (ey - sy) * maks / dl }
                     val mx = (sx + ex) / 2f - strona * 2 * k * b; val my = (sy + ey) / 2f
