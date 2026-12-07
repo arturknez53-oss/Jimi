@@ -671,10 +671,12 @@ class OsadaView(c: Context) : View(c) {
                 val h0 = hasz(zz.x, zz.y); dekor(cv, if (h0 % 2 == 0) "p_krzak4" else "p_krzak5", cx, cy, 0.85f, 14f)
                 p.style = Paint.Style.FILL
                 val rs = java.util.Random(h0.toLong())
-                for (i in 0 until 14) { val ang = rs.nextFloat() * 6.283f; val rr0 = Math.sqrt(rs.nextFloat().toDouble()).toFloat(); val fx = cx + Math.cos(ang.toDouble()).toFloat() * 11f * rr0 * z; val fy = cy - 15f * z + Math.sin(ang.toDouble()).toFloat() * 8f * rr0 * z
-                    p.color = Color.rgb(184, 28, 40); cv.drawCircle(fx, fy, 1.6f * z, p); p.color = Color.argb(150, 255, 190, 170); cv.drawCircle(fx - 0.5f * z, fy - 0.5f * z, 0.5f * z, p) }
-                for (i in 0 until 7) { val ang = rs.nextFloat() * 6.283f; val d = 10f + rs.nextFloat() * 9f; val fx = cx + Math.cos(ang.toDouble()).toFloat() * d * z; val fy = cy + 1f * z + Math.sin(ang.toDouble()).toFloat() * d * 0.5f * z
-                    p.color = Color.rgb(160, 30, 36); cv.drawCircle(fx, fy, 1.5f * z, p) }
+                // jagody tylko na krzaku: kilka gron po 3-4 owoce na liściach, bez rozsypanych po trawie
+                for (gr in 0 until 5) { val ang = rs.nextFloat() * 6.283f; val rr0 = 0.25f + 0.6f * Math.sqrt(rs.nextFloat().toDouble()).toFloat()
+                    val gx = cx + Math.cos(ang.toDouble()).toFloat() * 10f * rr0 * z; val gy = cy - 14f * z + Math.sin(ang.toDouble()).toFloat() * 7f * rr0 * z
+                    for (j in 0 until 3 + rs.nextInt(2)) { val fx = gx + (rs.nextFloat() - 0.5f) * 3.6f * z; val fy = gy + (rs.nextFloat() - 0.5f) * 3.2f * z
+                        p.color = Color.rgb(150, 22, 34); cv.drawCircle(fx, fy, 1.25f * z, p); p.color = Color.rgb(205, 44, 56); cv.drawCircle(fx - 0.2f * z, fy - 0.2f * z, 0.85f * z, p)
+                        p.color = Color.argb(170, 255, 215, 205); cv.drawCircle(fx - 0.45f * z, fy - 0.45f * z, 0.3f * z, p) } }
             }
             "zwierzyna" -> {
                 val h = hasz(zz.x, zz.y); val baza = if (h % 5 < 3) "sarna" else "owca"
