@@ -851,7 +851,7 @@ class OsadaView(c: Context) : View(c) {
         }
         kier[u.id] = kd; ost[u.id] = floatArrayOf(u.x, u.y)
         val baza = if (!wojsko) "rolnik" else if (u.typ == "lucznik") "lucznik" else if (u.typ == "jezdziec") "jezdziec" else "wlocznik"
-        val rusza = u.sciezka.isNotEmpty() || (o != null && ((u.x - o[0]) * (u.x - o[0]) + (u.y - o[1]) * (u.y - o[1]) > 1e-5f))
+        val rusza = u.sciezka.isNotEmpty() || u.dosun || (o != null && ((u.x - o[0]) * (u.x - o[0]) + (u.y - o[1]) * (u.y - o[1]) > 1e-5f))
         var anim = "idle"; var f = 0
         val mu = spr.jed[baza]
         if (mu != null) {

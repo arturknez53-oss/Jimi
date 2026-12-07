@@ -27,7 +27,7 @@ class OJedn(val id: Int, val typ: String, val dr: Int, var x: Float, var y: Floa
     var sciezka = ArrayList<Int>()
     var odnow = 0
     var slot = -1           // pole, na którym stoi przy zbieraniu (przy zasobie, od strony widza)
-    var slotCel = 0         // zasób, dla którego wybrano pole
+    var slotCel = 0; var dosun = false         // zasób, dla którego wybrano pole
 }
 
 class OBud(val id: Int, val typ: String, val dr: Int, val x: Int, val y: Int, gotowy: Boolean) {
@@ -523,7 +523,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
         for (b in bud.values) kolo(b.dr, b.x + b.w / 2f, b.y + b.h / 2f, b.t.wzrok)
     }
 
-    private fun idleNaCel(u: OJedn) { u.rozkaz = 0; u.sciezka.clear(); u.faza = 0 }
+    private fun idleNaCel(u: OJedn) { u.dosun = false; u.rozkaz = 0; u.sciezka.clear(); u.faza = 0 }
 
     private fun ruch(u: OJedn) {
         if (u.sciezka.isEmpty()) return
@@ -605,9 +605,9 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
             val dSt = if (pole >= 0) Math.hypot((u.x - stx).toDouble(), (u.y - sty).toDouble()).toFloat() else 0f
             val naPolu = if (pole >= 0) wKomorce && dSt < 0.08f else Osada.odlProst(u.x, u.y, bx, by, w, h) <= 1.0f
             if (pole >= 0 && wKomorce && dSt >= 0.08f) {
-                u.sciezka.clear(); val kr = Math.min(dSt, 0.05f); u.x += (stx - u.x) / dSt * kr; u.y += (sty - u.y) / dSt * kr
+                u.sciezka.clear(); u.dosun = true; val kr = Math.min(dSt, Osada.JEDN[u.typ]!!.pred * Osada.DT); u.x += (stx - u.x) / dSt * kr; u.y += (sty - u.y) / dSt * kr
             } else if (naPolu) {
-                u.sciezka.clear()
+                u.sciezka.clear(); u.dosun = false
                 val rate = (if (farma) Osada.SZYB["farma"]!! else Osada.SZYB[zr!!.typ]!!) * Osada.DT * (mod[u.dr].zbior[if (farma) "farma" else Osada.nosiTyp(zr!!.typ)] ?: 1f) * (if (u.dr == 1) pp.premia else 1f)
                 val ile = if (farma) rate else Math.min(rate, zr!!.ile)
                 u.ile += ile; u.nosi = Osada.nosiTyp(u.typZ)
@@ -620,6 +620,7 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
                 } else if (!idzObok(u, bx, by, w, h)) idleNaCel(u)
             }
         } else {
+            u.dosun = false
             val z = najblizszyZrzut(u)
             if (z == null) { idleNaCel(u); return }
             if (Osada.odlProst(u.x, u.y, z.x, z.y, z.w, z.h) <= 1.0f) {
