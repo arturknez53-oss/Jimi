@@ -566,9 +566,16 @@ class OSwiat(val seed: Long = 1L, val poziom: String = "sredni") {
             if (!wolne(a, b)) continue
             val c = i(a, b)
             if (c in zajete) continue
-            var q = (a + 0.5f - u.x) * (a + 0.5f - u.x) + (b + 0.5f - u.y) * (b + 0.5f - u.y)
-            if (a + b < z.x + z.y) q += 12f          // za zasobem – zasłonięty
-            if (a != z.x && b != z.y) q += 0.5f      // przekątna – lekka niechęć
+            val dx = a - z.x; val dy = b - z.y
+            // widok izometryczny: ekran = (dx - dy, dx + dy). Najlepiej z boku (profil), potem ukośnie od tyłu (widać twarz), na końcu od strony widza (plecy) i dokładnie za zasobem (zasłonięty)
+            val pref = when {
+                dx + dy == 0 -> 0f                      // lewo / prawo na ekranie
+                dx + dy < 0 && dx != dy -> 30f          // za zasobem na skos
+                dx + dy > 0 && dx != dy -> 50f          // od strony widza na skos
+                dx + dy > 0 -> 80f                      // dokładnie przed zasobem (plecy)
+                else -> 90f                             // dokładnie za zasobem
+            }
+            val q = pref + ((a + 0.5f - u.x) * (a + 0.5f - u.x) + (b + 0.5f - u.y) * (b + 0.5f - u.y)) * 0.05f
             if (q < nd) { nd = q; naj = c }
         }
         u.slotCel = z.id; u.slot = naj
