@@ -6,7 +6,7 @@ from PIL import Image
 _H=np.load('/tmp/gen/horse.npz'); _POS=_H['pos'].astype(float); _IDX=_H['idx']; _TG=_H['tg'].astype(float)
 ZC=-25.0
 CFG={'sarna':dict(F=86,AX=43,AY=60,PX=34,SHX=19,SHY=6),'owca':dict(F=53,AX=26.5,AY=36,PX=31,SHX=12,SHY=4),'dzik':dict(F=69,AX=34.5,AY=47,PX=33,SHX=15,SHY=5)}
-NF={'sarna':{'idle':4,'graze':6,'die':6},'owca':{'idle':4,'graze':6,'die':6},'dzik':{'idle':4,'graze':6}}
+NF={'sarna':{'idle':4,'graze':6,'die':6,'walk':8},'owca':{'idle':4,'graze':6,'die':6},'dzik':{'idle':4,'graze':6}}
 def setup(name):
     c=CFG[name]; W.F=c['F']; W.AX=c['AX']; W.AY=c['AY']; W.PX=c['PX']; W.SHX=c['SHX']; W.SHY=c['SHY']
 def vecs(theta):
@@ -15,6 +15,7 @@ def smooth(x): x=np.clip(x,0,1); return x*x*(3-2*x)
 def deer(theta,anim,fr):
     f,r,Z=vecs(theta); W.setframe(theta)
     HS=0.0060
+    WK=anim=='walk'
     V=(_POS+_TG[0]).copy()
     idx0=int(np.argmax(V[:,1]))
     # wyprostuj nogi pod tulowiem (poza galopu -> stoi)
@@ -23,11 +24,25 @@ def deer(theta,anim,fr):
         sel=low&grp
         top=sel&(V[:,1]>85)
         anc=V[top,2].mean() if top.any() else V[sel,2].mean()
-        s=0.08+0.92*smooth((V[sel,1]-5)/95.0)
+        s=(0.08+0.92*smooth((V[sel,1]-5)/95.0)) if not WK else (0.08+0.92*smooth((V[sel,1]-5)/95.0))
         V[sel,2]=anc+(V[sel,2]-anc)*s
         # nogi stoja szerzej niz zlozone w galopie: lekko rozsun w osi x
     V[low,0]*=1.0
-    nod={'idle':0.06*math.sin(fr/4*2*math.pi),'graze':0.0,'die':0.0}[anim]
+    if WK:
+        ph0=fr/8*2*math.pi
+        for gi,grp in enumerate((V[:,2]>ZC, V[:,2]<=ZC)):
+            for sd in (0,1):
+                sel=low&grp&((V[:,0]>np.median(V[low&grp,0]))==bool(sd))
+                if not sel.any(): continue
+                ph=ph0+(0 if gi==sd else math.pi)
+                pz_=V[sel,2].mean(); py_=100.0
+                w=smooth((py_-V[sel,1])/70.0)
+                a=0.38*math.sin(ph)*w
+                lift=22.0*max(0.0,math.cos(ph))*smooth((py_-V[sel,1])/50.0)
+                dz_=V[sel,2]-pz_; dy_=V[sel,1]-py_
+                V[sel,2]=pz_+dz_*np.cos(a)+dy_*np.sin(a)
+                V[sel,1]=py_-dz_*np.sin(a)+dy_*np.cos(a)+lift
+    nod={'idle':0.06*math.sin(fr/4*2*math.pi),'graze':0.0,'die':0.0,'walk':0.0}[anim]
     if anim=='graze':
         p=fr/6; a=1.15*(math.sin(p*math.pi)**0.7)
     else: a=nod
