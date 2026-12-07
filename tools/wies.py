@@ -463,3 +463,4 @@ def fig(theta,team,lean=0.0,adv=0.0,legs=None,HL=(0.0,0.0,-0.5),HR=(0.0,0.0,-0.5
     ctx['HL']=hands[0]; ctx['HR']=hands[1]
     if tool: pr+=tool(ctx)
     return cat(pr)
+
