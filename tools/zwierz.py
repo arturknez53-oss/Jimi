@@ -58,7 +58,7 @@ def deer(theta,anim,fr):
     # nogi od nowa: pionowe, z krokiem
     yoff=0.0
     gp=anim=='graze'; g=(math.sin(fr/6*math.pi)**0.7) if gp else 0.0
-    for (zh,sd,gi) in ((0.42,-1,0),(0.42,1,1),(-0.42,-1,1),(-0.42,1,0)):
+    for (zh,sd,gi) in ((0.35,-1,0),(0.35,1,1),(-0.35,-1,1),(-0.35,1,0)):
         hip=np.array([zh,sd*0.085,0.585-0.03*g*(zh>0)]); L1=0.29; L2=0.30
         a1=b1=0.0
         if anim=='walk':
