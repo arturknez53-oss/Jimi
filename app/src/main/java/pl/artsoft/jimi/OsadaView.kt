@@ -688,11 +688,23 @@ class OsadaView(c: Context) : View(c) {
                     p.style = Paint.Style.FILL; p.color = Color.argb(150, 120, 12, 18); rr.set(cx - rr0 * 1.3f, cy - rr0 * 0.45f, cx + rr0 * 1.3f, cy + rr0 * 0.55f); cv.drawOval(rr, p)
                     p.color = Color.argb(170, 150, 18, 24); rr.set(cx - rr0 * 0.8f, cy - rr0 * 0.25f, cx + rr0 * 0.8f, cy + rr0 * 0.35f); cv.drawOval(rr, p)
                 }
-                val anim = if (ranna) "idle" else if ((h / 7) % 2 == 0) "graze" else "idle"
-                val bm = spr.pasek(baza, anim, SEKT[(h / 13) % 8], false)
+                // zwierzę żyje własnym cyklem 30 s: stoi ~10 s (rozgląda się, skubie trawę), przechodzi kawałek w losowym kierunku, znów stoi ~10 s, wraca
+                val tz = SystemClock.uptimeMillis() / 1000f + (h % 97); val cyc = (tz / 30f).toInt(); val tc = tz % 30f
+                val k0 = (h / 13 + cyc * 3) % 8; val kw = (h / 29 + cyc * 5 + 1) % 8
+                var anim = "idle"; var kz = k0; var ox = 0f; var oy = 0f
+                val rw = 26f * z
+                fun wek(k: Int, sk: Float) { ox = Math.cos(k * Math.PI / 4).toFloat() * rw * sk; oy = Math.sin(k * Math.PI / 4).toFloat() * rw * 0.5f * sk }
+                if (!ranna) when {
+                    tc < 10f -> { anim = if (tc in 3f..8f) "graze" else "idle" }
+                    tc < 13f -> { anim = "walk"; kz = kw; wek(kw, (tc - 10f) / 3f) }
+                    tc < 23f -> { anim = if (tc in 16f..21f) "graze" else "idle"; kz = kw; wek(kw, 1f) }
+                    tc < 26f -> { anim = "walk"; kz = (kw + 4) % 8; wek(kw, 1f - (tc - 23f) / 3f) }
+                    else -> { anim = "idle"; kz = (kw + 4) % 8 }
+                } else kz = (h / 13) % 8
+                val bm = spr.pasek(baza, anim, SEKT[kz], false)
                 if (mu != null && bm != null) {
-                    val n = mu.anims[anim] ?: 4; val f = if (ranna) 0 else klatka(n, h % 17, 180)
-                    src.set(f * mu.f, 0, (f + 1) * mu.f, mu.f); rr.set(cx - mu.ax * z, cy - mu.ay * z, cx - mu.ax * z + mu.f * z, cy - mu.ay * z + mu.f * z); if (ranna) { val kat = Math.min(86f, tPad / 6f) * (if (h % 2 == 0) 1f else -1f); cv.save(); cv.rotate(kat, cx, cy); cv.scale(1f, 0.8f, cx, cy) ; cv.drawBitmap(bm, src, rr, pb); cv.restore() } else cv.drawBitmap(bm, src, rr, pb)
+                    val n = mu.anims[anim] ?: 4; val f = if (ranna) 0 else klatka(n, h % 17, if (anim == "walk") 110 else 180)
+                    src.set(f * mu.f, 0, (f + 1) * mu.f, mu.f); rr.set(cx + ox - mu.ax * z, cy + oy - mu.ay * z, cx + ox - mu.ax * z + mu.f * z, cy + oy - mu.ay * z + mu.f * z); if (ranna) { val kat = Math.min(86f, tPad / 6f) * (if (h % 2 == 0) 1f else -1f); cv.save(); cv.rotate(kat, cx, cy); cv.scale(1f, 0.8f, cx, cy) ; cv.drawBitmap(bm, src, rr, pb); cv.restore() } else cv.drawBitmap(bm, src, rr, pb)
                 } else { p.style = Paint.Style.FILL; p.color = Color.rgb(196, 150, 96); rr.set(cx - 12 * z, cy - 10 * z, cx + 10 * z, cy); cv.drawOval(rr, p) }
             }
             "ryby" -> {
