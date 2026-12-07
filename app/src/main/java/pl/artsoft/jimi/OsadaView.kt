@@ -915,6 +915,20 @@ class OsadaView(c: Context) : View(c) {
                 val kx = fx + ls * Math.sin(a1.toDouble()).toFloat(); val ky = uy - ls * Math.cos(a1.toDouble()).toFloat()
                 val hx2 = kx + lt * Math.sin(a2.toDouble()).toFloat(); val hy2 = ky - lt * Math.cos(a2.toDouble()).toFloat()
                 cienOwal(cv, fx + 5 * z, fy, 14 * z, 5 * z, 60)
+                // ręka sięgająca po krzak rysowana POD ciałem: jak druga ręka zza tułowia, nie dubluje ręki ze sprite'a
+                if (!lowy && !ogrod && !budowa && !(u.typZ == "ryby" && u.rozkaz == 2) && b > 0.05f) {
+                    val ra = Math.toRadians(a3.toDouble())
+                    val sx = hx2 + 15 * k * Math.sin(ra).toFloat(); val sy = uy + (hy2 + 0f - 15 * k * Math.cos(ra).toFloat() - uy) * sq
+                    var ex = fx + (tsx - fx) * 0.5f; var ey = fy + (tsy - fy) * 0.5f + 1 * z - (if (u.typZ == "jedzenie") 16 * z else 0f) // jagody rosną na wysokości piersi
+                    val dl = Math.hypot((ex - sx).toDouble(), (ey - sy).toDouble()).toFloat(); val maks = 21 * k
+                    if (dl > maks) { ex = sx + (ex - sx) * maks / dl; ey = sy + (ey - sy) * maks / dl }
+                    val mx = (sx + ex) / 2f - strona * 2 * k * b; val my = (sy + ey) / 2f
+                    p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+                    p.strokeWidth = 3.4f * k; p.color = Color.rgb(236, 238, 242); cv.drawLine(sx, sy, mx, my, p)
+                    p.strokeWidth = 2.6f * k; p.color = Color.rgb(226, 178, 140); cv.drawLine(mx, my, ex, ey, p)
+                    p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT; p.color = Color.rgb(226, 178, 140); cv.drawCircle(ex, ey, 1.9f * k, p)
+                    if (b > 0.9f && u.typZ == "jedzenie") { p.color = Color.rgb(214, 36, 70); cv.drawCircle(ex, ey, 1.4f * k, p) }
+                }
                 cv.save(); cv.scale(1f, sq, fx, uy)
                 val x0 = f * mu.f; val sz = 50
                 // goleń: obrót w kostce
@@ -993,18 +1007,6 @@ class OsadaView(c: Context) : View(c) {
                     p.style = Paint.Style.FILL; p.color = Color.rgb(90, 92, 98)
                     cv.drawRect(ex + strona * 5 * k - 3 * k, ey - 8 * k * (0.4f + 0.6f * sw) - 2 * k, ex + strona * 5 * k + 3 * k, ey - 8 * k * (0.4f + 0.6f * sw) + 1.5f * k, p)
                     p.strokeCap = Paint.Cap.BUTT
-                } else if (b > 0.05f) {
-                    val ra = Math.toRadians(a3.toDouble())
-                    val sx = hx2 + 15 * k * Math.sin(ra).toFloat(); val sy = uy + (hy2 + 0f - 15 * k * Math.cos(ra).toFloat() - uy) * sq
-                    var ex = fx + (tsx - fx) * 0.5f; var ey = fy + (tsy - fy) * 0.5f + 1 * z - (if (u.typZ == "jedzenie") 16 * z else 0f) // jagody rosną na wysokości piersi
-                    val dl = Math.hypot((ex - sx).toDouble(), (ey - sy).toDouble()).toFloat(); val maks = 21 * k
-                    if (dl > maks) { ex = sx + (ex - sx) * maks / dl; ey = sy + (ey - sy) * maks / dl }
-                    val mx = (sx + ex) / 2f - strona * 2 * k * b; val my = (sy + ey) / 2f
-                    p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
-                    p.strokeWidth = 3.4f * k; p.color = Color.rgb(236, 238, 242); cv.drawLine(sx, sy, mx, my, p)
-                    p.strokeWidth = 2.6f * k; p.color = Color.rgb(226, 178, 140); cv.drawLine(mx, my, ex, ey, p)
-                    p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT; p.color = Color.rgb(226, 178, 140); cv.drawCircle(ex, ey, 1.9f * k, p)
-                    if (b > 0.9f && u.typZ == "jedzenie") { p.color = Color.rgb(214, 36, 70); cv.drawCircle(ex, ey, 1.4f * k, p) }
                 }
             } else cv.drawBitmap(bm, src, rr, pb)
             gora = uy - (mu.ay - 22) * z * skala
