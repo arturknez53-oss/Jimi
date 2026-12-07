@@ -38,7 +38,16 @@ class PrzepisyActivity : Activity() {
         scroll = ScrollView(this).apply { setBackgroundColor(Color.rgb(18, 20, 28)) }
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt(), (24 * d).toInt()) }
         scroll.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        setContentView(scroll)
+        val glowna = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(18, 20, 28)) }
+        val wroc = Button(this).apply {
+            text = "←  Wróć"; isAllCaps = false; textSize = 18f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply { setColor(Color.rgb(28, 100, 170)); cornerRadius = 14 * d }
+            setOnClickListener { onBackPressed() }
+        }
+        val lpw = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (48 * d).toInt()); lpw.setMargins((12 * d).toInt(), (30 * d).toInt(), 0, (4 * d).toInt())
+        glowna.addView(wroc, lpw)
+        glowna.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(glowna)
         val q = intent.getStringExtra("szukaj")
         if (!q.isNullOrBlank()) pokazWyniki("Wyniki: $q", szukaj(q)) else pokazStart()
     }
