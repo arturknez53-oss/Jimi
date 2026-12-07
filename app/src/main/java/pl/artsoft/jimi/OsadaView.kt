@@ -857,12 +857,12 @@ class OsadaView(c: Context) : View(c) {
         if (mu != null) {
             if (!wojsko) {
                 anim = if (rusza) "walk" // niesienie: zwykły chód + ładunek rysowany w kodzie (sprite „walk_berry” machał rękami)
-                    else if (u.rozkaz == 6 || u.rozkaz == 3) "idle"
+                    else if (u.rozkaz == 6) "farm" else if (u.rozkaz == 3) "build"
                     else if (u.rozkaz == 2 && praca) when (u.typZ) {
                         "drewno" -> "chop"
                         "kamien", "zloto" -> "mine"
-                        "ryby" -> "idle" // ryby: wędka rysowana w kodzie
-                        "jedzenie" -> "idle" // jagody: własna animacja (schylanie, sięganie po krzak); sprite „gather_berry” wyglądał jak klęczenie z ręką w górze
+                        "ryby" -> "fish"
+                        "jedzenie" -> "gather_berry"
                         "zwierzyna" -> if ((s.zasoby[u.cel]?.ile ?: 0f) < 146f) "gather_berry" else if ((SystemClock.uptimeMillis() + u.id * 211) % 4800 < 2400) "hunt" else "gather_berry"
                         else -> "gather_berry"
                     } else "idle"
@@ -885,7 +885,7 @@ class OsadaView(c: Context) : View(c) {
         var gora = fy - 40 * z
         val budowa = praca && !rusza && u.rozkaz == 3
         val ogrod = praca && !rusza && u.rozkaz == 6
-        val zbieranie = praca && !rusza && mu != null && ((u.rozkaz == 2 && (u.typZ == "jedzenie" || u.typZ == "ryby")) || u.rozkaz == 3 || u.rozkaz == 6)
+        val zbieranie = false && praca && !rusza && mu != null && ((u.rozkaz == 2 && (u.typZ == "jedzenie" || u.typZ == "ryby")) || u.rozkaz == 3 || u.rozkaz == 6)
         val tsx = sxw(tgx, tgy); val tsy = syw(tgx, tgy)
         val strona = if (tsx >= fx) 1f else -1f
         val czas = SystemClock.uptimeMillis()
