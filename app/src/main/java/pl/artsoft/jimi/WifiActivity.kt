@@ -83,14 +83,12 @@ class WifiActivity : Activity() {
 
     private fun brakujaceUprawnienia(): Array<String> {
         val trzeba = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= 33) {
-            if (checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
-                trzeba.add(Manifest.permission.NEARBY_WIFI_DEVICES)
-            }
-        } else {
-            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                trzeba.add(Manifest.permission.ACCESS_FINE_LOCATION)
-            }
+        // Lista sieci wymaga na każdej wersji Androida zgody na lokalizację (a od 13 także „urządzenia w pobliżu”)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
+            trzeba.add(Manifest.permission.NEARBY_WIFI_DEVICES)
+        }
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            trzeba.add(Manifest.permission.ACCESS_FINE_LOCATION)
         }
         return trzeba.toTypedArray()
     }
@@ -106,6 +104,12 @@ class WifiActivity : Activity() {
         }
         if (!wifiMgr().isWifiEnabled) {
             info.text = "Wi-Fi jest wyłączone w telefonie - włącz je w ustawieniach."
+            return
+        }
+        val lok = getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+        if (!(if (Build.VERSION.SDK_INT >= 28) lok.isLocationEnabled else true)) {
+            info.text = "Włącz lokalizację w telefonie (Android bez niej nie pokazuje listy sieci Wi-Fi), potem dotknij Odśwież."
+            try { startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (e: Exception) { }
             return
         }
         info.text = "Szukam sieci…"
