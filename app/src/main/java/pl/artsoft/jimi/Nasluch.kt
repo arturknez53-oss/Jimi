@@ -46,6 +46,28 @@ class Nasluch(
     private var startow = 0
     private var ostatniaPetla = 0L
     private var reanimacji = 0
+    private var pustychZRzedu = 0
+    private var odKiedyCisza = 0L
+
+    /**
+     * Oszczędzanie baterii: gdy ekran jest wyłączony, telefon nie ładuje się i od dawna nikt nic nie mówi,
+     * przerwa między kolejnymi sesjami nasłuchu rośnie (najpierw 250 ms, po 2 min ciszy 700 ms, po 10 min 1,2 s).
+     * Ekran włączony, ładowanie albo rozmowa w toku: zawsze 250 ms, Jimi reaguje od razu.
+     */
+    private fun przerwaMiedzySesjami(): Long {
+        if (czuwa || tylkoStop) return 250L
+        try {
+            val pm = akt.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            if (pm.isInteractive) { odKiedyCisza = 0L; return 250L }
+            val bat = akt.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            val stan = bat?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+            if (stan != 0) return 250L
+        } catch (e: Exception) { return 250L }
+        val teraz = System.currentTimeMillis()
+        if (odKiedyCisza == 0L) odKiedyCisza = teraz
+        val cisza = teraz - odKiedyCisza
+        return if (cisza > 10 * 60_000L) 1200L else if (cisza > 2 * 60_000L) 700L else 250L
+    }
 
     /** Gdy pętla nasłuchu stanęła (system uśpił rozpoznawanie), odtwarzamy rozpoznawanie od zera. */
     private val straznik = object : Runnable {
@@ -57,7 +79,7 @@ class Nasluch(
                 stworz()
                 sluchajZnowu()
             }
-            ui.postDelayed(this, 30_000L)
+            ui.postDelayed(this, 60_000L)
         }
     }
 
@@ -285,10 +307,10 @@ class Nasluch(
                 ostatniaPetla = System.currentTimeMillis()
                 zamknijStrumien()
                 val tekst = wyniki?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!tekst.isNullOrBlank()) { wynikow++; ostatniTekst = tekst; przetworz(tekst) }
+                if (!tekst.isNullOrBlank()) { wynikow++; ostatniTekst = tekst; odKiedyCisza = 0L; przetworz(tekst) }
                 if (dziala && !pauza) {
                     ui.removeCallbacks(ponow)
-                    ui.postDelayed(ponow, 250)
+                    ui.postDelayed(ponow, przerwaMiedzySesjami())
                 }
             }
 
@@ -301,7 +323,7 @@ class Nasluch(
                 ui.removeCallbacks(ponow)
                 when (blad) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                        ui.postDelayed(ponow, 250)
+                        ui.postDelayed(ponow, przerwaMiedzySesjami())
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                         dziala = false
                         odcisz()

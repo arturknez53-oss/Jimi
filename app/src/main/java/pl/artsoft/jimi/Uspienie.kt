@@ -58,7 +58,7 @@ object Uspienie {
         if (blad.isNotBlank()) w.add(Wynik("Ostatni odmowny start czuwania w tle: $blad (Android nie pozwolił)", true))
         val alert = Ustawienia.pobierz(c, "czuw_ostatni_alert", "")
         if (alert.isNotBlank()) w.add(Wynik("Ostatnie powiadomienie „Jimi nie czuwa”: $alert", true))
-        w.add(Wynik("Blokada procesora w czuwaniu: " + (if (Ustawienia.pobierz(c, "czuw_wakelock", "1") == "1") "włączona" else "wyłączona"), false))
+        w.add(Wynik("Blokada procesora w czuwaniu: " + (if (Ustawienia.pobierz(c, "czuw_wakelock", "0") == "1") "włączona" else "wyłączona"), false))
 
         if (Build.VERSION.SDK_INT >= 31) {
             val ok = (c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms()

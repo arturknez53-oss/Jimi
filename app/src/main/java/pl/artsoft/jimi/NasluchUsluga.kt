@@ -121,7 +121,7 @@ class NasluchUsluga : Service() {
             return
         }
         // procesor nie zasypia między kolejnymi sesjami rozpoznawania (ustawienie w Czuwaniu, domyślnie włączone)
-        if (Ustawienia.pobierz(this, "czuw_wakelock", "1") == "1") {
+        if (Ustawienia.pobierz(this, "czuw_wakelock", "0") == "1") {
             try {
                 val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
                 blokada = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "jimi:czuwanie").also { it.setReferenceCounted(false); it.acquire() }
