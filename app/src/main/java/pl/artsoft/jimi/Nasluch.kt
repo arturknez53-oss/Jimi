@@ -103,15 +103,14 @@ class Nasluch(
     private val wyciszone = ArrayList<Int>()
 
     /**
-     * Rozpoznawanie mowy piszczy przy każdym starcie nasłuchu (co kilkanaście sekund).
-     * Na czas nasłuchu wyciszamy strumienie systemowe; dźwięki, które sami wyciszył użytkownik, zostają bez zmian.
+     * Rozpoznawanie mowy piszczy przy każdym starcie i końcu nasłuchu (co kilkanaście sekund).
+     * Wyciszamy tylko na chwilę samego pisku (potem przywrocPoPisku), dzwonka, powiadomień i dźwięków systemowych nie ruszamy wcale (na Samsungu są spięte); dźwięki, które sami wyciszył użytkownik, zostają bez zmian.
      * Gdy w tle gra muzyka lub radio, nie wyciszamy muzyki (wolimy pisk niż cisza w odtwarzaczu).
      */
     private fun wycisz() {
+        ui.removeCallbacks(przywroc)
         if (wyciszone.isNotEmpty()) return
         val strumienie = ArrayList<Int>()
-        strumienie.add(AudioManager.STREAM_SYSTEM)
-        strumienie.add(AudioManager.STREAM_NOTIFICATION)
         if (!dzwiek.isMusicActive && Odtwarzacz.stan == "stop") strumienie.add(AudioManager.STREAM_MUSIC)
         for (st in strumienie) {
             try {
@@ -123,7 +122,27 @@ class Nasluch(
         }
     }
 
+    /** Po pisku: oddaje dźwięk po cichu (bez FLAG_SHOW_UI, żeby panel głośności nie wyskakiwał co chwilę). */
+    private val przywroc = Runnable {
+        for (st in wyciszone) {
+            try { dzwiek.adjustStreamVolume(st, AudioManager.ADJUST_UNMUTE, 0) } catch (e: Exception) { }
+        }
+        wyciszone.clear()
+    }
+
+    private fun przywrocZa(ms: Long) {
+        ui.removeCallbacks(przywroc)
+        ui.postDelayed(przywroc, ms)
+    }
+
+    private fun wyciszKoniec() {
+        if (tylkoStop || pauza) return
+        wycisz()
+        przywrocZa(700)
+    }
+
     private fun odcisz() {
+        ui.removeCallbacks(przywroc)
         for (st in wyciszone) {
             // FLAG_SHOW_UI: tak jak fizyczny przycisk głośności - bez tej flagi odciszenie bywa na tym telefonie
             // "ciche" (nie dociera do sprzętu), aż ktoś naciśnie przycisk naprawdę.
@@ -295,15 +314,16 @@ class Nasluch(
         zniszcz()
         val r = SpeechRecognizer.createSpeechRecognizer(akt)
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onReadyForSpeech(params: Bundle?) { przywrocZa(400) }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
+            override fun onEndOfSpeech() { wyciszKoniec() }
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
 
             override fun onResults(wyniki: Bundle?) {
+                wyciszKoniec()
                 ostatniaPetla = System.currentTimeMillis()
                 zamknijStrumien()
                 val tekst = wyniki?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -315,6 +335,7 @@ class Nasluch(
             }
 
             override fun onError(blad: Int) {
+                wyciszKoniec()
                 ostatniaPetla = System.currentTimeMillis()
                 ostatniBlad = blad
                 if (blad != SpeechRecognizer.ERROR_NO_MATCH && blad != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) bledow++
@@ -369,7 +390,7 @@ class Nasluch(
         i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, akt.packageName)
-        if (!tylkoStop) wycisz()
+        if (!tylkoStop) { wycisz(); przywrocZa(1500) }
         szturchnijAudio()
         zdobadzFokus()
         zamknijStrumien()
