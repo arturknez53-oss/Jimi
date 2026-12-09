@@ -9,6 +9,7 @@
 | `03_czuwanie_vosk.md` | Czuwanie na hasło „Jimi” (Vosk), decyzje i ograniczenia |
 | `04_serwer_map_hpserwer.md` | Automatyka budowania map na hpserwer (Holandia, Łotwa, Polska) |
 | `05_zasady_pracy.md` | Gałęzie, commity, kompilacja, zasady copyright |
+| `06_dokument_jimi_pelny.md` | Pełny zapis dokumentu „Jimi (Android): dokumentacja” (cele, AI, etapy, decyzje, audyt CM5, ekrany, dziennik) |
 
 Pełny dziennik projektu Jimi (architektura, dostawcy AI, etapy, audyt CM5, decyzje) prowadzony jest w dokumencie Claude „Jimi (Android): dokumentacja”; kolejne zapisy trafiają tam na bieżąco. Zobacz też `docs/MODULY.md` (opis modułów aplikacji) i `docs/CREDITS.md`.
 Dokumentacja Nawigacji: repozytorium `Nawigacja`, gałąź `dokumentacja`, katalog `docs/`.
