@@ -16,6 +16,7 @@ object ZegarekGlos {
     private var gotowy = false
     private var czeka: String? = null
     private var poprzedniTryb = AudioManager.MODE_NORMAL
+    @Volatile var opis = "jeszcze nie czytano"
 
     @Synchronized
     fun powiedz(c: Context, tekst: String) {
@@ -56,6 +57,7 @@ object ZegarekGlos {
             poprzedniTryb = am.mode
             am.mode = AudioManager.MODE_IN_COMMUNICATION
             if (Build.VERSION.SDK_INT >= 31) {
+                opis = "urządzenia do rozmów: " + (am.availableCommunicationDevices.joinToString { it.productName.toString() + "/typ" + it.type }.ifEmpty { "brak" })
                 val d = am.availableCommunicationDevices.firstOrNull {
                     it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
                 }
@@ -67,7 +69,7 @@ object ZegarekGlos {
                 @Suppress("DEPRECATION") am.isBluetoothScoOn = true
             }
             true
-        } catch (e: Exception) { false }
+        } catch (e: Exception) { opis = "błąd: " + e.javaClass.simpleName + " " + (e.message ?: ""); false }
     }
 
     private fun wylaczBluetooth(app: Context) {
