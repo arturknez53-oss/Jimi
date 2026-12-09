@@ -45,6 +45,13 @@ class MenuPolecen extends WatchUi.Menu2 {
             Menu2.addItem(new WatchUi.MenuItem(etykieta, null, polecenie, {}));
             ile += 1;
         }
+        var lok = Lokalne.lista();
+        for (var j = 0; j < lok.size(); j++) {
+            var w2 = lok[j].toString();
+            var k2 = w2.find("|");
+            Menu2.addItem(new WatchUi.MenuItem(w2.substring(0, k2), "na zegarku", w2.substring(k2 + 1, w2.length()), {}));
+            ile += 1;
+        }
         Menu2.addItem(new WatchUi.MenuItem("O programie", "© Artur Knez", "__info", {}));
         ile += 1;
     }
@@ -61,6 +68,10 @@ class MenuPolecenDelegate extends WatchUi.Menu2InputDelegate {
         if (id.equals("__mow")) {
             Ekran.dyktando = new Dyktando();
             Ekran.dyktando.start();
+            return;
+        }
+        if (id.toString().substring(0, 1).equals("@")) {
+            Ekran.pokaz(Lokalne.wykonaj(id.toString()), false);
             return;
         }
         if (id.equals("__info")) {

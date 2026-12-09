@@ -22,3 +22,7 @@ Zegarek: Fenix 8 47 mm (`fenix847mm`). © Artur Knez
 ## Po stronie telefonu
 W Jimim: Ustawienia, Zegarek Garmin, włącz „Aplikacja Jimi na zegarku (Connect IQ)”. Garmin Connect musi działać w tle,
 a Jimi musi żyć (otwarty albo Czuwanie włączone). Aplikacja zegarka wysyła wtedy polecenia do Jimiego.
+
+
+Polecenia lokalne (bez telefonu i internetu): godzina i data, bateria, kroki i kalorie, tętno, pogoda (dane z telefonu), pozycja GPS, minutnik 5 i 15 min, stoper.
+Minutnik działa, gdy aplikacja Jimi jest otwarta na zegarku. Zegarek nie pozwala aplikacjom zmieniać swoich ustawień (jasność, nie przeszkadzać, budzik systemowy).
