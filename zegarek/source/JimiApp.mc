@@ -23,7 +23,7 @@ class JimiApp extends Application.AppBase {
     }
 
     // Odpowiedź od Jimiego z telefonu: słownik {"t" => "tekst"} albo sam tekst.
-    function naWiadomosc(msg) {
+    function naWiadomosc(msg as Communications.PhoneAppMessage) as Void {
         var dane = msg.data;
         var tekst = null;
         if (dane instanceof Lang.Dictionary) {
