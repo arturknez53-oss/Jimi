@@ -29,8 +29,9 @@ class HasloVosk(private val ctx: Context) {
         private const val PROBKI = 16000
         private const val PORCJA = 1600 // 100 ms
         // słowa, które uznajemy za hasło (angielski model czyta „Jimi” jak „Jimmy”)
-        private val SLOWA = listOf("jimi", "jimmy", "jimmie", "gimme")
-        private val GRAMATYKA = "[" + SLOWA.joinToString(",") { "\"$it\"" } + ",\"[unk]\"]"
+        private val SLOWA = listOf("jimi", "jimmy", "jimmie")
+        // hasło ma być całą wypowiedzią (np. "jimmy", "hey jimmy"): dłuższe zdania ignorujemy
+        private const val MAX_SLOW = 3
 
         private fun katalog(c: Context) = File(c.filesDir, "vosk_model")
         fun gotowy(c: Context): Boolean = File(katalog(c), "am/final.mdl").exists()
@@ -109,7 +110,8 @@ class HasloVosk(private val ctx: Context) {
                     LibVosk.setLogLevel(LogLevel.WARNINGS)
                     model = Model(katalog(ctx).absolutePath)
                 }
-                r = Recognizer(model, PROBKI.toFloat(), GRAMATYKA)
+                // bez ograniczonej gramatyki: przy niej każde słowo bywa naciągane na hasło i Jimi budził się na cokolwiek
+                r = Recognizer(model, PROBKI.toFloat())
                 val minBuf = AudioRecord.getMinBufferSize(PROBKI, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
                 rec = AudioRecord(MediaRecorder.AudioSource.MIC, PROBKI, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, PORCJA * 4))
                 if (rec.state != AudioRecord.STATE_INITIALIZED) throw IllegalStateException("mikrofon niedostępny")
@@ -146,7 +148,8 @@ class HasloVosk(private val ctx: Context) {
                     val tekst = try {
                         if (koniec) JSONObject(r.result).optString("text") else JSONObject(r.partialResult).optString("partial")
                     } catch (e: Exception) { "" }
-                    if (tekst.isNotEmpty() && tekst.split(" ").any { it in SLOWA }) {
+                    val slowa = tekst.split(" ").filter { it.isNotEmpty() }
+                    if (slowa.isNotEmpty() && slowa.size <= MAX_SLOW && slowa.any { it in SLOWA }) {
                         wykryc++
                         dziala = false
                         ui.post(naHaslo)
