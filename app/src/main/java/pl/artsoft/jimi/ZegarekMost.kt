@@ -131,7 +131,7 @@ object ZegarekMost {
         Thread {
             val odp = try { ZegarekModul.przetworz(ctx, tekst) } catch (e: Exception) { "Nie udało się uzyskać odpowiedzi." }
             wyslij(ctx, odp)
-            if (czytajNaGlos(ctx)) try { Mowa.powiedz(ctx, odp) } catch (e: Exception) { }
+            if (czytajNaGlos(ctx)) try { ZegarekGlos.powiedz(ctx, odp) } catch (e: Exception) { }
         }.start()
     }
 
@@ -226,7 +226,7 @@ object ZegarekMost {
                     wyslij(ctx, "Usłyszałem: " + tekst.trim() + "\n\nMyślę…")
                     val odp = try { ZegarekModul.przetworz(ctx, tekst.trim()) } catch (e: Exception) { "Nie udało się uzyskać odpowiedzi." }
                     wyslij(ctx, "Usłyszałem: " + tekst.trim() + "\n\n" + odp)
-                    if (czytajNaGlos(ctx)) try { Mowa.powiedz(ctx, odp) } catch (e: Exception) { }
+                    if (czytajNaGlos(ctx)) try { ZegarekGlos.powiedz(ctx, odp) } catch (e: Exception) { }
                 }
             }
         }.start()

@@ -464,7 +464,7 @@ class UstawieniaActivity : Activity() {
                     .show()
             }
             val msw = Switch(this)
-            msw.text = "Czytaj odpowiedź na głos z telefonu (gdy polecenie przyszło z zegarka)"
+            msw.text = "Czytaj odpowiedź na głos, na zegarku lub telefonie (gdy polecenie przyszło z zegarka)"
             styl(msw)
             msw.textSize = 16f
             msw.isChecked = ZegarekMost.czytajNaGlos(this)
