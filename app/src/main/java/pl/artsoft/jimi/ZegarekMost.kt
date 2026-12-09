@@ -107,7 +107,7 @@ object ZegarekMost {
     private fun naWiadomosc(ctx: Context, dane: List<Any>?) {
         val pierwszy = dane?.firstOrNull()
         licznik++
-        dziennik = "#" + licznik + " " + (if (pierwszy == null) "pusta" else pierwszy.javaClass.simpleName +
+        dziennik = (if (licznik > 1 && dziennik.length < 300) dziennik.substringBefore(" |") + " ; " else "") + "#" + licznik + " " + (if (pierwszy == null) "pusta" else pierwszy.javaClass.simpleName +
             (if (pierwszy is Map<*, *>) " klucze=" + pierwszy.keys.joinToString(",") + " d=" + (pierwszy["d"]?.javaClass?.simpleName ?: "-") else ""))
         if (pierwszy == null) return
         val mapa = pierwszy as? Map<*, *>
@@ -195,6 +195,20 @@ object ZegarekMost {
                 }
             }
         }
+        if (koniec) Thread {
+            Thread.sleep(6000)
+            val opis = synchronized(nagrania) {
+                val n = nagrania[id]
+                if (n != null && !n.koniec) {
+                    nagrania.remove(id)
+                    "doszło " + n.czesci.size + " z " + n.razem + " kawałków (numery: " + n.czesci.keys.sorted().joinToString(",") + ")"
+                } else null
+            }
+            if (opis != null) {
+                dziennik += " | " + opis
+                wyslij(ctx, "Nagranie doszło niekompletne: " + opis + ".")
+            }
+        }.start()
         val cz = czesciowe
         if (cz != null) Thread {
             val t = try { rozpoznaj(ctx, cz) } catch (e: Exception) { null }
