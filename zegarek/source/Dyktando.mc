@@ -2,6 +2,7 @@ import Toybox.Audio;
 import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.System;
+import Toybox.StringUtil;
 import Toybox.Timer;
 
 // Przycisk "Mów": nagranie z mikrofonu zegarka (Ogg/Opus 16 kHz mono), potem wysyłka kawałkami na telefon.
@@ -140,8 +141,21 @@ class Strumien extends Communications.ConnectionListener {
         sesja = s;
     }
 
+    // Bajty Ogg/Opus tną się na małe kawałki i idą jako tekst base64 (surowe ByteArray w wiadomościach znikały po drodze).
     function dodaj(dane) {
-        kolejka.add(dane);
+        var n = dane.size();
+        var od = 0;
+        while (od < n) {
+            var do2 = od + 600;
+            if (do2 > n) {
+                do2 = n;
+            }
+            kolejka.add(StringUtil.convertEncodedString(dane.slice(od, do2), {
+                :fromRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY,
+                :toRepresentation => StringUtil.REPRESENTATION_STRING_BASE64
+            }));
+            od = do2;
+        }
         nastepny();
     }
 

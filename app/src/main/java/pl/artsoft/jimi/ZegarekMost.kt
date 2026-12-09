@@ -234,6 +234,7 @@ object ZegarekMost {
 
     private fun bajty(o: Any?): ByteArray? = when (o) {
         is ByteArray -> o
+        is String -> try { android.util.Base64.decode(o, android.util.Base64.DEFAULT) } catch (e: Exception) { null }
         is List<*> -> ByteArray(o.size) { (o[it] as Number).toByte() }
         is Array<*> -> ByteArray(o.size) { (o[it] as Number).toByte() }
         else -> null
