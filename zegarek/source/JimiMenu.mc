@@ -7,6 +7,7 @@ import Toybox.WatchUi;
 // Menu poleceń. Pierwsza pozycja to "Mów" (nagranie głosu), reszta pochodzi z listy ustawianej w Jimim na telefonie
 // (Ustawienia, Zegarek Garmin, Polecenia w menu zegarka). Wiersz listy: "Etykieta|polecenie dla Jimiego".
 class MenuPolecen extends WatchUi.Menu2 {
+    var ile = 0;
 
     function initialize() {
         Menu2.initialize({ :title => new TytulMenu() });
@@ -26,10 +27,12 @@ class MenuPolecen extends WatchUi.Menu2 {
         if (lista == null || !(lista instanceof Lang.Array) || lista.size() == 0) {
             lista = domyslne();
         }
-        while (Menu2.getItemCount() > 0) {
+        while (ile > 0) {
             Menu2.deleteItem(0);
+            ile -= 1;
         }
         Menu2.addItem(new WatchUi.MenuItem("Mów", "powiedz polecenie", "__mow", {}));
+        ile += 1;
         for (var i = 0; i < lista.size(); i++) {
             var wiersz = lista[i].toString();
             var k = wiersz.find("|");
@@ -40,8 +43,10 @@ class MenuPolecen extends WatchUi.Menu2 {
                 polecenie = wiersz.substring(k + 1, wiersz.length());
             }
             Menu2.addItem(new WatchUi.MenuItem(etykieta, null, polecenie, {}));
+            ile += 1;
         }
         Menu2.addItem(new WatchUi.MenuItem("O programie", "© Artur Knez", "__info", {}));
+        ile += 1;
     }
 }
 
