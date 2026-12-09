@@ -440,7 +440,7 @@ class UstawieniaActivity : Activity() {
             val lpc = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lpc.topMargin = dp(10)
             k.addView(csw, lpc)
-            opis(k, "Wymaga aplikacji Jimi zainstalowanej na zegarku (folder zegarek w repozytorium Jimiego, instrukcja w README) i działającego Garmin Connect. Stan: " + ZegarekMost.stan)
+            opis(k, "Wymaga aplikacji Jimi zainstalowanej na zegarku (folder zegarek w repozytorium Jimiego, instrukcja w README) i działającego Garmin Connect. Stan: " + ZegarekMost.stan + "\nOstatnio od zegarka: " + ZegarekMost.dziennik)
             przycisk(k, "📝  Polecenia w menu zegarka") {
                 val pole = android.widget.EditText(this)
                 pole.setText(Ustawienia.pobierz(this, "zegarek_menu", ZegarekMost.MENU_DOMYSLNE))

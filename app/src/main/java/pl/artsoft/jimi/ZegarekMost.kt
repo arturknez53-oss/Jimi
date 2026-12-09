@@ -39,6 +39,9 @@ object ZegarekMost {
     private var urzadzenie: IQDevice? = null
     @Volatile private var gotowy = false
     @Volatile var stan: String = "wyłączony"
+    /** Ostatnie odebrane wiadomości z zegarka (do diagnostyki w Ustawieniach). */
+    @Volatile var dziennik: String = "nic jeszcze nie odebrano"
+    private var licznik = 0
         private set
 
     fun wlaczony(c: Context) = Ustawienia.pobierz(c, "zegarek_ciq", "0") == "1"
@@ -102,7 +105,11 @@ object ZegarekMost {
     }
 
     private fun naWiadomosc(ctx: Context, dane: List<Any>?) {
-        val pierwszy = dane?.firstOrNull() ?: return
+        val pierwszy = dane?.firstOrNull()
+        licznik++
+        dziennik = "#" + licznik + " " + (if (pierwszy == null) "pusta" else pierwszy.javaClass.simpleName +
+            (if (pierwszy is Map<*, *>) " klucze=" + pierwszy.keys.joinToString(",") + " d=" + (pierwszy["d"]?.javaClass?.simpleName ?: "-") else ""))
+        if (pierwszy == null) return
         val mapa = pierwszy as? Map<*, *>
         if (mapa == null) {
             val t = pierwszy.toString().trim()
@@ -159,9 +166,14 @@ object ZegarekMost {
         val i = (m["i"] as? Number)?.toInt() ?: return
         if (i < 0 || i > 400) return
         val koniec = m["e"] != null
-        val bajty = if (koniec) null else (bajty(m["d"]) ?: return)
+        val bajty = if (koniec) null else bajty(m["d"])
+        if (!koniec && bajty == null) {
+            dziennik += " | nie rozumiem pola d: " + (m["d"]?.javaClass?.name ?: "brak")
+            return
+        }
         var czesciowe: ByteArray? = null
         var pelne: ByteArray? = null
+        var brak = false
         synchronized(nagrania) {
             val teraz = System.currentTimeMillis()
             nagrania.entries.removeAll { teraz - it.value.start > 90_000L }
@@ -171,6 +183,7 @@ object ZegarekMost {
                 if (!nag.koniec) {
                     val s = nag.sklej(nag.razem)
                     if (s != null) { nag.koniec = true; pelne = s; nagrania.remove(id) }
+                    else if (teraz - nag.start > 15_000L) { nag.koniec = true; nagrania.remove(id); brak = true }
                 }
             } else if (!nag.zajety && teraz - nag.ostatniCzesciowy >= 5000L) {
                 var n = 0
@@ -188,6 +201,7 @@ object ZegarekMost {
             val nag = synchronized(nagrania) { nagrania[id]?.also { it.zajety = false } }
             if (nag != null && !t.isNullOrBlank()) wyslij(ctx, "Słyszę: " + t.trim() + " …")
         }.start()
+        if (brak) { wyslij(ctx, "Nagranie doszło niekompletne. Spróbuj jeszcze raz."); return }
         val pe = pelne ?: return
         Thread {
             val tekst = try { rozpoznaj(ctx, pe) } catch (e: Exception) { null }
