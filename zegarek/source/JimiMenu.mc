@@ -39,6 +39,7 @@ class MenuPolecen extends WatchUi.Menu2 {
             }
             Menu2.addItem(new WatchUi.MenuItem(etykieta, null, polecenie, {}));
         }
+        Menu2.addItem(new WatchUi.MenuItem("O programie", "© Artur Knez", "__info", {}));
     }
 }
 
@@ -53,6 +54,10 @@ class MenuPolecenDelegate extends WatchUi.Menu2InputDelegate {
         if (id.equals("__mow")) {
             Ekran.dyktando = new Dyktando();
             Ekran.dyktando.start();
+            return;
+        }
+        if (id.equals("__info")) {
+            Ekran.pokaz("Jimi na zegarku\n© Artur Knez\nWszelkie prawa zastrzeżone.", false);
             return;
         }
         Ekran.pokaz("Wysyłam…", false);
