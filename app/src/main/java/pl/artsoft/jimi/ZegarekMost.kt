@@ -20,9 +20,18 @@ object ZegarekMost {
     /** Lista poleceń w menu zegarka, wiersz: „Etykieta|polecenie”. Pozycję „Mów” zegarek dodaje sam. */
     const val MENU_DOMYSLNE = "Stop|stop\nKtóra godzina|która jest godzina\nJaki dziś dzień|jaki jest dzisiaj dzień\nMinutnik 5 min|ustaw minutnik na 5 minut\nMinutnik 10 min|ustaw minutnik na 10 minut"
 
-    private class Nagranie(val n: Int) {
-        val czesci = arrayOfNulls<ByteArray>(n)
+    private class Nagranie {
+        val czesci = HashMap<Int, ByteArray>()
+        var razem = -1            // ile kawałków ma całe nagranie (znane po sygnale końca)
+        var ostatniCzesciowy = 0L // kiedy ostatnio wysłaliśmy rozpoznanie na żywo
+        var zajety = false
+        var koniec = false
         val start = System.currentTimeMillis()
+        fun sklej(maks: Int): ByteArray? {
+            var wynik = ByteArray(0)
+            for (i in 0 until maks) wynik += (czesci[i] ?: return null)
+            return wynik
+        }
     }
     private val nagrania = HashMap<Long, Nagranie>()
 
@@ -143,28 +152,45 @@ object ZegarekMost {
         } catch (e: Exception) { }
     }
 
-    /** Kawałek nagrania z zegarka: {"a": numer nagrania, "i": numer kawałka, "n": ile kawałków, "d": bajty Ogg/Opus}. */
+    /** Kawałki nagrania z zegarka: {"a": numer, "i": numer kawałka, "d": bajty Ogg/Opus} albo sygnał końca {"a", "i": ile kawałków, "e": 1}.
+     *  Co ok. 5 s nagrywania odsyłamy zegarkowi rozpoznany do tej pory tekst („Słyszę: …”). */
     private fun naKawalekNagrania(ctx: Context, m: Map<*, *>) {
         val id = (m["a"] as? Number)?.toLong() ?: return
         val i = (m["i"] as? Number)?.toInt() ?: return
-        val n = (m["n"] as? Number)?.toInt() ?: return
-        if (n <= 0 || n > 400 || i < 0 || i >= n) return
-        val bajty = bajty(m["d"]) ?: return
-        val gotowe: ByteArray?
+        if (i < 0 || i > 400) return
+        val koniec = m["e"] != null
+        val bajty = if (koniec) null else (bajty(m["d"]) ?: return)
+        var czesciowe: ByteArray? = null
+        var pelne: ByteArray? = null
         synchronized(nagrania) {
             val teraz = System.currentTimeMillis()
-            nagrania.entries.removeAll { teraz - it.value.start > 60_000L }
-            val nag = nagrania.getOrPut(id) { Nagranie(n) }
-            if (nag.n != n) return
-            nag.czesci[i] = bajty
-            if (nag.czesci.any { it == null }) return
-            gotowe = nag.czesci.fold(ByteArray(0)) { a, b -> a + b!! }
-            nagrania.remove(id)
+            nagrania.entries.removeAll { teraz - it.value.start > 90_000L }
+            val nag = nagrania.getOrPut(id) { Nagranie().also { it.ostatniCzesciowy = teraz } }
+            if (koniec) nag.razem = i else if (bajty != null) nag.czesci[i] = bajty
+            if (nag.razem >= 0) {
+                if (!nag.koniec) {
+                    val s = nag.sklej(nag.razem)
+                    if (s != null) { nag.koniec = true; pelne = s; nagrania.remove(id) }
+                }
+            } else if (!nag.zajety && teraz - nag.ostatniCzesciowy >= 5000L) {
+                var n = 0
+                while (nag.czesci.containsKey(n)) n++
+                if (n > 0) {
+                    czesciowe = nag.sklej(n)
+                    nag.zajety = true
+                    nag.ostatniCzesciowy = teraz
+                }
+            }
         }
-        val pelne = gotowe ?: return
+        val cz = czesciowe
+        if (cz != null) Thread {
+            val t = try { rozpoznaj(ctx, cz) } catch (e: Exception) { null }
+            val nag = synchronized(nagrania) { nagrania[id]?.also { it.zajety = false } }
+            if (nag != null && !t.isNullOrBlank()) wyslij(ctx, "Słyszę: " + t.trim() + " …")
+        }.start()
+        val pe = pelne ?: return
         Thread {
-            wyslij(ctx, "Rozpoznaję mowę…")
-            val tekst = try { rozpoznaj(ctx, pelne) } catch (e: Exception) { null }
+            val tekst = try { rozpoznaj(ctx, pe) } catch (e: Exception) { null }
             when {
                 tekst == null -> wyslij(ctx, "Nie mogę rozpoznać mowy. Do mowy z zegarka potrzebny jest klucz Groq w Ustawieniach Jimiego i internet w telefonie.")
                 tekst.isBlank() -> wyslij(ctx, "Nic nie usłyszałem. Spróbuj jeszcze raz, bliżej mikrofonu.")

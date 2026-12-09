@@ -7,7 +7,7 @@ import Toybox.Timer;
 // Przycisk "Mów": nagranie z mikrofonu zegarka (Ogg/Opus 16 kHz mono), potem wysyłka kawałkami na telefon.
 // Telefon (Jimi) rozpoznaje mowę i odsyła odpowiedź. Nagranie trwa do stuknięcia/START albo maksymalnie 9 s.
 class Dyktando {
-    var kawalki = [];
+    var strumien = null;
     var aktywne = false;
     var wyslano = false;
     var zegarMax = null;
@@ -78,10 +78,11 @@ class Dyktando {
     }
 
     function dodaj(dane) {
-        if (aktywne) {
-            kawalki.add(dane);
-        } else if (!wyslano) {
-            kawalki.add(dane);
+        if (!wyslano) {
+            if (strumien == null) {
+                strumien = new Strumien(System.getTimer());
+            }
+            strumien.dodaj(dane);
         }
     }
 
@@ -98,12 +99,11 @@ class Dyktando {
             return;
         }
         wyslano = true;
-        if (kawalki.size() == 0) {
+        if (strumien == null) {
             Ekran.pokaz("Nic nie nagrano. Spróbuj jeszcze raz.", true);
             return;
         }
-        var sesja = System.getTimer();
-        new WysylkaNagrania(kawalki, sesja).nastepny();
+        strumien.koniec();
     }
 }
 
@@ -126,33 +126,58 @@ class WywolaniaNagrania {
     }
 }
 
-// Wysyła kawałki jeden po drugim (następny dopiero po potwierdzeniu poprzedniego).
-class WysylkaNagrania extends Communications.ConnectionListener {
-    var lista;
+// Wysyła kawałki na bieżąco, jeden po drugim (następny po potwierdzeniu poprzedniego); na końcu sygnał końca.
+class Strumien extends Communications.ConnectionListener {
+    var kolejka = [];
     var sesja;
     var idx = 0;
+    var zajety = false;
+    var koniecZgloszony = false;
+    var koniecWyslany = false;
 
-    function initialize(l, s) {
+    function initialize(s) {
         Communications.ConnectionListener.initialize();
-        lista = l;
         sesja = s;
     }
 
+    function dodaj(dane) {
+        kolejka.add(dane);
+        nastepny();
+    }
+
+    function koniec() {
+        koniecZgloszony = true;
+        nastepny();
+    }
+
     function nastepny() {
-        if (idx >= lista.size()) {
-            Ekran.pokaz("Wysłano nagranie. Czekam na Jimiego…", false);
+        if (zajety) {
             return;
         }
-        var kawalek = { "a" => sesja, "i" => idx, "n" => lista.size(), "d" => lista[idx] };
-        idx += 1;
-        Communications.transmit(kawalek, null, self);
+        if (kolejka.size() > 0) {
+            var dane = kolejka[0];
+            kolejka = kolejka.slice(1, kolejka.size());
+            zajety = true;
+            Communications.transmit({ "a" => sesja, "i" => idx, "d" => dane }, null, self);
+            idx += 1;
+        } else if (koniecZgloszony && !koniecWyslany) {
+            koniecWyslany = true;
+            zajety = true;
+            Communications.transmit({ "a" => sesja, "i" => idx, "e" => 1 }, null, self);
+        }
     }
 
     function onComplete() {
+        zajety = false;
+        if (koniecWyslany && kolejka.size() == 0) {
+            Ekran.pokaz("Wysłano nagranie. Czekam na Jimiego…", false);
+            return;
+        }
         nastepny();
     }
 
     function onError() {
+        zajety = false;
         Ekran.pokaz("Błąd wysyłania nagrania na telefon.", true);
     }
 }
