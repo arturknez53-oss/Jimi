@@ -428,6 +428,22 @@ class UstawieniaActivity : Activity() {
             przycisk(k, "🕙  Wysyłaj do godziny: " + ZegarekModul.do_(this) + ":00") {
                 android.app.TimePickerDialog(this, { _, h, _ -> Ustawienia.zapisz(this, "zegarek_do", h.toString()); recreate() }, ZegarekModul.do_(this), 0, true).show()
             }
+            val csw = Switch(this)
+            csw.text = "Aplikacja Jimi na zegarku (Connect IQ): polecenia z menu zegarka"
+            styl(csw)
+            csw.textSize = 16f
+            csw.isChecked = ZegarekMost.wlaczony(this)
+            csw.setOnCheckedChangeListener { _, v ->
+                Ustawienia.zapisz(this, "zegarek_ciq", if (v) "1" else "0")
+                if (v) ZegarekMost.start(this) else ZegarekMost.stop(this)
+            }
+            val lpc = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lpc.topMargin = dp(10)
+            k.addView(csw, lpc)
+            opis(k, "Wymaga aplikacji Jimi zainstalowanej na zegarku (folder zegarek w repozytorium Jimiego, instrukcja w README) i działającego Garmin Connect. Stan: " + ZegarekMost.stan)
+            przycisk(k, "⌚  Wyślij test na ekran aplikacji w zegarku") {
+                ZegarekMost.wyslij(this, "Test: Jimi widzi zegarek.")
+            }
             przycisk(k, "📲  Wyślij test na zegarek") {
                 ZegarekModul.wyslij(this, "Test: Jimi jest połączony z zegarkiem.", true)
             }

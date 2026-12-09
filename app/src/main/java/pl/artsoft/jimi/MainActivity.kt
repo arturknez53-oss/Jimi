@@ -643,6 +643,7 @@ class MainActivity : Activity() {
         panelBazy.removeCallbacks(tykBazy); panelBazy.post(tykBazy)
         tloWideo?.wznow()
         NasluchUsluga.appWidoczna = true
+        ZegarekMost.start(this)
         NasluchUsluga.stop(this)
         reczneMikrofon = false
         if (Ustawienia.czuwanie(this) &&

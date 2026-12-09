@@ -67,6 +67,16 @@ object ZegarekModul : Modul {
         return true
     }
 
+    /** Wykonuje polecenie z zegarka tak, jakby je wpisać: moduły, a gdy nic nie pasuje, AI (krótka odpowiedź). */
+    fun przetworz(app: Context, tekst: String): String {
+        val odp = try { Moduly.sprobuj(app, tekst) } catch (e: Exception) { null } ?: run {
+            val dost = Ustawienia.dostawcy(app)
+            if (dost.isEmpty()) "Brak klucza API w ustawieniach."
+            else Akcje.wyodrebnij(Ai.zapytaj(dost, listOf(Wiad("user", tekst + "\n(Odpowiedz maksymalnie dwoma krótkimi zdaniami, bez markdown: odpowiedź idzie na mały ekran zegarka.)"))).tekst).tekst.ifBlank { "Dobrze." }
+        }
+        return odp.take(400)
+    }
+
     fun odczytajOdpowiedz(i: Intent): String? = RemoteInput.getResultsFromIntent(i)?.getCharSequence(KLUCZ_ODP)?.toString()
 
     override val polecenia: List<Polecenie> = listOf(
@@ -96,12 +106,7 @@ class ZegarekOdbiornik : BroadcastReceiver() {
         val p = goAsync()
         Thread {
             try {
-                val odp = try { Moduly.sprobuj(app, tekst) } catch (e: Exception) { null } ?: run {
-                    val dost = Ustawienia.dostawcy(app)
-                    if (dost.isEmpty()) "Brak klucza API w ustawieniach."
-                    else Akcje.wyodrebnij(Ai.zapytaj(dost, listOf(Wiad("user", tekst + "\n(Odpowiedz maksymalnie dwoma krótkimi zdaniami, bez markdown: odpowiedź idzie na mały ekran zegarka.)"))).tekst).tekst.ifBlank { "Dobrze." }
-                }
-                ZegarekModul.wyslij(app, odp.take(400), true)
+                ZegarekModul.wyslij(app, ZegarekModul.przetworz(app, tekst), true)
             } catch (e: Exception) {
                 ZegarekModul.wyslij(app, "Nie udało się uzyskać odpowiedzi.", true)
             } finally { p.finish() }

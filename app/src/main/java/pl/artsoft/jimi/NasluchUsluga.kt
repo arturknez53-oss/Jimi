@@ -128,6 +128,7 @@ class NasluchUsluga : Service() {
             } catch (e: Exception) { }
         }
         CzuwanieStraznik.zaplanuj(this)
+        ZegarekMost.start(this)
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
@@ -153,6 +154,7 @@ class NasluchUsluga : Service() {
         zyje = false
         Ustawienia.zapisz(this, "czuw_zywa", "0")
         try { blokada?.let { if (it.isHeld) it.release() } } catch (e: Exception) { }
+        if (!appWidoczna) ZegarekMost.stop(this)
         nasluch?.stop()
         tts?.stop()
         tts?.shutdown()

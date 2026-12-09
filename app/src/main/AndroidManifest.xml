@@ -54,6 +54,7 @@
             <data android:scheme="geo" />
         </intent>
         <package android:name="com.sec.android.app.music" />
+        <package android:name="com.garmin.android.apps.connectmobile" />
     </queries>
 
     <application

@@ -52,4 +52,6 @@ dependencies {
     // lokalne wykrywanie hasła "Jimi" (oszczędność baterii zamiast pętli rozpoznawania Google)
     implementation("com.alphacephei:vosk-android:0.3.47")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
+    // Garmin Connect IQ: rozmowa z aplikacją Jimi na zegarku Fenix
+    implementation("com.garmin.connectiq:ciq-companion-app-sdk:2.0.3@aar")
 }
