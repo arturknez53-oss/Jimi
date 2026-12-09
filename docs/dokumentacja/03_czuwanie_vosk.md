@@ -1,0 +1,3 @@
+# Czuwanie na hasło „Jimi” (Vosk)
+
+Od 8.12.2026 hasło wykrywa lokalnie Vosk (model `vosk-model-small-en-us-0.15`, ok. 40 MB, pobierany przy pierwszym włączeniu; wykrywa energię i krótkie wypowiedzi do 3 słów zawierające „jimi/jimmy/jimmie”). Powód: oszczędzanie baterii względem Google. Przełącznik w Ustawieniach: Google lub Vosk; przy błędzie Vosk powrót do Google. Porcupine odrzucony (darmowy plan skończył się 30.06.2026). Zużycie baterii Vosk vs Google do porównania. Usterka poprawiona: przy ograniczonej gramatyce każda wypowiedź budziła Jimiego, teraz używany jest słownik otwarty (build 357).
