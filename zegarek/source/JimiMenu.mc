@@ -1,4 +1,6 @@
 import Toybox.Communications;
+import Toybox.Graphics;
+import Toybox.Application;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
@@ -7,7 +9,7 @@ import Toybox.WatchUi;
 class MenuPolecen extends WatchUi.Menu2 {
 
     function initialize() {
-        Menu2.initialize({ :title => "Jimi" });
+        Menu2.initialize({ :title => new TytulMenu() });
     }
 
     function domyslne() {
@@ -77,5 +79,28 @@ class Wysylka extends Communications.ConnectionListener {
 
     function onError() {
         Ekran.pokaz("Brak połączenia z telefonem. Sprawdź Garmin Connect i Jimiego.", true);
+    }
+}
+
+// Tytuł menu: ikona Jimiego (jak na telefonie) i napis.
+class TytulMenu extends WatchUi.Drawable {
+    var ikona;
+
+    function initialize() {
+        Drawable.initialize({});
+        ikona = WatchUi.loadResource(Rez.Drawables.MenuIcon);
+    }
+
+    function draw(dc as Graphics.Dc) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var iw = ikona.getWidth();
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        var napis = "Jimi";
+        var tw = dc.getTextWidthInPixels(napis, Graphics.FONT_SMALL);
+        var razem = iw + 8 + tw;
+        var x = (w - razem) / 2;
+        dc.drawBitmap(x, (h - ikona.getHeight()) / 2, ikona);
+        dc.drawText(x + iw + 8, h / 2, Graphics.FONT_SMALL, napis, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }
