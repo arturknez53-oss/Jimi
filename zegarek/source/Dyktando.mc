@@ -114,11 +114,11 @@ class WywolaniaNagrania {
         wlasciciel = w;
     }
 
-    function onData(dane) as Void {
+    function onData(dane as Lang.ByteArray) as Void {
         wlasciciel.dodaj(dane);
     }
 
-    function onError(kod) as Void {
+    function onError(kod as Audio.Capture.Error) as Void {
         wlasciciel.blad(kod);
     }
 
