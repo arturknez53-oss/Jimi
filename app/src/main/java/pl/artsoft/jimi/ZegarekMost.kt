@@ -1,6 +1,9 @@
 package pl.artsoft.jimi
 
 import android.content.Context
+import java.io.DataOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import com.garmin.android.connectiq.ConnectIQ
 import com.garmin.android.connectiq.IQApp
 import com.garmin.android.connectiq.IQDevice
@@ -13,6 +16,15 @@ import com.garmin.android.connectiq.IQDevice
 object ZegarekMost {
     /** Ten sam identyfikator co w zegarek/manifest.xml (tam bez kresek). */
     const val ID_APLIKACJI = "b86187ae-0cba-4d95-bdcd-c6e07aac579a"
+
+    /** Lista poleceń w menu zegarka, wiersz: „Etykieta|polecenie”. Pozycję „Mów” zegarek dodaje sam. */
+    const val MENU_DOMYSLNE = "Stop|stop\nKtóra godzina|która jest godzina\nJaki dziś dzień|jaki jest dzisiaj dzień\nMinutnik 5 min|ustaw minutnik na 5 minut\nMinutnik 10 min|ustaw minutnik na 10 minut"
+
+    private class Nagranie(val n: Int) {
+        val czesci = arrayOfNulls<ByteArray>(n)
+        val start = System.currentTimeMillis()
+    }
+    private val nagrania = HashMap<Long, Nagranie>()
 
     private var ciq: ConnectIQ? = null
     private var urzadzenie: IQDevice? = null
@@ -74,6 +86,7 @@ object ZegarekMost {
             k.registerForAppEvents(d, IQApp(ID_APLIKACJI), ConnectIQ.IQApplicationEventListener { _, _, wiadomosc, _ ->
                 naWiadomosc(ctx, wiadomosc)
             })
+            wyslijMenu(ctx)
         } catch (e: Exception) {
             stan = "błąd: " + e.javaClass.simpleName + " " + (e.message ?: "")
         }
@@ -81,12 +94,127 @@ object ZegarekMost {
 
     private fun naWiadomosc(ctx: Context, dane: List<Any>?) {
         val pierwszy = dane?.firstOrNull() ?: return
-        val tekst = (if (pierwszy is Map<*, *>) pierwszy["t"]?.toString() else pierwszy.toString())?.trim().orEmpty()
-        if (tekst.isEmpty()) return
+        val mapa = pierwszy as? Map<*, *>
+        if (mapa == null) {
+            val t = pierwszy.toString().trim()
+            if (t.isNotEmpty()) polecenie(ctx, t)
+            return
+        }
+        when {
+            mapa["c"]?.toString() == "menu" -> wyslijMenu(ctx)
+            mapa["a"] != null -> naKawalekNagrania(ctx, mapa)
+            mapa["t"] != null -> {
+                val t = mapa["t"].toString().trim()
+                if (t.isNotEmpty()) polecenie(ctx, t)
+            }
+        }
+    }
+
+    /** Polecenie z menu zegarka: wykonujemy jak wpisane, odpowiedź na ekran zegarka (i na głos z telefonu). */
+    private fun polecenie(ctx: Context, tekst: String, zMowy: Boolean = false) {
         Thread {
             val odp = try { ZegarekModul.przetworz(ctx, tekst) } catch (e: Exception) { "Nie udało się uzyskać odpowiedzi." }
             wyslij(ctx, odp)
+            if (czytajNaGlos(ctx)) try { Mowa.powiedz(ctx, odp) } catch (e: Exception) { }
         }.start()
+    }
+
+    fun czytajNaGlos(c: Context) = Ustawienia.pobierz(c, "zegarek_mow", "1") == "1"
+
+    /** Odsyła zegarkowi listę poleceń ustawioną w Jimim. */
+    fun wyslijMenu(c: Context) {
+        val k = ciq
+        val d = urzadzenie
+        if (k == null || d == null || !gotowy) return
+        val wiersze = ArrayList<String>()
+        for (w in Ustawienia.pobierz(c, "zegarek_menu", MENU_DOMYSLNE).lines()) {
+            val t = w.trim()
+            if (t.isEmpty()) continue
+            val i = t.indexOf('|')
+            val et = (if (i > 0) t.substring(0, i) else t).trim().take(26)
+            val pol = (if (i > 0) t.substring(i + 1) else t).trim()
+            if (et.isNotEmpty() && pol.isNotEmpty()) wiersze.add("$et|$pol")
+            if (wiersze.size >= 12) break
+        }
+        try {
+            val ladunek = HashMap<String, Any>()
+            ladunek["m"] = wiersze
+            k.sendMessage(d, IQApp(ID_APLIKACJI), ladunek, ConnectIQ.IQSendMessageListener { _, _, _ -> })
+        } catch (e: Exception) { }
+    }
+
+    /** Kawałek nagrania z zegarka: {"a": numer nagrania, "i": numer kawałka, "n": ile kawałków, "d": bajty Ogg/Opus}. */
+    private fun naKawalekNagrania(ctx: Context, m: Map<*, *>) {
+        val id = (m["a"] as? Number)?.toLong() ?: return
+        val i = (m["i"] as? Number)?.toInt() ?: return
+        val n = (m["n"] as? Number)?.toInt() ?: return
+        if (n <= 0 || n > 400 || i < 0 || i >= n) return
+        val bajty = bajty(m["d"]) ?: return
+        val gotowe: ByteArray?
+        synchronized(nagrania) {
+            val teraz = System.currentTimeMillis()
+            nagrania.entries.removeAll { teraz - it.value.start > 60_000L }
+            val nag = nagrania.getOrPut(id) { Nagranie(n) }
+            if (nag.n != n) return
+            nag.czesci[i] = bajty
+            if (nag.czesci.any { it == null }) return
+            gotowe = nag.czesci.fold(ByteArray(0)) { a, b -> a + b!! }
+            nagrania.remove(id)
+        }
+        val pelne = gotowe ?: return
+        Thread {
+            wyslij(ctx, "Rozpoznaję mowę…")
+            val tekst = try { rozpoznaj(ctx, pelne) } catch (e: Exception) { null }
+            when {
+                tekst == null -> wyslij(ctx, "Nie mogę rozpoznać mowy. Do mowy z zegarka potrzebny jest klucz Groq w Ustawieniach Jimiego i internet w telefonie.")
+                tekst.isBlank() -> wyslij(ctx, "Nic nie usłyszałem. Spróbuj jeszcze raz, bliżej mikrofonu.")
+                else -> {
+                    wyslij(ctx, "Usłyszałem: " + tekst.trim() + "\n\nMyślę…")
+                    val odp = try { ZegarekModul.przetworz(ctx, tekst.trim()) } catch (e: Exception) { "Nie udało się uzyskać odpowiedzi." }
+                    wyslij(ctx, "Usłyszałem: " + tekst.trim() + "\n\n" + odp)
+                    if (czytajNaGlos(ctx)) try { Mowa.powiedz(ctx, odp) } catch (e: Exception) { }
+                }
+            }
+        }.start()
+    }
+
+    private fun bajty(o: Any?): ByteArray? = when (o) {
+        is ByteArray -> o
+        is List<*> -> ByteArray(o.size) { (o[it] as Number).toByte() }
+        is Array<*> -> ByteArray(o.size) { (o[it] as Number).toByte() }
+        else -> null
+    }
+
+    /** Rozpoznawanie mowy w chmurze (Groq Whisper): nagranie Ogg/Opus z zegarka, język polski. Zwraca null przy braku klucza lub błędzie. */
+    private fun rozpoznaj(c: Context, ogg: ByteArray): String? {
+        val klucz = Ustawienia.pobierz(c, "klucz_groq")
+        if (klucz.isBlank()) return null
+        val granica = "----jimi" + System.currentTimeMillis()
+        val pol = URL("https://api.groq.com/openai/v1/audio/transcriptions").openConnection() as HttpURLConnection
+        try {
+            pol.requestMethod = "POST"
+            pol.doOutput = true
+            pol.connectTimeout = 15000
+            pol.readTimeout = 40000
+            pol.setRequestProperty("Authorization", "Bearer $klucz")
+            pol.setRequestProperty("Content-Type", "multipart/form-data; boundary=$granica")
+            DataOutputStream(pol.outputStream).use { o ->
+                fun pole(nazwa: String, wartosc: String) {
+                    o.write(("--$granica\r\nContent-Disposition: form-data; name=\"$nazwa\"\r\n\r\n$wartosc\r\n").toByteArray())
+                }
+                pole("model", "whisper-large-v3-turbo")
+                pole("language", "pl")
+                pole("response_format", "text")
+                pole("temperature", "0")
+                o.write(("--$granica\r\nContent-Disposition: form-data; name=\"file\"; filename=\"mowa.ogg\"\r\nContent-Type: audio/ogg\r\n\r\n").toByteArray())
+                o.write(ogg)
+                o.write(("\r\n--$granica--\r\n").toByteArray())
+            }
+            if (pol.responseCode != 200) return null
+            return pol.inputStream.bufferedReader().use { it.readText() }.trim()
+        } finally {
+            pol.disconnect()
+        }
     }
 
     /** Odsyła tekst na ekran aplikacji w zegarku; gdy się nie da, idzie zwykłe powiadomienie (lustrzane na zegarek). */

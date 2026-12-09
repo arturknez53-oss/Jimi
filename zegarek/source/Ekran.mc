@@ -8,6 +8,8 @@ module Ekran {
     var tekst = "";
     var otwarty = false;
     var przesuniecie = 0;
+    var menu = null;       // menu poleceń (żeby telefon mógł je odświeżyć)
+    var dyktando = null;   // trwające nagranie (przycisk Mów)
 
     function pokaz(t, wibruj) {
         tekst = t;
@@ -110,7 +112,18 @@ class OdpowiedzDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
+    // Stuknięcie ekranu albo START: koniec nagrywania.
+    function onSelect() {
+        if (Ekran.dyktando != null) {
+            Ekran.dyktando.stop();
+        }
+        return true;
+    }
+
     function onBack() {
+        if (Ekran.dyktando != null) {
+            Ekran.dyktando.anuluj();
+        }
         Ekran.otwarty = false;
         WatchUi.popView(WatchUi.SLIDE_DOWN);
         return true;

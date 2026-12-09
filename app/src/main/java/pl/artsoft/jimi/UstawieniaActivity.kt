@@ -441,6 +441,37 @@ class UstawieniaActivity : Activity() {
             lpc.topMargin = dp(10)
             k.addView(csw, lpc)
             opis(k, "Wymaga aplikacji Jimi zainstalowanej na zegarku (folder zegarek w repozytorium Jimiego, instrukcja w README) i działającego Garmin Connect. Stan: " + ZegarekMost.stan)
+            przycisk(k, "📝  Polecenia w menu zegarka") {
+                val pole = android.widget.EditText(this)
+                pole.setText(Ustawienia.pobierz(this, "zegarek_menu", ZegarekMost.MENU_DOMYSLNE))
+                pole.minLines = 6
+                pole.gravity = Gravity.TOP
+                pole.setPadding(dp(16), dp(12), dp(16), dp(12))
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Polecenia w menu zegarka")
+                    .setMessage("Jeden wiersz to jedna pozycja: Etykieta|polecenie dla Jimiego (np. Minutnik 3 min|ustaw minutnik na 3 minuty). Bez kreski etykieta jest poleceniem. Do 12 pozycji; „Mów” zegarek dodaje sam.")
+                    .setView(pole)
+                    .setPositiveButton("Zapisz") { _, _ ->
+                        Ustawienia.zapisz(this, "zegarek_menu", pole.text.toString())
+                        ZegarekMost.wyslijMenu(this)
+                        Toast.makeText(this, "Zapisane. Zegarek dostanie nową listę, gdy aplikacja jest połączona.", Toast.LENGTH_LONG).show()
+                    }
+                    .setNeutralButton("Przywróć domyślne") { _, _ ->
+                        Ustawienia.zapisz(this, "zegarek_menu", ZegarekMost.MENU_DOMYSLNE)
+                        ZegarekMost.wyslijMenu(this)
+                    }
+                    .setNegativeButton("Anuluj", null)
+                    .show()
+            }
+            val msw = Switch(this)
+            msw.text = "Czytaj odpowiedź na głos z telefonu (gdy polecenie przyszło z zegarka)"
+            styl(msw)
+            msw.textSize = 16f
+            msw.isChecked = ZegarekMost.czytajNaGlos(this)
+            msw.setOnCheckedChangeListener { _, v -> Ustawienia.zapisz(this, "zegarek_mow", if (v) "1" else "0") }
+            val lpm = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lpm.topMargin = dp(10)
+            k.addView(msw, lpm)
             przycisk(k, "⌚  Wyślij test na ekran aplikacji w zegarku") {
                 ZegarekMost.wyslij(this, "Test: Jimi widzi zegarek.")
             }

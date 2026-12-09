@@ -2,21 +2,43 @@ import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
-// Lista poleceń: etykieta na zegarku i tekst, który trafia do Jimiego tak, jakbyś go wpisał.
-// Chcesz inne polecenie? Dopisz tu wiersz addPolecenie("Etykieta", "tekst dla Jimiego").
+// Menu poleceń. Pierwsza pozycja to "Mów" (nagranie głosu), reszta pochodzi z listy ustawianej w Jimim na telefonie
+// (Ustawienia, Zegarek Garmin, Polecenia w menu zegarka). Wiersz listy: "Etykieta|polecenie dla Jimiego".
 class MenuPolecen extends WatchUi.Menu2 {
 
     function initialize() {
         Menu2.initialize({ :title => "Jimi" });
-        addPolecenie("Stop", "stop");
-        addPolecenie("Która godzina", "która jest godzina");
-        addPolecenie("Jaki dziś dzień", "jaki jest dzisiaj dzień");
-        addPolecenie("Minutnik 5 min", "ustaw minutnik na 5 minut");
-        addPolecenie("Minutnik 10 min", "ustaw minutnik na 10 minut");
     }
 
-    function addPolecenie(etykieta, tekst) {
-        Menu2.addItem(new WatchUi.MenuItem(etykieta, null, tekst, {}));
+    function domyslne() {
+        return [
+            "Stop|stop",
+            "Która godzina|która jest godzina",
+            "Jaki dziś dzień|jaki jest dzisiaj dzień",
+            "Minutnik 5 min|ustaw minutnik na 5 minut",
+            "Minutnik 10 min|ustaw minutnik na 10 minut"
+        ];
+    }
+
+    function ustaw(lista) {
+        if (lista == null || !(lista instanceof Lang.Array) || lista.size() == 0) {
+            lista = domyslne();
+        }
+        while (Menu2.getItemCount() > 0) {
+            Menu2.deleteItem(0);
+        }
+        Menu2.addItem(new WatchUi.MenuItem("Mów", "powiedz polecenie", "__mow", {}));
+        for (var i = 0; i < lista.size(); i++) {
+            var wiersz = lista[i].toString();
+            var k = wiersz.find("|");
+            var etykieta = wiersz;
+            var polecenie = wiersz;
+            if (k != null) {
+                etykieta = wiersz.substring(0, k);
+                polecenie = wiersz.substring(k + 1, wiersz.length());
+            }
+            Menu2.addItem(new WatchUi.MenuItem(etykieta, null, polecenie, {}));
+        }
     }
 }
 
@@ -27,9 +49,14 @@ class MenuPolecenDelegate extends WatchUi.Menu2InputDelegate {
     }
 
     function onSelect(item) {
-        var polecenie = item.getId();
+        var id = item.getId();
+        if (id.equals("__mow")) {
+            Ekran.dyktando = new Dyktando();
+            Ekran.dyktando.start();
+            return;
+        }
         Ekran.pokaz("Wysyłam…", false);
-        Communications.transmit({ "t" => polecenie }, null, new Wysylka());
+        Communications.transmit({ "t" => id }, null, new Wysylka());
     }
 }
 

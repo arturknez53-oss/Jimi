@@ -1,7 +1,12 @@
 # Jimi na zegarek Garmin Fenix 8 (Connect IQ)
 
-Aplikacja na zegarek: menu poleceń (Stop, Która godzina, Minutnik…) i ekran z odpowiedzią Jimiego.
-Polecenie leci przez Garmin Connect na telefon do Jimiego, odpowiedź wraca na ekran zegarka z wibracją.
+Aplikacja na zegarek: przycisk „Mów” (nagranie z mikrofonu zegarka), menu poleceń z listy ustawianej w Jimim na telefonie
+i ekran z odpowiedzią Jimiego. Polecenie leci przez Garmin Connect na telefon, odpowiedź wraca na ekran zegarka z wibracją
+i jest czytana na głos z telefonu.
+
+Mów: nagranie (do 9 s, koniec stuknięciem ekranu albo START) idzie na telefon, Jimi rozpoznaje mowę przez Groq (klucz Groq w Ustawieniach
+Jimiego) i wykonuje polecenie. Wymaga SDK Connect IQ 9.3 lub nowszego i uprawnienia mikrofonu dla aplikacji.
+Lista poleceń: w Jimim, Ustawienia, Zegarek Garmin, Polecenia w menu zegarka (nie trzeba nic kompilować).
 Zegarek: Fenix 8 47 mm (`fenix847mm`). © Artur Knez
 
 ## Jednorazowa instalacja na laptopie (Windows)

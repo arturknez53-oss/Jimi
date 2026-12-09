@@ -1,11 +1,12 @@
 <?xml version="1.0"?>
 <iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
-    <iq:application entry="JimiApp" id="b86187ae0cba4d95bdcdc6e07aac579a" launcherIcon="@Drawables.LauncherIcon" minApiLevel="4.0.0" name="@Strings.AppName" type="watch-app">
+    <iq:application entry="JimiApp" id="b86187ae0cba4d95bdcdc6e07aac579a" launcherIcon="@Drawables.LauncherIcon" minApiLevel="6.0.3" name="@Strings.AppName" type="watch-app">
         <iq:products>
             <iq:product id="fenix847mm"/>
         </iq:products>
         <iq:permissions>
             <iq:uses-permission id="Communications"/>
+            <iq:uses-permission id="AudioInput"/>
         </iq:permissions>
         <iq:languages>
             <iq:language>eng</iq:language>
