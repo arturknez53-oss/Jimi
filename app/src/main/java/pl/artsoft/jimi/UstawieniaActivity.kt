@@ -338,6 +338,44 @@ class UstawieniaActivity : Activity() {
             val lpw = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lpw.topMargin = dp(10)
             k.addView(wl, lpw)
+            val vs = Switch(this)
+            vs.text = "Wykrywaj hasło „Jimi” lokalnie (Vosk) zamiast przez Google: mniejsze zużycie baterii (eksperyment; pierwsze włączenie pobiera model ok. 40 MB, potrzebny internet)"
+            styl(vs)
+            vs.textSize = 16f
+            vs.isChecked = Ustawienia.pobierz(this, "wykrywanie_hasla", "google") == "vosk"
+            var bezReakcji = false
+            vs.setOnCheckedChangeListener { _, v ->
+                if (bezReakcji) return@setOnCheckedChangeListener
+                if (!v) {
+                    Ustawienia.zapisz(this, "wykrywanie_hasla", "google")
+                    try { Nasluch.biezacy?.let { it.pauzuj(); it.wznow() } } catch (e: Exception) { }
+                } else if (HasloVosk.gotowy(this)) {
+                    Ustawienia.zapisz(this, "wykrywanie_hasla", "vosk")
+                    try { Nasluch.biezacy?.let { it.pauzuj(); it.wznow() } } catch (e: Exception) { }
+                } else {
+                    val okno = android.app.AlertDialog.Builder(this).setTitle("Pobieranie modelu Vosk").setMessage("0%").setCancelable(false).show()
+                    Thread {
+                        val blad = HasloVosk.pobierzModel(applicationContext) { p -> runOnUiThread { okno.setMessage("$p%") } }
+                        runOnUiThread {
+                            okno.dismiss()
+                            if (blad == null) {
+                                Ustawienia.zapisz(this, "wykrywanie_hasla", "vosk")
+                                try { Nasluch.biezacy?.let { it.pauzuj(); it.wznow() } } catch (e: Exception) { }
+                                Toast.makeText(this, "Model pobrany. Hasło „Jimi” jest wykrywane lokalnie.", Toast.LENGTH_LONG).show()
+                            } else {
+                                bezReakcji = true
+                                vs.isChecked = false
+                                bezReakcji = false
+                                Toast.makeText(this, blad, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }.start()
+                }
+            }
+            val lpv = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lpv.topMargin = dp(10)
+            k.addView(vs, lpv)
+            opis(k, "Z Vosk po haśle słychać „Słucham.”, a dopiero potem mów polecenie (nie w jednym zdaniu z hasłem). Gdy Vosk zawiedzie, Jimi sam wraca do rozpoznawania Google. Porównaj zużycie baterii: Ustawienia Androida, Bateria, Jimi i „Rozpoznawanie i synteza mowy”.")
             val auto = Switch(this)
             auto.text = "Uruchamiaj Jimiego ze startem telefonu (po restarcie otworzy się sam i wznowi nasłuch)"
             styl(auto)

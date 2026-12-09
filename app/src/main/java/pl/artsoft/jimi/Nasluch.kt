@@ -49,6 +49,34 @@ class Nasluch(
     private var pustychZRzedu = 0
     private var odKiedyCisza = 0L
 
+    /** Lokalne wykrywanie hasła (Vosk) zamiast pętli rozpoznawania Google; włączane w Ustawieniach → Czuwanie. */
+    private val vosk by lazy { HasloVosk(akt.applicationContext) }
+    @Volatile private var voskBlad = false
+    private fun trybVosk(): Boolean =
+        !voskBlad && Ustawienia.pobierz(akt, "wykrywanie_hasla", "google") == "vosk" && HasloVosk.gotowy(akt)
+
+    private fun startVosk() {
+        if (vosk.pracuje()) return
+        ostatniaPetla = System.currentTimeMillis()
+        vosk.start({
+            // hasło usłyszane: budzimy Jimiego, a polecenia przyjmie zwykłe rozpoznawanie
+            if (dziala && !czuwa && !pauza && !tylkoStop) {
+                obudz()
+                naObudzenie()
+                if (!pauza) { ui.removeCallbacks(ponow); ui.postDelayed(ponow, 300) }
+            } else if (dziala && !pauza) {
+                ui.removeCallbacks(ponow); ui.postDelayed(ponow, 300)
+            }
+        }, { blad ->
+            // Vosk nie działa: wracamy do rozpoznawania Google (do ponownego uruchomienia Jimiego)
+            voskBlad = true
+            Ustawienia.zapisz(akt, "vosk_blad", CzuwanieStraznik.czas() + " " + blad)
+            if (dziala && !pauza) { ui.removeCallbacks(ponow); ui.post(ponow) }
+        })
+    }
+
+    private fun stopVosk() { try { vosk.stop() } catch (e: Exception) { } }
+
     /**
      * Oszczędzanie baterii: gdy ekran jest wyłączony, telefon nie ładuje się i od dawna nikt nic nie mówi,
      * przerwa między kolejnymi sesjami nasłuchu rośnie (najpierw 250 ms, po 2 min ciszy 700 ms, po 10 min 1,2 s).
@@ -73,7 +101,7 @@ class Nasluch(
     private val straznik = object : Runnable {
         override fun run() {
             if (!dziala) return
-            if (!pauza && ostatniaPetla > 0 && System.currentTimeMillis() - ostatniaPetla > 90_000L) {
+            if (!pauza && !(trybVosk() && vosk.pracuje()) && ostatniaPetla > 0 && System.currentTimeMillis() - ostatniaPetla > 90_000L) {
                 reanimacji++
                 Ustawienia.zapisz(akt, "czuw_reanimacji", ((Ustawienia.pobierz(akt, "czuw_reanimacji", "0").toIntOrNull() ?: 0) + 1).toString())
                 stworz()
@@ -89,6 +117,7 @@ class Nasluch(
             ", pauza: " + pauza + ", muzyka gra: " + (dzwiek.isMusicActive || Odtwarzacz.graRadio()) +
             "\nStartów: " + startow + ", wyników: " + wynikow + ", błędów: " + bledow + " (ostatni kod: " + ostatniBlad + ")" +
             "\nOstatnio usłyszane: " + (if (ostatniTekst.isBlank()) "nic" else ostatniTekst) +
+            "\nWykrywanie hasła: " + (if (trybVosk()) "Vosk (lokalnie), pracuje: " + vosk.pracuje() + ", wykryć: " + vosk.wykryc else "Google" + (if (voskBlad) " (Vosk zgłosił błąd: " + vosk.ostatniBlad + ")" else "")) +
             "\nSłuchawki BT: " + (Mikrofon.urzadzenie(akt)?.productName ?: "brak") + ", mikrofon BT aktywny: " + Mikrofon.aktywny()
 
     private val ui = Handler(Looper.getMainLooper())
@@ -230,6 +259,7 @@ class Nasluch(
 
     fun stop() {
         dziala = false
+        try { vosk.zwolnij() } catch (e: Exception) { }
         ui.removeCallbacks(straznik)
         Mikrofon.uzyj(akt, false)
         oddajFokus()
@@ -262,6 +292,7 @@ class Nasluch(
     fun pauzuj() {
         tylkoStop = false
         pauza = true
+        stopVosk()
         zamknijStrumien()
         oddajFokus()
         odcisz()
@@ -302,6 +333,11 @@ class Nasluch(
             naStan(false)
             // koniec rozmowy: oddajemy słuchawkom Bluetooth dobrą jakość dźwięku (A2DP) zamiast trzymać je w trybie rozmowy
             Mikrofon.uzyj(akt, false)
+            if (dziala && !pauza && trybVosk()) {
+                try { rozpoznawacz?.cancel() } catch (e: Exception) { }
+                ui.removeCallbacks(ponow)
+                ui.post(ponow)
+            }
         }
     }
 
@@ -376,6 +412,15 @@ class Nasluch(
     private fun sluchajZnowu() {
         if (!dziala || pauza) return
         ostatniaPetla = System.currentTimeMillis()
+        // Śpimy i włączone jest lokalne wykrywanie hasła: słucha Vosk, rozpoznawanie Google zostaje wyłączone.
+        if (!czuwa && !tylkoStop && trybVosk()) {
+            try { rozpoznawacz?.cancel() } catch (e: Exception) { }
+            zamknijStrumien()
+            if (Mikrofon.aktywny()) Mikrofon.uzyj(akt, false)
+            startVosk()
+            return
+        }
+        stopVosk()
         // Każde uruchomienie rozpoznawania zabiera fokus audio i wstrzymuje muzykę lub radio, co ciągle ją przerywa.
         // Gdy coś gra, nie słuchamy (muzyka i tak zagłuszyłaby hasło) i sprawdzamy ponownie za chwilę.
         if (!tylkoStop && (dzwiek.isMusicActive || Odtwarzacz.graRadio())) {
