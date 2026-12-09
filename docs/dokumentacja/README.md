@@ -13,3 +13,6 @@
 
 Pełny dziennik projektu Jimi (architektura, dostawcy AI, etapy, audyt CM5, decyzje) prowadzony jest w dokumencie Claude „Jimi (Android): dokumentacja”; kolejne zapisy trafiają tam na bieżąco. Zobacz też `docs/MODULY.md` (opis modułów aplikacji) i `docs/CREDITS.md`.
 Dokumentacja Nawigacji: repozytorium `Nawigacja`, gałąź `dokumentacja`, katalog `docs/`.
+| `07_katalog_plikow_kodu.md` | Katalog wszystkich plików Kotlin (linie, opis z komentarzy) |
+| `08_stan_aplikacji.md` | Uprawnienia, aktywności, usługi, dane, rozbieżności z dokumentem |
+
