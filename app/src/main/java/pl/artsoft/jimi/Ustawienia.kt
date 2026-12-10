@@ -11,11 +11,15 @@ object Ustawienia {
     const val MODEL_GEMINI = "gemini-3.8-flash"
     const val MODEL_GROQ = "openai/gpt-oss-120b"
     const val MODEL_OPENROUTER = "openrouter/free"
+    /** Domyślny adres Ollamy na serwerze domowym (hpserwer, przez Tailscale). Puste pole w ustawieniach = Ollama wyłączona. */
+    const val OLLAMA_URL = "http://100.67.34.122:11434"
 
     private fun p(c: Context) = c.getSharedPreferences(PLIK, Context.MODE_PRIVATE)
 
     fun pobierz(c: Context, nazwa: String, domyslna: String = ""): String =
         p(c).getString(nazwa, domyslna) ?: domyslna
+
+    fun maZapisane(c: Context, nazwa: String): Boolean = p(c).contains(nazwa)
 
     fun zapisz(c: Context, nazwa: String, wartosc: String) {
         p(c).edit().putString(nazwa, wartosc.trim()).apply()
@@ -58,7 +62,7 @@ object Ustawienia {
     /** Wyłącznik dostawcy (do prac serwisowych): klucz zostaje, ale Jimi pomija dostawcę. */
     fun dostawcaWlaczony(c: Context, nazwaKlucza: String) = pobierz(c, "wl_$nazwaKlucza", "1") != "0"
 
-    /** Kolejność: Claude (jeśli jest klucz), Groq, Gemini, OpenRouter. Dostawcy bez klucza są pomijani. */
+    /** Kolejność: Claude (jeśli jest klucz), Groq, Gemini, OpenRouter, na końcu Ollama (albo na początku, gdy włączone „najpierw Ollama”). Dostawcy bez klucza są pomijani. */
     fun dostawcy(c: Context): List<Dostawca> {
         val lista = ArrayList<Dostawca>()
         val app = c.applicationContext
@@ -85,6 +89,14 @@ object Ustawienia {
             Dostawca("OpenRouter", Dostawca.Typ.OPENAI, "https://openrouter.ai/api/v1/chat/completions", kOr,
                 pobierz(c, "model_openrouter", MODEL_OPENROUTER).ifBlank { MODEL_OPENROUTER })
         )
+        // Ollama na serwerze domowym: bez klucza; model pusty = pierwszy zainstalowany na serwerze
+        var adres = pobierz(c, "ollama_url", OLLAMA_URL).trim().trimEnd('/')
+        if (adres.isNotBlank() && dostawcaWlaczony(c, "klucz_ollama")) {
+            if (!adres.startsWith("http")) adres = "http://$adres"
+            val baza = adres.substringBefore("/v1").substringBefore("/api").trimEnd('/')
+            val o = Dostawca("Ollama", Dostawca.Typ.OPENAI, "$baza/v1/chat/completions", "", pobierz(c, "model_ollama").trim())
+            if (pobierz(c, "ollama_pierwsza", "0") == "1") lista.add(0, o) else lista.add(o)
+        }
         return lista
     }
 }

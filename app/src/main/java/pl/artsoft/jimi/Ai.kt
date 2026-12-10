@@ -80,6 +80,7 @@ object Ai {
      * zły klucz lub model), przechodzi do następnego. Wywoływać z wątku w tle.
      */
     @Volatile private var geminiUnikajDo = 0L
+    @Volatile private var ollamaUnikajDo = 0L
 
     fun zapytaj(dostawcy: List<Dostawca>, historia: List<Wiad>): Odpowiedz {
         if (dostawcy.isEmpty()) {
@@ -119,6 +120,8 @@ object Ai {
             dostawcy = dostawcy.sortedBy { if (it.typ == Dostawca.Typ.GEMINI) 0 else 1 }
         }
         if (System.currentTimeMillis() < geminiUnikajDo && dostawcy.size > 1) dostawcy = dostawcy.sortedBy { if (it.typ == Dostawca.Typ.GEMINI) 1 else 0 }   // Gemini niedawno zawiodl: najpierw szybsi
+        // Ollama niedostępna (np. telefon bez Tailscale): przez 3 minuty nie czekaj na nią na początku kolejki
+        if (System.currentTimeMillis() < ollamaUnikajDo && dostawcy.size > 1) dostawcy = dostawcy.sortedBy { if (it.nazwa == "Ollama") 1 else 0 }
         for (d in dostawcy) {
             try {
                 val w: Pair<String, List<String>> = when (d.typ) {
@@ -129,10 +132,12 @@ object Ai {
                 if (w.first.isBlank()) throw BladAi(0, "pusta odpowiedź")
                 return Odpowiedz(w.first.trim(), d.nazwa, bledy, w.second)
             } catch (e: BladAi) {
+                if (d.nazwa == "Ollama" && e.kod in 500..599) ollamaUnikajDo = System.currentTimeMillis() + 3 * 60_000L
                 if (d.typ == Dostawca.Typ.GEMINI && (e.kod == 429 || e.kod in 500..599)) geminiUnikajDo = System.currentTimeMillis() + 4 * 60_000L
                 bledy.add(d.nazwa + ": " + opisBledu(e))
             } catch (e: IOException) {
                 if (d.typ == Dostawca.Typ.GEMINI) geminiUnikajDo = System.currentTimeMillis() + 4 * 60_000L
+                if (d.nazwa == "Ollama") ollamaUnikajDo = System.currentTimeMillis() + 3 * 60_000L
                 bledy.add(d.nazwa + ": brak połączenia (" + (e.message ?: "sieć") + ")")
             } catch (e: org.json.JSONException) {
                 bledy.add(d.nazwa + ": nieczytelna odpowiedź")
@@ -161,14 +166,53 @@ object Ai {
         else -> e.message ?: "błąd"
     }
 
+    /** Pierwszy model zainstalowany na serwerze Ollama (bez modeli do osadzania). Dzięki temu zmiana modelu na serwerze nie wymaga zmian w Jimim. */
+    private fun modelOllama(d: Dostawca): String? {
+        val baza = d.url.substringBefore("/v1")
+        val p = URL("$baza/api/tags").openConnection() as HttpURLConnection
+        try {
+            p.connectTimeout = 4000
+            p.readTimeout = 8000
+            if (p.responseCode !in 200..299) return null
+            val lista = JSONObject(p.inputStream.bufferedReader().readText()).optJSONArray("models") ?: return null
+            for (i in 0 until lista.length()) {
+                val n = lista.getJSONObject(i).optString("name")
+                if (n.isNotBlank() && !n.contains("embed", true)) return n
+            }
+            return null
+        } finally {
+            p.disconnect()
+        }
+    }
+
     private fun zapytajOpenAi(d: Dostawca, historia: List<Wiad>): String {
+        val ollama = d.nazwa == "Ollama"
+        if (!ollama) return zapytajOpenAiRaz(d, d.model, historia)
+        var model = d.model
+        val wlasny = model.isNotBlank()
+        if (!wlasny) model = modelOllama(d) ?: throw BladAi(404, "brak modeli na serwerze Ollama")
+        return try {
+            zapytajOpenAiRaz(d, model, historia)
+        } catch (e: BladAi) {
+            // model wpisany w ustawieniach zniknął z serwera: weź ten, który tam jest teraz
+            if (e.kod != 404 || !wlasny) throw e
+            val inny = modelOllama(d)
+            if (inny == null || inny == model) throw e
+            zapytajOpenAiRaz(d, inny, historia)
+        }
+    }
+
+    private fun zapytajOpenAiRaz(d: Dostawca, model: String, historia: List<Wiad>): String {
         val msgs = JSONArray()
         msgs.put(JSONObject().put("role", "system").put("content", prompt()))
         for (w in historia) msgs.put(JSONObject().put("role", w.rola).put("content", w.tresc))
-        val body = JSONObject().put("model", d.model).put("messages", msgs)
+        val body = JSONObject().put("model", model).put("messages", msgs)
         // modele „gpt-oss” zużywają limit na rozumowanie i potrafią oddać pustą treść: niski wysiłek rozumowania
-        if (d.model.contains("gpt-oss")) body.put("reasoning_effort", "low")
-        val odp = post(d.url, mapOf("Authorization" to "Bearer " + d.klucz), body.toString())
+        if (model.contains("gpt-oss")) body.put("reasoning_effort", "low")
+        val ollama = d.nazwa == "Ollama"
+        if (ollama) body.put("max_tokens", 400)   // odpowiedzi są czytane na głos; mały model na procesorze nie powinien się rozgadać
+        val naglowki = if (d.klucz.isBlank()) emptyMap<String, String>() else mapOf("Authorization" to "Bearer " + d.klucz)
+        val odp = post(d.url, naglowki, body.toString(), if (ollama) 120000 else 60000, if (ollama) 4000 else 15000)
         val c = JSONObject(odp).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
         val tresc = if (c.isNull("content")) "" else c.optString("content", "")
         return tresc
@@ -312,13 +356,13 @@ object Ai {
         return Pair(sb.toString(), zrodla)
     }
 
-    private fun post(url: String, naglowki: Map<String, String>, tresc: String, odczytMs: Int = 60000): String {
+    private fun post(url: String, naglowki: Map<String, String>, tresc: String, odczytMs: Int = 60000, polaczenieMs: Int = 15000): String {
         val p = URL(url).openConnection() as HttpURLConnection
         var kod = 0
         var tekst = ""
         try {
             p.requestMethod = "POST"
-            p.connectTimeout = 15000
+            p.connectTimeout = polaczenieMs
             p.readTimeout = odczytMs
             p.doOutput = true
             p.setRequestProperty("Content-Type", "application/json")

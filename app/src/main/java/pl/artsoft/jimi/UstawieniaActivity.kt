@@ -257,11 +257,12 @@ class UstawieniaActivity : Activity() {
     private fun budujDzialy() {
         // Dostawcy AI
         dzial("ai", "🤖  Dostawcy AI") { k ->
-            opis(k, "Klucze API zapisują się tylko w tym telefonie. Jimi pyta dostawców po kolei: Claude, Groq, Gemini, OpenRouter. Dostawca bez klucza jest pomijany, a gdy jednemu skończy się limit, Jimi przechodzi do następnego.")
+            opis(k, "Klucze API zapisują się tylko w tym telefonie. Jimi pyta dostawców po kolei: Claude, Groq, Gemini, OpenRouter, a na końcu Ollama z serwera domowego. Dostawca bez klucza jest pomijany, a gdy jednemu skończy się limit, Jimi przechodzi do następnego.")
             sekcja(k, "Claude (płatny, opcjonalny)", "klucz_claude", "model_claude", Ustawienia.MODEL_CLAUDE)
             sekcja(k, "Groq", "klucz_groq", "model_groq", Ustawienia.MODEL_GROQ)
             sekcja(k, "Gemini (Google AI Studio)", "klucz_gemini", "model_gemini", Ustawienia.MODEL_GEMINI)
             sekcja(k, "OpenRouter", "klucz_openrouter", "model_openrouter", Ustawienia.MODEL_OPENROUTER)
+            sekcjaOllama(k)
             opis(k, "Nazwy modeli możesz zmienić, gdy dostawca je zmieni. Puste pole oznacza model domyślny. Nie wysyłaj do darmowych dostawców haseł ani danych wrażliwych.")
         }
         dzial("poczta", "📧  Poczta i wiadomości") { k ->
@@ -755,6 +756,30 @@ class UstawieniaActivity : Activity() {
         kol.addView(wl, lpw)
         kol.addView(nowePole(nazwaKlucza, "Klucz API", true, ""))
         kol.addView(nowePole(nazwaModelu, "Model (domyślnie $domyslnyModel)", false, domyslnyModel))
+    }
+
+    /** Ollama na serwerze domowym: bez klucza, domyślnie ostatnia w kolejce; przełącznik stawia ją na początku. */
+    private fun sekcjaOllama(kol: LinearLayout) {
+        naglowek(kol, "Ollama (serwer domowy, przez Tailscale)")
+        val lpw = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6); bottomMargin = dp(4) } }
+        val wl = Switch(this)
+        wl.text = "Włączona (wymaga Tailscale w telefonie)"
+        styl(wl)
+        wl.textSize = 16f
+        wl.isChecked = Ustawienia.dostawcaWlaczony(this, "klucz_ollama")
+        wl.setOnCheckedChangeListener { _, v -> Ustawienia.zapisz(this, "wl_klucz_ollama", if (v) "1" else "0") }
+        kol.addView(wl, lpw())
+        val pierwsza = Switch(this)
+        pierwsza.text = "Najpierw Ollama (domyślnie jest ostatnia, jako zapas gdy inni dostawcy zawiodą)"
+        styl(pierwsza)
+        pierwsza.textSize = 16f
+        pierwsza.isChecked = Ustawienia.pobierz(this, "ollama_pierwsza", "0") == "1"
+        pierwsza.setOnCheckedChangeListener { _, v -> Ustawienia.zapisz(this, "ollama_pierwsza", if (v) "1" else "0") }
+        kol.addView(pierwsza, lpw())
+        val adres = nowePole("ollama_url", "Adres serwera (domyślnie ${Ustawienia.OLLAMA_URL}; puste = wyłączona)", false, "")
+        if (!Ustawienia.maZapisane(this, "ollama_url")) adres.setText(Ustawienia.OLLAMA_URL)
+        kol.addView(adres)
+        kol.addView(nowePole("model_ollama", "Model (puste = pierwszy zainstalowany na serwerze)", false, ""))
     }
 
     private fun nowePole(nazwa: String, podpowiedz: String, tajne: Boolean, domyslna: String): EditText {
