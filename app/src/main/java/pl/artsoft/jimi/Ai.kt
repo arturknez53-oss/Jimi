@@ -42,6 +42,16 @@ object Ai {
 
     private val TRANSPORT = Regex("\\b(metro|tramwaj\\w*|tram|autobus\\w*|bus|busem|pociag\\w*|rozklad\\w*|odjazd\\w*|odjezdza\\w*|odjedzie|odjedzie|kiedy jedzie|polaczeni\\w*|dojazd\\w*|dojade|jak dojechac|przystan\\w*|stacj\\w*|ret|htm|ov)\\b")
 
+    /**
+     * Krótki prompt dla małego modelu na procesorze (Ollama na serwerze domowym): długi prompt zasad i akcji
+     * potrafi trwać dziesiątki sekund samym przetwarzaniem wejścia. Bez znaczników akcji (te obsługują reguły Jimiego).
+     */
+    private fun promptKrotki(): String {
+        val data = SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale("pl", "PL")).format(Date())
+        return "Jesteś Jimi, głosowy asystent Artura. Odpowiadaj po polsku, jednym lub dwoma krótkimi zdaniami, " +
+            "zwykłym tekstem bez markdown i list. Gdy nie wiesz, powiedz: Nie wiem. Teraz jest: $data."
+    }
+
     private fun prompt(): String {
         val teraz = Date()
         val data = SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale("pl", "PL")).format(teraz) +
@@ -204,15 +214,16 @@ object Ai {
 
     private fun zapytajOpenAiRaz(d: Dostawca, model: String, historia: List<Wiad>): String {
         val msgs = JSONArray()
-        msgs.put(JSONObject().put("role", "system").put("content", prompt()))
-        for (w in historia) msgs.put(JSONObject().put("role", w.rola).put("content", w.tresc))
+        val ollama = d.nazwa == "Ollama"
+        msgs.put(JSONObject().put("role", "system").put("content", if (ollama) promptKrotki() else prompt()))
+        // mały model: tylko ostatnie 4 wiadomości, żeby wejście było krótkie
+        for (w in (if (ollama) historia.takeLast(4) else historia)) msgs.put(JSONObject().put("role", w.rola).put("content", w.tresc))
         val body = JSONObject().put("model", model).put("messages", msgs)
         // modele „gpt-oss” zużywają limit na rozumowanie i potrafią oddać pustą treść: niski wysiłek rozumowania
         if (model.contains("gpt-oss")) body.put("reasoning_effort", "low")
-        val ollama = d.nazwa == "Ollama"
-        if (ollama) body.put("max_tokens", 400)   // odpowiedzi są czytane na głos; mały model na procesorze nie powinien się rozgadać
+        if (ollama) body.put("max_tokens", 200)   // odpowiedzi są czytane na głos; mały model na procesorze nie powinien się rozgadać
         val naglowki = if (d.klucz.isBlank()) emptyMap<String, String>() else mapOf("Authorization" to "Bearer " + d.klucz)
-        val odp = post(d.url, naglowki, body.toString(), if (ollama) 120000 else 60000, if (ollama) 4000 else 15000)
+        val odp = post(d.url, naglowki, body.toString(), if (ollama) 180000 else 60000, if (ollama) 4000 else 15000)
         val c = JSONObject(odp).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
         val tresc = if (c.isNull("content")) "" else c.optString("content", "")
         return tresc
