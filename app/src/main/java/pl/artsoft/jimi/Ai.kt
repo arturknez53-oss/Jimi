@@ -52,6 +52,24 @@ object Ai {
             "zwykłym tekstem bez markdown i list. Gdy nie wiesz, powiedz: Nie wiem. Teraz jest: $data."
     }
 
+    /**
+     * Zapytanie w „opakowaniu” Jimiego ([Wyniki wyszukiwania ...], [Kontekst ...]) mały model potrafi po prostu powtórzyć.
+     * Dla niego składamy zwykły tekst: pytanie, a pod nim informacje z internetu, jeśli są.
+     */
+    private fun dlaMalegoModelu(t: String): String {
+        val i = t.indexOf("\n\n[")
+        if (i < 0) return t
+        val pytanie = t.substring(0, i)
+        val reszta = t.substring(i + 2)
+        val niewiem = "\n\nNie masz aktualnych danych. Jeśli pytanie ich wymaga (rozkład, program, godziny, ceny), odpowiedz krótko: Nie wiem."
+        if (reszta.startsWith("[Wyniki wyszukiwania")) {
+            val wyniki = reszta.substringAfter("]\n", "").trim().take(1500)
+            if (wyniki.isBlank()) return pytanie + niewiem
+            return "Pytanie: $pytanie\n\nInformacje z internetu:\n$wyniki\n\nOdpowiedz na pytanie jednym krótkim zdaniem, własnymi słowami, na podstawie tych informacji."
+        }
+        return pytanie + niewiem
+    }
+
     private fun prompt(): String {
         val teraz = Date()
         val data = SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", Locale("pl", "PL")).format(teraz) +
@@ -217,7 +235,11 @@ object Ai {
         val ollama = d.nazwa == "Ollama"
         msgs.put(JSONObject().put("role", "system").put("content", if (ollama) promptKrotki() else prompt()))
         // mały model: tylko ostatnie 4 wiadomości, żeby wejście było krótkie
-        for (w in (if (ollama) historia.takeLast(4) else historia)) msgs.put(JSONObject().put("role", w.rola).put("content", w.tresc))
+        val wiad = if (ollama) historia.takeLast(4) else historia
+        for ((i, w) in wiad.withIndex()) {
+            val tresc = if (ollama && i == wiad.size - 1 && w.rola == "user") dlaMalegoModelu(w.tresc) else w.tresc
+            msgs.put(JSONObject().put("role", w.rola).put("content", tresc))
+        }
         val body = JSONObject().put("model", model).put("messages", msgs)
         // modele „gpt-oss” zużywają limit na rozumowanie i potrafią oddać pustą treść: niski wysiłek rozumowania
         if (model.contains("gpt-oss")) body.put("reasoning_effort", "low")
