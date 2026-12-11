@@ -82,6 +82,7 @@ object Moduly {
         WifiModul,
         TelefonModul,
         KalendarzModul,
+        WiedzaProjektyModul,
         WiedzaModul,
         DiagnozaModul,
         ObdModul,

@@ -79,3 +79,4 @@ Dziennik rozpoznawania mowy w tym wydaniu nie istnieje (był tylko na starej ga�
 | Kurs angielskiego | AngielskiActivity, assets/kurs.json | A1–B2, 93 lekcje, Lekcja/Powtórka/Fiszki/Quiz, „Uzupełnij lukę”, serca, XP, seria, blokada lekcji. Treść A1 własna, A2–B2 z rozmówek |
 | Rozmówki EN–LV–PL | RozmowkiActivity, assets/rozmowki | 2700 zdań z repo English-Latvian-polish-Phrasebook, 14 kategorii, słuchanie ciągłe, quiz |
 | Biblioteczka | BiblioteczkaActivity | Książki (12 przygodowych z Wolnych Lektur, dodawanie z pliku i linku, czytnik, czytanie na głos), filmy z telefonu |
+| Baza wiedzy: Projekty | WiedzaProjektyActivity, WiedzaProjektyBaza, assets/wiedza_o_projektach.md | Wpisy o Jimim, nawigacji, serwerze map, OBD i Misiu: czytanie, szukanie offline, „Zapytaj Jimiego” (odpowiedź tylko z wpisów), edycja i dodawanie wpisów, „© Artur Knez” w menu. Głos: „w projektach: …”, „do czego jest X w naszym projekcie” |

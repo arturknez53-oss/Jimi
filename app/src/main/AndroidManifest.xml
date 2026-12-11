@@ -103,6 +103,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".WiedzaProjektyActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".PasjansActivity"
             android:exported="false" />
 
